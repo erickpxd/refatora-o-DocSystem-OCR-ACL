@@ -1,0 +1,23 @@
+# Configuracao local e segredos
+.env
+.env.*
+!.env.example
+
+# Arquivos importados/exportados pelo laboratorio
+consume/*
+!consume/.gitkeep
+export/*
+!export/.gitkeep
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs e temporarios
+*.log
+tmp/
+temp/
