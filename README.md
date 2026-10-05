@@ -120,10 +120,10 @@ Substitua os campos abaixo pelos integrantes reais e revise as funções ao long
 
 | Integrante | Função inicial | Responsabilidade |
 |---|---|---|
-| A definir | Infraestrutura | Docker Compose, volumes e observabilidade |
-| A definir | Análise funcional | Fluxos de documentos, OCR e busca |
-| A definir | Dados e migração | Entidades, relacionamentos e critérios de migração |
-| A definir | Documentação e testes | Evidências, cenários e revisão do repositório |
+| erick monteiro | Infraestrutura | Docker Compose, volumes e observabilidade |
+| Erick, Eugenio e Sunamita | Análise funcional | Fluxos de documentos, OCR e busca |
+| Eugenio Santana | Dados e migração | Entidades, relacionamentos e critérios de migração |
+| Sunamita Santana | Documentação e testes | Evidências, cenários e revisão do repositório |
 
 ## Próximos passos
 
