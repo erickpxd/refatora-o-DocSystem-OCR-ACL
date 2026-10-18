@@ -123,9 +123,10 @@ no [repositório da Wiki](https://gitlab.com/groups/jala-university1/cohort-3/PT
 - [configuração do ambiente](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/setup);
 - [análise do sistema legado](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/legacy-analysis);
 - [fluxos funcionais](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/flows);
-- [Atividade 1](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1/inventario-integracoes);
-- [Atividade 2](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl);
-- [Atividade 3](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/README);
+- [Atividade 1](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1);
+- [Atividade 2](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2);
+- [Atividade 3](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3);
+- [Links para entrega](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/entregas);
 - [ADRs](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/adr/0001-parser-externo-como-acl-ocr);
 - [capturas de tela](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/screenshots/README).
 
@@ -174,9 +175,9 @@ Substitua os campos abaixo pelos integrantes reais e revise as funções ao long
 
 ## Atividades do Capstone
 
-- [Atividade 1 — diagnóstico e integrações](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1/inventario-integracoes);
-- [Atividade 2 — arquitetura e resultados da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl);
-- [Atividade 3 — planejamento da migração](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/README).
+- [Atividade 1 — diagnóstico e integrações](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1);
+- [Atividade 2 — arquitetura e resultados da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2);
+- [Atividade 3 — planejamento da migração](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3).
 
 ## Próximos passos
 
