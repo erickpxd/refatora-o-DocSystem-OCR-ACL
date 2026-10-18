@@ -1,0 +1,201 @@
+openapi: 3.1.0
+info:
+  title: OCR Mock API
+  version: 1.0.0
+  description: >-
+    Contrato versionado entre a ACL executada no worker do Paperless-ngx e o
+    serviço OCR Mock. O serviço é determinístico e não executa OCR real.
+servers:
+  - url: http://ocr-mock:8001
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: Serviço disponível.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, contract_version]
+                properties:
+                  status:
+                    const: ok
+                  contract_version:
+                    const: "1.0"
+  /v1/ocr:
+    post:
+      operationId: processDocument
+      summary: Simula o processamento OCR de um documento.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-Contract-Version
+          in: header
+          required: true
+          schema:
+            const: "1.0"
+        - name: X-Request-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, options]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Documento com no máximo 10 MiB por padrão.
+                options:
+                  type: string
+                  description: JSON serializado conforme OcrOptions.
+            encoding:
+              options:
+                contentType: text/plain
+      responses:
+        "200":
+          description: Resultado simulado aceito e validado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OcrResult"
+        "400":
+          $ref: "#/components/responses/ContractError"
+        "401":
+          $ref: "#/components/responses/ContractError"
+        "413":
+          $ref: "#/components/responses/ContractError"
+        "415":
+          $ref: "#/components/responses/ContractError"
+        "422":
+          $ref: "#/components/responses/ContractError"
+        "503":
+          $ref: "#/components/responses/ContractError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    ContractError:
+      description: Erro autenticado e versionado do contrato.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    OcrOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - request_id
+        - filename
+        - mime_type
+        - language
+        - produce_archive
+      properties:
+        schema_version:
+          const: "1.0"
+        request_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mime_type:
+          type: string
+          enum:
+            - application/pdf
+            - image/png
+            - image/jpeg
+            - image/tiff
+        language:
+          type: string
+          minLength: 2
+          maxLength: 64
+        produce_archive:
+          type: boolean
+    BinaryArtifact:
+      type: object
+      additionalProperties: false
+      required: [mime_type, sha256, content_base64]
+      properties:
+        mime_type:
+          const: application/pdf
+        sha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        content_base64:
+          type: string
+          contentEncoding: base64
+    OcrResult:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - request_id
+        - status
+        - text
+        - page_count
+        - input_sha256
+        - archive
+        - warnings
+      properties:
+        schema_version:
+          const: "1.0"
+        request_id:
+          type: string
+        status:
+          const: succeeded
+        text:
+          type: string
+        page_count:
+          type: [integer, "null"]
+          minimum: 1
+        input_sha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        archive:
+          oneOf:
+            - $ref: "#/components/schemas/BinaryArtifact"
+            - type: "null"
+        warnings:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    ProblemDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [schema_version, request_id, error]
+      properties:
+        schema_version:
+          const: "1.0"
+        request_id:
+          type: string
+        error:
+          $ref: "#/components/schemas/ProblemDetail"
+

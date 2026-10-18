@@ -21,8 +21,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
   cp "$PROJECT_ROOT/.env.example" "$ENV_FILE"
   db_password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   secret_key="$(od -An -N48 -tx1 /dev/urandom | tr -d ' \n')"
+  ocr_service_token="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
   sed -i "s/^PAPERLESS_DBPASS=.*/PAPERLESS_DBPASS=$db_password/" "$ENV_FILE"
   sed -i "s/^PAPERLESS_SECRET_KEY=.*/PAPERLESS_SECRET_KEY=$secret_key/" "$ENV_FILE"
+  sed -i "s/^OCR_SERVICE_TOKEN=.*/OCR_SERVICE_TOKEN=$ocr_service_token/" "$ENV_FILE"
   echo "Arquivo .env criado com segredos aleatorios. Revise-o antes de compartilhar o ambiente."
 else
   echo "Arquivo .env existente preservado."

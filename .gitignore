@@ -21,3 +21,10 @@ Thumbs.db
 *.log
 tmp/
 temp/
+.venv-poc/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+junit.xml

@@ -6,7 +6,11 @@ Projeto acadêmico em grupo para implantação, observação e análise do [Pape
 
 O laboratório busca executar o Paperless-ngx localmente com Docker Compose, reconhecer seus componentes e registrar os fluxos principais de upload, OCR, busca e autenticação.
 
-No Capstone, essa base será usada para estudar o sistema legado e planejar uma futura migração com rastreabilidade. A migração em si não faz parte desta etapa: primeiro serão levantados dados, relações, permissões, comportamentos e critérios de validação.
+No Capstone, essa base é usada para estudar o sistema legado e experimentar uma
+migração incremental com rastreabilidade. A Atividade 1 produziu o diagnóstico
+do OCR. A Atividade 2 adiciona uma PoC reversível de ACL e OCR Mock, sem executar
+OCR real nem iniciar migração de produção. A Atividade 3 formaliza contratos,
+fases, métricas e rollback; as fases futuras permanecem apenas planejadas.
 
 Documentação oficial: <https://docs.paperless-ngx.com/>
 
@@ -28,7 +32,7 @@ Documentação oficial: <https://docs.paperless-ngx.com/>
 - porta local `8000` disponível;
 - armazenamento livre para imagens, documentos e volumes Docker.
 
-Consulte o guia detalhado em [`docs/setup.md`](docs/setup.md).
+Consulte o [guia de configuração na Wiki](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/setup).
 
 ## Execução rápida
 
@@ -40,7 +44,7 @@ Consulte o guia detalhado em [`docs/setup.md`](docs/setup.md).
 O primeiro comando cria uma `.env` local com segredos aleatórios, valida a configuração e baixa as imagens. Depois que os serviços iniciarem, crie o primeiro superusuário:
 
 ```bash
-docker compose --env-file .env -f docker/docker-compose.yml exec webserver createsuperuser
+docker compose --env-file .env -f docker/docker-compose.yml exec webserver python manage.py createsuperuser
 ```
 
 Acesse <http://localhost:8000> e faça login com a conta criada.
@@ -69,25 +73,37 @@ docker compose --env-file .env -f docker/docker-compose.yml ps
 
 > Não use `docker compose down -v` no fluxo normal: a opção `-v` remove os volumes persistentes e os dados do laboratório.
 
+## PoC da ACL de OCR
+
+A execução da PoC usa um projeto Compose isolado e mantém o parser Tesseract
+original disponível:
+
+```bash
+./poc/scripts/setup-poc.sh
+./poc/scripts/start-poc.sh
+./poc/scripts/test-poc.sh
+./poc/scripts/test-integration.sh
+```
+
+Consulte na Wiki as [instruções da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/poc/README), a
+[arquitetura](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl) e os
+[resultados observados](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/resultados-poc).
+
 ## Estrutura do repositório
 
 ```text
-paperless-migration-capstone/
+capstone-paperless-ngx/
 ├── README.md
 ├── .gitignore
 ├── .env.example
 ├── consume/                  # Caixa de entrada local (não versionada)
 ├── export/                   # Exportações locais (não versionadas)
-├── docs/
-│   ├── legacy-analysis.md
-│   ├── setup.md
-│   ├── flows.md
-│   └── screenshots/
-├── diagrams/
-│   ├── upload-flow.md
-│   ├── ocr-flow.md
-│   ├── search-flow.md
-│   └── authentication-flow.md
+├── poc/
+│   ├── acl/
+│   ├── contract/
+│   ├── ocr-mock/
+│   ├── scripts/
+│   └── tests/
 ├── scripts/
 │   ├── setup.sh
 │   ├── start.sh
@@ -99,6 +115,26 @@ paperless-migration-capstone/
 
 Os documentos e estados da aplicação ficam em volumes Docker. As pastas `consume/` e `export/` são mantidas no repositório somente por arquivos `.gitkeep`; seu conteúdo é ignorado pelo Git.
 
+### Documentação na Wiki
+
+A documentação, os diagramas, as evidências e as capturas de tela são mantidos
+no [repositório da Wiki](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/home), separado do código:
+
+- [configuração do ambiente](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/setup);
+- [análise do sistema legado](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/legacy-analysis);
+- [fluxos funcionais](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/flows);
+- [Atividade 1](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1/inventario-integracoes);
+- [Atividade 2](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl);
+- [Atividade 3](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/README);
+- [ADRs](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/adr/0001-parser-externo-como-acl-ocr);
+- [capturas de tela](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/screenshots/README).
+
+Para editar a documentação localmente, clone a Wiki ao lado deste repositório:
+
+```bash
+git clone git@gitlab.com:jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx.wiki.git
+```
+
 ## Atividades iniciais
 
 - [x] Criar a estrutura inicial do repositório.
@@ -107,12 +143,24 @@ Os documentos e estados da aplicação ficam em volumes Docker. As pastas `consu
 - [x] Criar scripts de preparação e operação.
 - [x] Registrar os fluxos iniciais e diagramas Mermaid.
 - [x] Validar localmente a inicialização e a saúde dos três serviços.
+- [x] Mapear integrações e fronteiras reais do OCR na versão v3.2.1.
+- [x] Criar o diagrama C4 Nível 2 e registrar a decisão em ADR.
+- [x] Implementar parser externo, ACL, contrato HTTP e OCR Mock.
+- [x] Adicionar autenticação, timeout, validação e feature flag.
+- [x] Executar 16 testes automatizados da PoC.
+- [x] Validar upload real passando por Celery, ACL, Mock e persistência/indexação.
+- [x] Revisar o contrato OpenAPI contra a ACL e o OCR Mock.
+- [x] Planejar as fases Strangler Fig, métricas, SLOs provisórios e rollback.
+- [x] Registrar ADRs para versionamento, idempotência, autenticação e OCR real.
 - [ ] Criar os usuários e grupos de teste.
 - [ ] Importar um conjunto de documentos sem dados sensíveis.
-- [ ] Capturar evidências das telas em `docs/screenshots/`.
+- [x] Capturar e organizar as [evidências visuais na Wiki](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/screenshots/README).
 - [ ] Validar busca por conteúdo, título, tag, tipo e correspondente.
 - [ ] Exercitar permissões com ao menos dois perfis de usuário.
-- [ ] Registrar limitações, riscos e decisões para a futura migração.
+- [x] Registrar limitações, riscos e decisões para a futura migração.
+- [ ] Coletar baseline quantitativa do OCR legado com corpus representativo.
+- [ ] Implementar OCR real em ambiente de teste, após aprovação do planejamento.
+- [ ] Executar shadow mode e canário somente após seus critérios de entrada.
 
 ## Equipe
 
@@ -120,15 +168,25 @@ Substitua os campos abaixo pelos integrantes reais e revise as funções ao long
 
 | Integrante | Função inicial | Responsabilidade |
 |---|---|---|
-| erick monteiro | Infraestrutura | Docker Compose, volumes e observabilidade |
-| Erick, Eugenio e Sunamita | Análise funcional | Fluxos de documentos, OCR e busca |
-| Eugenio Santana | Dados e migração | Entidades, relacionamentos e critérios de migração |
-| Sunamita Santana | Documentação e testes | Evidências, cenários e revisão do repositório |
+| Erick Monteiro | Infraestrutura e análise funcional | Docker Compose, observabilidade e fluxo de processamento |
+| Eugenio Santana | Dados, migração e análise funcional | Entidades, relacionamentos e critérios de migração |
+| Sunamita Santana | Documentação, testes e análise funcional | Evidências, cenários e revisão do repositório |
+
+## Atividades do Capstone
+
+- [Atividade 1 — diagnóstico e integrações](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-1/inventario-integracoes);
+- [Atividade 2 — arquitetura e resultados da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl);
+- [Atividade 3 — planejamento da migração](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/README).
 
 ## Próximos passos
 
-- Executar os cenários descritos em [`docs/flows.md`](docs/flows.md).
-- Registrar versões das imagens e resultados do laboratório.
-- Construir um inventário dos dados e uma matriz de permissões.
-- Definir critérios de aceite, estratégia de backup e plano de reversão.
-- Elaborar um mapeamento origem-destino antes de propor qualquer migração.
+- Revisar os [resultados da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/resultados-poc) com a equipe.
+- Aprovar ou revisar o [ADR 0001](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/adr/0001-parser-externo-como-acl-ocr).
+- Aprovar os [contratos e interfaces](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/interfaces-contratos),
+  o [roadmap](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/roadmap-migracao) e o
+  [plano de rollback](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-3/plano-validacao-rollback).
+- Medir a baseline do legado e calibrar os SLOs provisórios.
+- Definir infraestrutura de identidade, idempotência e observabilidade antes de
+  substituir o Mock por OCR real.
+- Não iniciar shadow ou canário antes de cumprir os critérios de entrada do
+  roadmap.

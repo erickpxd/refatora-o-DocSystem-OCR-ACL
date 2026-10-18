@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "paperless-ocr-acl"
+version = "0.1.0"
+description = "Parser externo e Anti-Corruption Layer para a PoC de OCR do Paperless-ngx"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic>=2.10,<3",
+]
+
+[project.entry-points."paperless_ngx.parsers"]
+ocr_acl = "paperless_ocr_acl.parser:AclDocumentParser"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/paperless_ocr_acl"]
+
