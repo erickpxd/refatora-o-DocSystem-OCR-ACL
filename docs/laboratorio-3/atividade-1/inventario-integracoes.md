@@ -1,40 +1,23 @@
 # Diagnóstico técnico do OCR no Paperless-ngx
 
-**Atividade:** 1 — Mapeamento de integrações e fronteiras  
-**Data da análise:** 18 de outubro de 2026  
-**Escopo:** análise estática do código oficial, sem alteração do Paperless-ngx  
+**Atividade:** 1 — Mapeamento de integrações e fronteiras\
+**Data da análise:** 18 de outubro de 2026\
+**Escopo:** análise estática do código oficial, sem alteração do Paperless-ngx\
 **Estado:** diagnóstico concluído; ACL e OCR Mock não implementados
 
 ## 1. Resumo executivo
 
-A versão analisada é o **Paperless-ngx v3.2.1**, commit
-`7575d6078227ebdb4cf443f263d53ebc7575aa37`. A tag do repositório e os
-rótulos OCI da imagem local apontam para o mesmo commit.
+A versão analisada é o **Paperless-ngx v3.2.1**, commit `7575d6078227ebdb4cf443f263d53ebc7575aa37`. A tag do repositório e os rótulos OCI da imagem local apontam para o mesmo commit.
 
-O OCR não é acionado diretamente pela view de upload. Os canais de entrada
-criam um `ConsumableDocument` e publicam a tarefa Celery `consume_file`. No
-worker, `ConsumerPlugin.run()` detecta o MIME type, consulta o
-`ParserRegistry`, instancia o parser escolhido e chama `parse()`. Para PDF e
-imagens, o caminho local padrão é `RasterisedDocumentParser`, que encapsula
-OCRmyPDF/Tesseract. O texto retornado é salvo em `Document.content`, os arquivos
-original, de arquivo e thumbnail são gravados no filesystem, e o sinal
-`document_consumption_finished` atualiza o índice Tantivy.
+O OCR não é acionado diretamente pela view de upload. Os canais de entrada criam um `ConsumableDocument` e publicam a tarefa Celery `consume_file`. No worker, `ConsumerPlugin.run()` detecta o MIME type, consulta o `ParserRegistry`, instancia o parser escolhido e chama `parse()`. Para PDF e imagens, o caminho local padrão é `RasterisedDocumentParser`, que encapsula OCRmyPDF/Tesseract. O texto retornado é salvo em `Document.content`, os arquivos original, de arquivo e thumbnail são gravados no filesystem, e o sinal `document_consumption_finished` atualiza o índice Tantivy.
 
-A principal conclusão é que a versão analisada já contém uma fronteira oficial
-de extensão: **`ParserProtocol` + `ParserRegistry` + entry point
-`paperless_ngx.parsers`**. Também existe um `RemoteDocumentParser` nativo, hoje
-específico para Azure AI Document Intelligence. Portanto, o ponto de menor
-impacto para a futura ACL é um **parser externo instalável**, que implemente o
-protocolo, faça a tradução HTTP para o serviço OCR e seja ativado por score e
-pelas opções de OCR remoto existentes. Essa opção evita dependência do
-microsserviço com modelos Django e evita modificar o núcleo do consumidor.
+A principal conclusão é que a versão analisada já contém uma fronteira oficial de extensão: **`ParserProtocol` + `ParserRegistry` + entry point `paperless_ngx.parsers`**. Também existe um `RemoteDocumentParser` nativo, hoje específico para Azure AI Document Intelligence. Portanto, o ponto de menor impacto para a futura ACL é um **parser externo instalável**, que implemente o protocolo, faça a tradução HTTP para o serviço OCR e seja ativado por score e pelas opções de OCR remoto existentes. Essa opção evita dependência do microsserviço com modelos Django e evita modificar o núcleo do consumidor.
 
 ## 2. Método e limites da análise
 
 ### Fontes verificadas
 
-- clone oficial em tag `v3.2.1`, mantido fora do projeto acadêmico em
-  `/home/erickpxd/Documentos/codes/Jala/ds5/paperless-ngx-source-v3.2.1`;
+- clone oficial em tag `v3.2.1`, mantido fora do projeto acadêmico em `/home/erickpxd/Documentos/codes/Jala/ds5/paperless-ngx-source-v3.2.1`;
 - código Python de ingestão, parsers, tarefas, sinais, modelos e busca;
 - scripts de inicialização do container e Compose oficial;
 - testes existentes dos parsers, registry, consumidor e OCR remoto;
@@ -43,33 +26,29 @@ microsserviço com modelos Django e evita modificar o núcleo do consumidor.
 ### Convenções
 
 - **Observado:** comportamento sustentado pelo código da versão analisada.
-- **Proposto:** decisão ainda não implementada e que precisa de validação por
-  PoC.
-- **Não verificado:** comportamento que exige execução controlada, carga ou
-  falha induzida.
+- **Proposto:** decisão ainda não implementada e que precisa de validação por PoC.
+- **Não verificado:** comportamento que exige execução controlada, carga ou falha induzida.
 
-Não foram executados testes de OCR, chamadas externas nem experimentos de
-falha. Não foi criada ou instalada nenhuma ACL.
+Não foram executados testes de OCR, chamadas externas nem experimentos de falha. Não foi criada ou instalada nenhuma ACL.
 
 ## 3. Versão identificada
 
 | Evidência | Resultado |
-|---|---|
+|-----------|-----------|
 | Tag Git | `v3.2.1` |
 | Commit da tag | `7575d6078227ebdb4cf443f263d53ebc7575aa37` |
 | `src/paperless/version.py` | `__version__ = (3, 2, 1)` |
 | `pyproject.toml` | `version = "3.2.1"` |
 | Rótulo OCI da imagem local | versão `3.2.1`, revisão `7575d607...` |
 
-Evidências: [`src/paperless/version.py:1-7`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/version.py#L1-L7) e
-[`pyproject.toml:1-5`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/pyproject.toml#L1-L5).
+Evidências: [`src/paperless/version.py:1-7`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/version.py#L1-L7) e [`pyproject.toml:1-5`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/pyproject.toml#L1-L5).
 
 ## 4. Visão geral da arquitetura encontrada
 
 ### 4.1 Estrutura relevante do repositório
 
 | Área | Responsabilidade observada |
-|---|---|
+|------|----------------------------|
 | `src/documents/` | domínio de documentos, API, consumidor, tarefas, sinais, workflows e busca |
 | `src/paperless/parsers/` | contrato, registry e implementações de parser, inclusive OCR local e remoto |
 | `src/paperless/settings/` | configuração de diretórios, OCR, Celery, broker e busca |
@@ -79,9 +58,7 @@ Evidências: [`src/paperless/version.py:1-7`](https://github.com/paperless-ngx/p
 
 ### 4.2 Contêineres e processos
 
-O Compose oficial usa três serviços: `webserver`, PostgreSQL e um broker Valkey
-compatível com Redis. Dentro da imagem da aplicação, o supervisor inicia
-processos separados para:
+O Compose oficial usa três serviços: `webserver`, PostgreSQL e um broker Valkey compatível com Redis. Dentro da imagem da aplicação, o supervisor inicia processos separados para:
 
 - servidor ASGI Granian/Django;
 - worker Celery;
@@ -106,17 +83,13 @@ O estado não está concentrado em um único local:
 - `DATA_DIR/index` contém o índice Tantivy;
 - o broker transporta tarefas Celery e resultados temporários.
 
-Evidências: [`settings/__init__.py:64-87`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/settings/__init__.py#L64-L87) e
-[`documents/models.py:453-510`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/models.py#L453-L510).
+Evidências: [`settings/__init__.py:64-87`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/settings/__init__.py#L64-L87) e [`documents/models.py:453-510`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/models.py#L453-L510).
 
 ## 5. Componentes envolvidos no OCR
 
 ### 5.1 `ParserProtocol`
 
-É o contrato estrutural dos parsers. Define identificação, MIME types, score,
-configuração, `parse()`, acesso ao texto/data/arquivo, thumbnail, contagem de
-páginas, metadados e ciclo de vida como context manager. Parsers remotos podem
-declarar `uses_remote_service = True`.
+É o contrato estrutural dos parsers. Define identificação, MIME types, score, configuração, `parse()`, acesso ao texto/data/arquivo, thumbnail, contagem de páginas, metadados e ciclo de vida como context manager. Parsers remotos podem declarar `uses_remote_service = True`.
 
 Evidências:
 
@@ -126,10 +99,7 @@ Evidências:
 
 ### 5.2 `ParserRegistry`
 
-Registra parsers internos e descobre pacotes externos pelo entry point
-`paperless_ngx.parsers`. A seleção compara MIME type e `score()`. Parsers
-externos são avaliados antes dos internos em caso de empate; o parâmetro
-`allow_remote=False` exclui qualquer parser marcado como remoto.
+Registra parsers internos e descobre pacotes externos pelo entry point `paperless_ngx.parsers`. A seleção compara MIME type e `score()`. Parsers externos são avaliados antes dos internos em caso de empate; o parâmetro `allow_remote=False` exclui qualquer parser marcado como remoto.
 
 Evidências:
 
@@ -139,11 +109,7 @@ Evidências:
 
 ### 5.3 `RasterisedDocumentParser`
 
-É o caminho OCR local para PDF e imagens. Possui score `10`, lê `OcrConfig`,
-monta os argumentos de OCRmyPDF e chama `ocrmypdf.ocr()`. O texto é obtido do
-sidecar quando completo ou extraído do PDF. Há tratamento específico para
-documentos digitais, modo sem OCR, PDF assinado/criptografado e fallback com
-OCR forçado.
+É o caminho OCR local para PDF e imagens. Possui score `10`, lê `OcrConfig`, monta os argumentos de OCRmyPDF e chama `ocrmypdf.ocr()`. O texto é obtido do sidecar quando completo ou extraído do PDF. Há tratamento específico para documentos digitais, modo sem OCR, PDF assinado/criptografado e fallback com OCR forçado.
 
 Evidências:
 
@@ -151,18 +117,11 @@ Evidências:
 - [`paperless/parsers/tesseract.py:235-382`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/parsers/tesseract.py#L235-L382);
 - [`paperless/parsers/tesseract.py:493-659`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/parsers/tesseract.py#L493-L659).
 
-Dependências diretas observadas: OCRmyPDF, Tesseract, pikepdf, Ghostscript,
-ImageMagick, qpdf, poppler e unpaper. As dependências Python estão declaradas no
-`pyproject.toml`, e os binários são instalados no Dockerfile.
+Dependências diretas observadas: OCRmyPDF, Tesseract, pikepdf, Ghostscript, ImageMagick, qpdf, poppler e unpaper. As dependências Python estão declaradas no `pyproject.toml`, e os binários são instalados no Dockerfile.
 
 ### 5.4 `RemoteDocumentParser`
 
-Já existe um caminho remoto embutido, mas o engine aceito nessa versão é apenas
-`azureai`. Quando configurado, seu score é `20`, superior ao Tesseract. O parser
-envia o arquivo ao Azure SDK, aguarda o poller, obtém `result.content` e baixa o
-PDF pesquisável para um diretório temporário. A autenticação usa
-`AzureKeyCredential`; o código protege o header de API em redirecionamentos e
-revalida URLs de saída.
+Já existe um caminho remoto embutido, mas o engine aceito nessa versão é apenas `azureai`. Quando configurado, seu score é `20`, superior ao Tesseract. O parser envia o arquivo ao Azure SDK, aguarda o poller, obtém `result.content` e baixa o PDF pesquisável para um diretório temporário. A autenticação usa `AzureKeyCredential`; o código protege o header de API em redirecionamentos e revalida URLs de saída.
 
 Evidências:
 
@@ -173,10 +132,7 @@ Evidências:
 
 ### 5.5 Configuração
 
-`OcrConfig` combina configurações persistidas em `ApplicationConfiguration`
-com variáveis de ambiente. Inclui idioma, modo, geração do arquivo, DPI,
-limpeza, deskew, rotação e argumentos adicionais. `RemoteOCRConfig` faz o mesmo
-para engine, chave, endpoint e modo `always` ou `workflow_only`.
+`OcrConfig` combina configurações persistidas em `ApplicationConfiguration` com variáveis de ambiente. Inclui idioma, modo, geração do arquivo, DPI, limpeza, deskew, rotação e argumentos adicionais. `RemoteOCRConfig` faz o mesmo para engine, chave, endpoint e modo `always` ou `workflow_only`.
 
 Evidências:
 
@@ -191,13 +147,9 @@ Evidências:
 
 Há três origens principais observadas:
 
-1. **Web UI/API:** `PostDocumentView.post()` autentica e autoriza, valida o
-   multipart, grava os bytes em `SCRATCH_DIR`, cria `ConsumableDocument` e
-   publica `consume_file.apply_async()`.
-2. **Pasta de consumo:** `document_consumer._consume_file()` observa o
-   filesystem, cria `ConsumableDocument` e publica a mesma tarefa.
-3. **E-mail:** `MailAccountHandler` grava anexos ou `.eml` em diretório
-   temporário e cria signatures Celery de `consume_file`.
+1. **Web UI/API:** `PostDocumentView.post()` autentica e autoriza, valida o multipart, grava os bytes em `SCRATCH_DIR`, cria `ConsumableDocument` e publica `consume_file.apply_async()`.
+2. **Pasta de consumo:** `document_consumer._consume_file()` observa o filesystem, cria `ConsumableDocument` e publica a mesma tarefa.
+3. **E-mail:** `MailAccountHandler` grava anexos ou `.eml` em diretório temporário e cria signatures Celery de `consume_file`.
 
 Evidências:
 
@@ -208,10 +160,7 @@ Evidências:
 
 ### 6.2 Tarefa e plugins
 
-`consume_file` é uma `shared_task` Celery. Ela executa uma sequência de plugins,
-entre eles preflight, ASN, collation, barcode, workflow e, por fim,
-`ConsumerPlugin`. Cada plugin pode alterar `DocumentMetadataOverrides`, parar a
-tarefa ou rejeitar duplicata.
+`consume_file` é uma `shared_task` Celery. Ela executa uma sequência de plugins, entre eles preflight, ASN, collation, barcode, workflow e, por fim, `ConsumerPlugin`. Cada plugin pode alterar `DocumentMetadataOverrides`, parar a tarefa ou rejeitar duplicata.
 
 Evidência: [`documents/tasks.py:181-278`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/tasks.py#L181-L278).
 
@@ -233,10 +182,7 @@ Evidência: [`documents/consumer.py:401-563`](https://github.com/paperless-ngx/p
 
 ### 6.4 Armazenamento
 
-Dentro de uma transação Django, `_store()` cria `Document` com `content=text`,
-MIME type, checksum, datas, páginas e nome original. Depois, sob `MEDIA_LOCK`, o
-consumer grava original, thumbnail e eventual arquivo PDF em seus diretórios
-definitivos, calcula o checksum do arquivo e salva o modelo.
+Dentro de uma transação Django, `_store()` cria `Document` com `content=text`, MIME type, checksum, datas, páginas e nome original. Depois, sob `MEDIA_LOCK`, o consumer grava original, thumbnail e eventual arquivo PDF em seus diretórios definitivos, calcula o checksum do arquivo e salva o modelo.
 
 Evidências:
 
@@ -246,12 +192,7 @@ Evidências:
 
 ### 6.5 Sinais e indexação
 
-Antes de copiar os arquivos definitivos, o consumer emite
-`document_consumption_finished`. `DocumentsConfig.ready()` conecta handlers de
-metadados, workflows, índice comum e índice LLM. `add_to_index()` usa
-`get_backend().add_or_update(document)`. O backend normaliza e adiciona ao
-Tantivy título, conteúdo efetivo, correspondente, tipo, caminho, tags, notas,
-campos customizados, datas, permissões e outros campos.
+Antes de copiar os arquivos definitivos, o consumer emite `document_consumption_finished`. `DocumentsConfig.ready()` conecta handlers de metadados, workflows, índice comum e índice LLM. `add_to_index()` usa `get_backend().add_or_update(document)`. O backend normaliza e adiciona ao Tantivy título, conteúdo efetivo, correspondente, tipo, caminho, tags, notas, campos customizados, datas, permissões e outros campos.
 
 Evidências:
 
@@ -260,15 +201,11 @@ Evidências:
 - [`documents/search/_backend.py:499-676`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/search/_backend.py#L499-L676);
 - [`documents/search/_fields.py:17-42`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/search/_fields.py#L17-L42).
 
-Se o lock do índice se esgota, o backend agenda `index_document` para retry
-assíncrono. Evidência: [`documents/search/_backend.py:678-705`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/search/_backend.py#L678-L705).
+Se o lock do índice se esgota, o backend agenda `index_document` para retry assíncrono. Evidência: [`documents/search/_backend.py:678-705`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/documents/search/_backend.py#L678-L705).
 
 ### 6.6 Busca
 
-`UnifiedSearchViewSet` recebe `text`, `title_search` ou `query`, executa
-`TantivyBackend.search_ids()`, cruza os IDs com o queryset ORM visível e gera
-highlights para a página. O backend adiciona o filtro de permissão antes de
-consultar o índice.
+`UnifiedSearchViewSet` recebe `text`, `title_search` ou `query`, executa `TantivyBackend.search_ids()`, cruza os IDs com o queryset ORM visível e gera highlights para a página. O backend adiciona o filtro de permissão antes de consultar o índice.
 
 Evidências:
 
@@ -278,18 +215,14 @@ Evidências:
 
 ## 7. Diagrama de sequência observado
 
-O fluxo técnico detalhado tem uma única fonte em
-[`diagrams/ocr-sequence-current.md`](../diagrams/ocr-sequence-current.md).
-Esse arquivo contém a sequência observada no código, as variações dos canais
-de entrada e o limite proposto para a ACL.
+O fluxo técnico detalhado tem uma única fonte em [`diagrams/ocr-sequence-current.md`](../diagrams/ocr-sequence-current.md). Esse arquivo contém a sequência observada no código, as variações dos canais de entrada e o limite proposto para a ACL.
 
-Observação: para pasta e e-mail, apenas o participante inicial muda; todos os
-canais convergem em `consume_file`.
+Observação: para pasta e e-mail, apenas o participante inicial muda; todos os canais convergem em `consume_file`.
 
 ## 8. Inventário dos pontos de integração
 
 | Chamador | Receptor | Gatilho | Tipo | Dados principais | Efeitos colaterais | Evidência |
-|---|---|---|---|---|---|---|
+|----------|----------|---------|------|------------------|--------------------|-----------|
 | `PostDocumentView.post` | scratch filesystem | upload autenticado | arquivo local | bytes e nome sanitizado | cria diretório/arquivo temporário | `views.py:3431-3476` |
 | `PostDocumentView.post` | `consume_file` | após validação | Celery/broker | `ConsumableDocument`, `DocumentMetadataOverrides`, headers | cria mensagem e task id | `views.py:3478-3511` |
 | `document_consumer._consume_file` | `consume_file` | arquivo detectado | Celery/broker | caminho absoluto e tags de subdiretório | agenda consumo | `document_consumer.py:321-374` |
@@ -310,7 +243,7 @@ canais convergem em `consume_file`.
 ## 9. Fronteiras e dependências
 
 | Artefato | Módulo | Dependências | Tipo de limite | Impacto de alteração | Esforço estimado | Observações sobre a extração |
-|---|---|---|---|---|---|---|
+|----------|--------|--------------|----------------|----------------------|------------------|------------------------------|
 | `PostDocumentView` | `documents.views` | DRF, filesystem, Celery | entrada HTTP | alto | alto | não é um bom corte: mistura autenticação, upload e metadados |
 | `document_consumer` | management command | watchfiles, filesystem, Celery | entrada por pasta | médio | médio | interceptar aqui não cobre API/e-mail |
 | `consume_file` | `documents.tasks` | Celery, plugins, Django | orquestração assíncrona | muito alto | alto | contrato amplo e serialização signed-pickle; preservar |
@@ -326,8 +259,7 @@ canais convergem em `consume_file`.
 | broker Celery | `paperless.celery/settings` | Redis/Valkey, signed-pickle | mensageria interna | alto | alto | não expor o formato Celery atual como contrato do novo serviço |
 | media/scratch dirs | settings + consumer | filesystem e locks | arquivos | alto | médio | ACL deve usar temporários e preservar ownership, integridade e limpeza |
 
-Escala de esforço: estimativa relativa baseada na superfície de acoplamento;
-deve ser recalibrada após a PoC.
+Escala de esforço: estimativa relativa baseada na superfície de acoplamento; deve ser recalibrada após a PoC.
 
 ## 10. Dependências diretas e indiretas
 
@@ -337,8 +269,7 @@ deve ser recalibrada após a PoC.
 - `OcrConfig` e configurações Django;
 - OCRmyPDF e Tesseract;
 - filesystem temporário (`SCRATCH_DIR`);
-- ferramentas PDF/imagem: pikepdf, Ghostscript, poppler, ImageMagick, qpdf e
-  unpaper;
+- ferramentas PDF/imagem: pikepdf, Ghostscript, poppler, ImageMagick, qpdf e unpaper;
 - CPU, memória e `THREADS_PER_WORKER`.
 
 ### Indiretas do pipeline
@@ -354,22 +285,16 @@ deve ser recalibrada após a PoC.
 
 ### Contratos de dados já existentes
 
-- **Entrada do task:** `ConsumableDocument` contém origem, path, documento raiz
-  opcional e mail rule; `DocumentMetadataOverrides` contém metadados e flag
-  `remote_ocr`.
+- **Entrada do task:** `ConsumableDocument` contém origem, path, documento raiz opcional e mail rule; `DocumentMetadataOverrides` contém metadados e flag `remote_ocr`.
 - **Entrada do parser:** `Path`, MIME type, `produce_archive` e `ParserContext`.
-- **Saída do parser:** texto, data opcional, archive path opcional, thumbnail e
-  page count.
-- **Persistência:** `Document.content` é o texto usado primariamente na busca;
-  original/archive ficam no filesystem e seus nomes/checksums ficam no banco.
+- **Saída do parser:** texto, data opcional, archive path opcional, thumbnail e page count.
+- **Persistência:** `Document.content` é o texto usado primariamente na busca; original/archive ficam no filesystem e seus nomes/checksums ficam no banco.
 
 ## 11. Possíveis pontos de interceptação
 
 ### Opção A — parser externo via entry point — recomendada
 
-Criar um pacote Python separado que implemente `ParserProtocol`, declare
-`uses_remote_service = True`, traduza a chamada para o contrato da ACL e se
-registre em `paperless_ngx.parsers`.
+Criar um pacote Python separado que implemente `ParserProtocol`, declare `uses_remote_service = True`, traduza a chamada para o contrato da ACL e se registre em `paperless_ngx.parsers`.
 
 **Vantagens:**
 
@@ -377,16 +302,14 @@ registre em `paperless_ngx.parsers`.
 - cobre API, pasta, e-mail e reprocessamento porque todos convergem no registry;
 - reutiliza o roteamento `allow_remote`, workflows e score;
 - mantém persistência, sinais e indexação no monolito;
-- rollback operacional por desabilitar/desinstalar o pacote ou fazer `score()`
-  retornar `None`;
+- rollback operacional por desabilitar/desinstalar o pacote ou fazer `score()` retornar `None`;
 - Tesseract continua disponível.
 
 **Limitações/riscos:**
 
 - parser externo não possui suporte oficial dos mantenedores;
 - deve implementar todo o `ParserProtocol`, inclusive thumbnail e metadados;
-- o pacote roda no processo Celery do monolito e ainda conhece tipos utilitários
-  do Paperless, embora o microsserviço permaneça independente;
+- o pacote roda no processo Celery do monolito e ainda conhece tipos utilitários do Paperless, embora o microsserviço permaneça independente;
 - a seleção por score precisa evitar conflito com o parser Azure de score `20`;
 - instalação em Docker requer imagem derivada ou inicialização controlada.
 
@@ -394,32 +317,23 @@ registre em `paperless_ngx.parsers`.
 
 Adicionar um novo engine ao parser remoto embutido.
 
-**Avaliação:** médio impacto. Reutiliza a configuração atual, mas altera núcleo,
-enum, serializer, UI/config e testes. Também acopla a ACL ao ciclo de releases do
-upstream.
+**Avaliação:** médio impacto. Reutiliza a configuração atual, mas altera núcleo, enum, serializer, UI/config e testes. Também acopla a ACL ao ciclo de releases do upstream.
 
 ### Opção C — interceptar `ConsumerPlugin` antes de `parse()`
 
 Adicionar uma condição no consumer que chama a ACL ou o parser legado.
 
-**Avaliação:** alto impacto. É explícito, porém duplica a responsabilidade já
-oferecida pelo registry e aumenta o risco em todos os canais de ingestão.
+**Avaliação:** alto impacto. É explícito, porém duplica a responsabilidade já oferecida pelo registry e aumenta o risco em todos os canais de ingestão.
 
 ### Opção D — criar uma tarefa Celery OCR separada
 
-Dividir `consume_file` em tarefas encadeadas e transportar o resultado pela
-fila.
+Dividir `consume_file` em tarefas encadeadas e transportar o resultado pela fila.
 
-**Avaliação:** impacto muito alto. Exige rever lifetime dos arquivos temporários,
-serialização, idempotência, transações, progresso e tratamento de falhas. Não é
-adequado para a primeira PoC.
+**Avaliação:** impacto muito alto. Exige rever lifetime dos arquivos temporários, serialização, idempotência, transações, progresso e tratamento de falhas. Não é adequado para a primeira PoC.
 
 ### Decisão inicial
 
-**Proposto:** usar a Opção A. O ponto de interceptação é
-`ParserRegistry.get_parser_for_file()`, sem alterá-lo: o novo parser participa da
-resolução por entry point e encapsula a ACL. O ponto de integração efetivo do
-monolito permanece a chamada real `ConsumerPlugin -> ParserProtocol.parse()`.
+**Proposto:** usar a Opção A. O ponto de interceptação é `ParserRegistry.get_parser_for_file()`, sem alterá-lo: o novo parser participa da resolução por entry point e encapsula a ACL. O ponto de integração efetivo do monolito permanece a chamada real `ConsumerPlugin -> ParserProtocol.parse()`.
 
 ## 12. Proposta inicial da ACL
 
@@ -427,20 +341,18 @@ monolito permanece a chamada real `ConsumerPlugin -> ParserProtocol.parse()`.
 
 O adaptador instalado junto ao Paperless deverá:
 
-1. receber `document_path`, `mime_type`, `produce_archive` e contexto;
-2. gerar um correlation/request id;
-3. montar um DTO independente, sem objetos Django;
-4. transmitir o arquivo por HTTP com autenticação de serviço;
-5. aplicar timeout total e por conexão;
-6. validar status, content type, tamanho e schema da resposta;
-7. materializar texto e eventual PDF em seu diretório temporário;
-8. devolver o resultado pelos métodos do `ParserProtocol`;
-9. converter falhas em `ParseError` categorizado;
+ 1. receber `document_path`, `mime_type`, `produce_archive` e contexto;
+ 2. gerar um correlation/request id;
+ 3. montar um DTO independente, sem objetos Django;
+ 4. transmitir o arquivo por HTTP com autenticação de serviço;
+ 5. aplicar timeout total e por conexão;
+ 6. validar status, content type, tamanho e schema da resposta;
+ 7. materializar texto e eventual PDF em seu diretório temporário;
+ 8. devolver o resultado pelos métodos do `ParserProtocol`;
+ 9. converter falhas em `ParseError` categorizado;
 10. executar fallback legado conforme a política da fase.
 
-O OCR Mock deverá conhecer apenas seu contrato HTTP. Não deverá importar
-`documents.models`, consultar PostgreSQL, acessar volumes do monolito nem
-receber paths locais que só existem dentro do container do Paperless.
+O OCR Mock deverá conhecer apenas seu contrato HTTP. Não deverá importar `documents.models`, consultar PostgreSQL, acessar volumes do monolito nem receber paths locais que só existem dentro do container do Paperless.
 
 ### Contrato mínimo a detalhar na Atividade 3
 
@@ -463,20 +375,16 @@ receber paths locais que só existem dentro do container do Paperless.
 - warnings e metadados técnicos não sensíveis;
 - versão do contrato.
 
-Esta forma ainda é uma proposta. A PoC deverá comparar resposta JSON com base64,
-resposta multipart e job assíncrono; documentos grandes tornam base64 uma opção
-de maior custo de memória.
+Esta forma ainda é uma proposta. A PoC deverá comparar resposta JSON com base64, resposta multipart e job assíncrono; documentos grandes tornam base64 uma opção de maior custo de memória.
 
 ### Autenticação proposta
 
-Para a PoC local, token de serviço em secret/env, nunca no Compose versionado.
-Para ambientes posteriores, avaliar mTLS ou token de curta duração. Logs não
-devem registrar credenciais, bytes do documento ou texto OCR completo.
+Para a PoC local, token de serviço em secret/env, nunca no Compose versionado. Para ambientes posteriores, avaliar mTLS ou token de curta duração. Logs não devem registrar credenciais, bytes do documento ou texto OCR completo.
 
 ## 13. Plano inicial Strangler Fig
 
 | Fase | Roteamento | Entrega | Critério para avançar | Rollback |
-|---|---|---|---|---|
+|------|------------|---------|-----------------------|----------|
 | 0 — baseline | 100% Tesseract legado | corpus controlado, métricas e checksums | baseline reproduzível | não aplicável |
 | 1 — ACL + mock | apenas documentos sintéticos marcados por workflow | chamada real `ConsumerPlugin -> parser ACL -> mock` | testes de contrato e integração passam | parser ACL retorna `None` no score/desinstalação |
 | 2 — shadow | legado continua autoritativo; ACL processa cópia sem persistir resultado | comparação de texto, páginas, tempo e erros | divergência dentro dos limites definidos | desligar shadow flag |
@@ -489,8 +397,7 @@ devem registrar credenciais, bytes do documento ou texto OCR completo.
 - `uses_remote_service=True` para respeitar `allow_remote`;
 - workflow de consumo que define `remote_ocr=True` para coortes explícitas;
 - `score()` condicionado a feature flag, MIME type e saúde/configuração;
-- score planejado para não colidir de forma ambígua com Azure (`20`) e
-  Tesseract (`10`);
+- score planejado para não colidir de forma ambígua com Azure (`20`) e Tesseract (`10`);
 - fallback local por erro elegível, com limite para evitar duplicidade ou loops;
 - idempotency key por tarefa/documento para retries HTTP.
 
@@ -510,7 +417,7 @@ devem registrar credenciais, bytes do documento ou texto OCR completo.
 ## 14. Riscos técnicos iniciais
 
 | Risco | Evidência/causa | Consequência | Mitigação inicial |
-|---|---|---|---|
+|-------|-----------------|--------------|-------------------|
 | vida útil do arquivo temporário | paths existem durante a tarefa/context manager | serviço não pode receber path local | transmitir bytes/stream; copiar resultados antes do cleanup |
 | documentos grandes | upload e resposta podem ocupar memória | OOM ou timeout | streaming, limites, backpressure e teste de carga |
 | semântica `produce_archive` | consumer decide antes de `parse()` | arquivo ausente ou desnecessário | contrato explícito e testes por modo/MIME |
@@ -527,43 +434,16 @@ devem registrar credenciais, bytes do documento ou texto OCR completo.
 
 ## 15. Evidências de testes já existentes
 
-O repositório contém testes que podem ser reutilizados como base, mas **não
-foram executados nesta análise**:
+O repositório contém testes que podem ser reutilizados como base, mas **não foram executados nesta análise**:
 
-- conformidade estrutural com `ParserProtocol` em
-  [`test_registry.py:29-177`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/tests/test_registry.py#L29-L177);
-- score e contrato do parser remoto em
-  [`test_remote_parser.py:105-266`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/tests/parsers/test_remote_parser.py#L105-L266);
+- conformidade estrutural com `ParserProtocol` em [`test_registry.py:29-177`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/tests/test_registry.py#L29-L177);
+- score e contrato do parser remoto em [`test_remote_parser.py:105-266`](https://github.com/paperless-ngx/paperless-ngx/blob/7575d6078227ebdb4cf443f263d53ebc7575aa37/src/paperless/tests/parsers/test_remote_parser.py#L105-L266);
 - seleção remota pelo consumer em `src/documents/tests/test_consumer.py`;
 - workflow que ativa OCR remoto em `src/documents/tests/test_workflows.py`;
-- atualização e retry do índice em `src/documents/tests/search/` e
-  `src/documents/tests/test_tasks.py`.
+- atualização e retry do índice em `src/documents/tests/search/` e `src/documents/tests/test_tasks.py`.
 
-## 16. Próximas tarefas recomendadas
+## 16. Conclusão
 
-1. Revisar este diagnóstico com o grupo e congelar a versão-alvo.
-2. Selecionar um corpus sintético pequeno: PDF digital, PDF escaneado, imagem,
-   documento sem texto, multipágina e arquivo inválido.
-3. Registrar a baseline do parser Tesseract para esse corpus.
-4. Elaborar ADR para adoção do plugin externo como porta da ACL.
-5. Definir o contrato HTTP e produzir OpenAPI antes de codificar.
-6. Definir matriz de erros: retryable, fallback, falha definitiva e entrada
-   inválida.
-7. Definir autenticação, limites de tamanho, timeouts e idempotência.
-8. Projetar testes de contrato do adapter e do mock.
-9. Na Atividade 2, implementar primeiro o OCR Mock e o parser ACL em pacote
-   separado, sem alterar o core.
-10. Demonstrar com evidência uma chamada real iniciada por `consume_file`; só
-    então declarar a PoC integrada.
+O OCR está acoplado ao pipeline de consumo por um contrato de parser, e não por acesso direto da view ou da busca ao Tesseract. A arquitetura atual já oferece o seam necessário para o Strangler Fig. O parser externo é o corte de menor impacto porque preserva fila, workflows, ORM, filesystem, sinais e Tantivy, ao mesmo tempo que move somente a capacidade de OCR para trás de uma ACL.
 
-## 17. Conclusão
-
-O OCR está acoplado ao pipeline de consumo por um contrato de parser, e não por
-acesso direto da view ou da busca ao Tesseract. A arquitetura atual já oferece
-o seam necessário para o Strangler Fig. O parser externo é o corte de menor
-impacto porque preserva fila, workflows, ORM, filesystem, sinais e Tantivy, ao
-mesmo tempo que move somente a capacidade de OCR para trás de uma ACL.
-
-Nenhuma implementação foi iniciada. A próxima decisão deve ser a aprovação do
-ponto de interceptação e do contrato antes da construção da PoC.
-
+Nenhuma implementação foi iniciada. A próxima decisão deve ser a aprovação do ponto de interceptação e do contrato antes da construção da PoC.
