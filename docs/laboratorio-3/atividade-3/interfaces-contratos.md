@@ -248,7 +248,7 @@ codificados pelo schema.
 A checagem executada no ambiente Compose confirmou `422 application/json` para
 uma requisição autenticada sem as partes obrigatórias. O registro reproduzível
 está em
-[`evidence/contract-audit-2026-10-18.md`](../evidence/contract-audit-2026-10-18.md).
+[`evidence/contract-audit-2026-10-18.md`](../evidence/contract-audit-2026-10-18).
 
 ## 5. Retorno ao `ConsumerPlugin`
 
@@ -277,7 +277,7 @@ Na execução integrada da PoC, a tarefa
 `4`, persistiu o marcador `OCR Mock deterministic result`, archive, thumbnail e
 uma página, e o ID `4` apareceu na consulta ao índice. Esses IDs pertencem ao
 ambiente sintético registrado em
-[`evidence/integration-run-2026-10-18.md`](../evidence/integration-run-2026-10-18.md).
+[`evidence/integration-run-2026-10-18.md`](../evidence/integration-run-2026-10-18).
 
 ## 7. Autenticação e comunicação interna
 
@@ -311,5 +311,5 @@ ACL e devolve o tráfego futuro ao Tesseract. Essa operação não corrige
 documentos já persistidos. Recuperação exige identificar a coorte afetada,
 preservar evidências, restaurar ou reprocessar pelo legado e confirmar
 novamente arquivo, conteúdo, metadados e índice. Os procedimentos estão em
-[`plano-validacao-rollback.md`](plano-validacao-rollback.md).
+[`plano-validacao-rollback.md`](plano-validacao-rollback).
 

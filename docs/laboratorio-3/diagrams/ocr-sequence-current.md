@@ -1,7 +1,7 @@
 # Sequência atual do processamento OCR
 
 Visão técnica dos componentes e chamadas internas. Para o modelo funcional
-resumido usado nos testes, consulte [`ocr-flow.md`](ocr-flow.md).
+resumido usado nos testes, consulte [`ocr-flow.md`](ocr-flow).
 
 Diagrama baseado no código do Paperless-ngx `v3.2.1`, commit
 `7575d6078227ebdb4cf443f263d53ebc7575aa37`.

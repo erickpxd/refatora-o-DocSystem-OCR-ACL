@@ -80,7 +80,7 @@ estado `healthy`. A aplicação permaneceu disponível em
 
 ## Evidências visuais
 
-O catálogo em [`screenshots/README.md`](../screenshots/README.md) informa
+O catálogo em [`screenshots/README.md`](../screenshots/README) informa
 onde cada captura foi utilizada. As imagens usam somente documentos sintéticos
 e não contêm senhas.
 

@@ -12,7 +12,7 @@ código-fonte:
 4. `ocr-mock`, serviço FastAPI determinístico;
 5. overlay Docker Compose que conecta os componentes pela rede interna.
 
-O [diagrama C4 Nível 2](../diagrams/c4-container-poc.md) apresenta os
+O [diagrama C4 Nível 2](../diagrams/c4-container-poc) apresenta os
 contêineres, protocolos e limites.
 
 ## Fluxo implementado

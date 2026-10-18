@@ -69,7 +69,7 @@ Fluxo integrado iniciado pelo endpoint real do monolito:
 
 O segundo script gera um PDF sintético único e valida upload, Celery, registry,
 ACL, Mock, persistência e conteúdo recuperado pela API. Consulte os
-[resultados registrados](../atividade-2/resultados-poc.md).
+[resultados registrados](../atividade-2/resultados-poc).
 
 ## Operação e rollback
 

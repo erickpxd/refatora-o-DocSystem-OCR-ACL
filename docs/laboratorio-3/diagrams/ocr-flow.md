@@ -2,7 +2,7 @@
 
 Visão funcional resumida para comunicação e testes. A sequência interna
 observada no código está documentada em
-[`ocr-sequence-current.md`](ocr-sequence-current.md).
+[`ocr-sequence-current.md`](ocr-sequence-current).
 
 ```mermaid
 flowchart TD

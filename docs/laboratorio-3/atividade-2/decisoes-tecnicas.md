@@ -15,7 +15,7 @@
 | Isolamento Docker | projeto `paperless_acl_poc` | evita reutilizar volumes do laboratório base |
 
 A motivação e as consequências completas estão no
-[ADR 0001](../adr/0001-parser-externo-como-acl-ocr.md).
+[ADR 0001](../adr/0001-parser-externo-como-acl-ocr).
 
 ## Limitações conhecidas
 

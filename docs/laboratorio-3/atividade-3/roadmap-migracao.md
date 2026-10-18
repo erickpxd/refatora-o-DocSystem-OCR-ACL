@@ -62,7 +62,7 @@ não representam funcionalidades implementadas.
 - **Rollback:** `OCR_ACL_ENABLED=false` e recriação do contêiner da aplicação;
   confirmar seleção do `RasterisedDocumentParser`.
 - **Status atual:** concluída no ambiente local. Evidência registrada em
-  [`resultados-poc.md`](../atividade-2/resultados-poc.md). Não representa OCR
+  [`resultados-poc.md`](../atividade-2/resultados-poc). Não representa OCR
   real ou prontidão de produção.
 
 ## Fase 2 — OCR real

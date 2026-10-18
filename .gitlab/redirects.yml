@@ -1,1 +1,4 @@
---- {}
+---
+docs/README: docs
+docs/laboratorio-3/README: docs/laboratorio-3
+docs/laboratorio-3/atividade-3/README: docs/laboratorio-3/atividade-3

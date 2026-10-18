@@ -215,7 +215,7 @@ Evidências:
 
 ## 7. Diagrama de sequência observado
 
-O fluxo técnico detalhado tem uma única fonte em [`diagrams/ocr-sequence-current.md`](../diagrams/ocr-sequence-current.md). Esse arquivo contém a sequência observada no código, as variações dos canais de entrada e o limite proposto para a ACL.
+O fluxo técnico detalhado tem uma única fonte em [`diagrams/ocr-sequence-current.md`](../diagrams/ocr-sequence-current). Esse arquivo contém a sequência observada no código, as variações dos canais de entrada e o limite proposto para a ACL.
 
 Observação: para pasta e e-mail, apenas o participante inicial muda; todos os canais convergem em `consume_file`.
 

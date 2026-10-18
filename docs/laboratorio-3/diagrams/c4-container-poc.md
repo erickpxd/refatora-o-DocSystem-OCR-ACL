@@ -7,7 +7,7 @@ Docker do Paperless-ngx, embora apareçam separados abaixo por responsabilidade.
 **Estado do diagrama:** arquitetura implementada e validada na Atividade 2.
 Shadow mode, canário, idempotência persistida, TLS/mTLS e OCR real não fazem
 parte deste desenho. A evolução futura aparece separadamente em
-[`ocr-migration-sequence-planned.md`](ocr-migration-sequence-planned.md).
+[`ocr-migration-sequence-planned.md`](ocr-migration-sequence-planned).
 
 ```mermaid
 flowchart LR
