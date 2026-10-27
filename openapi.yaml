@@ -1,0 +1,123 @@
+openapi: 3.1.0
+info:
+  title: Search Service API
+  version: 1.0.0
+  description: >-
+    Microsserviço de Indexação e Busca desacoplado do monólito Paperless-ngx (Fase 2 do Strangler Fig).
+servers:
+  - url: http://search-service:8002
+paths:
+  /health:
+    get:
+      summary: Healthcheck do serviço
+      responses:
+        "200":
+          description: Serviço operacional
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: search-service
+  /api/v1/search/index:
+    post:
+      summary: Indexa um documento para busca textual
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndexDocumentRequest"
+      responses:
+        "200":
+          description: Documento indexado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndexDocumentResponse"
+        "400":
+          description: Erro na requisição
+        "401":
+          description: Não autorizado
+  /api/v1/search/query:
+    get:
+      summary: Executa busca textual nos documentos indexados
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Resultados da busca
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchQueryResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    IndexDocumentRequest:
+      type: object
+      required: [document_id, title, content]
+      properties:
+        document_id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+    IndexDocumentResponse:
+      type: object
+      required: [status, document_id]
+      properties:
+        status:
+          type: string
+          example: indexed
+        document_id:
+          type: string
+    SearchItem:
+      type: object
+      required: [document_id, title, score, snippet]
+      properties:
+        document_id:
+          type: string
+        title:
+          type: string
+        score:
+          type: number
+        snippet:
+          type: string
+    SearchQueryResponse:
+      type: object
+      required: [total, results]
+      properties:
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchItem"
