@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
+# Acompanha os logs (Ctrl+C encerra apenas a visualização).
+# Uso: ./scripts/logs.sh [serviço...]   ex.: ./scripts/logs.sh webserver
 set -Eeuo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPOSE_FILE="$PROJECT_ROOT/docker/docker-compose.yml"
-ENV_FILE="$PROJECT_ROOT/.env"
-
-[[ -f "$ENV_FILE" ]] || {
-  echo "Erro: .env ausente. Execute ./scripts/setup.sh primeiro." >&2
-  exit 1
-}
+require_docker
+require_env
 
 # Aceita um servico opcional, por exemplo: ./scripts/logs.sh webserver
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" logs --follow --tail=100 "$@"
-
+compose --profile office logs --follow --tail=100 "$@"

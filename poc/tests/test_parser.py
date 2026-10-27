@@ -6,6 +6,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 import httpx
+import pytest
 
 from paperless.parsers import ParserProtocol
 from paperless.parsers.registry import ParserRegistry
@@ -31,6 +32,41 @@ class LegacyParser:
     ) -> int | None:
         return 10 if mime_type == "application/pdf" else None
 
+    def __init__(self, logging_group: object | None = None) -> None:
+        self.parsed = False
+        self.text = "Texto do parser legado Tesseract"
+        self.archive_path = None
+
+    def __enter__(self) -> LegacyParser:
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        pass
+
+    def configure(self, context) -> None:
+        pass
+
+    def parse(self, document_path: Path, mime_type: str, produce_archive: bool = True) -> None:
+        self.parsed = True
+
+    def get_text(self) -> str:
+        return self.text
+
+    def get_date(self):
+        return None
+
+    def get_archive_path(self):
+        return self.archive_path
+
+    def get_thumbnail(self, document_path: Path, mime_type: str) -> Path:
+        return document_path
+
+    def get_page_count(self, document_path: Path, mime_type: str) -> int | None:
+        return 1
+
+    def extract_metadata(self, document_path: Path, mime_type: str) -> list[dict[str, str]]:
+        return [{"namespace": "urn:legacy", "prefix": "leg", "key": "parser", "value": "tesseract"}]
+
 
 def test_entry_point_is_installed_and_parser_is_selected() -> None:
     names = {ep.name for ep in entry_points(group="paperless_ngx.parsers")}
@@ -49,7 +85,7 @@ def test_entry_point_is_installed_and_parser_is_selected() -> None:
 
 
 def test_parser_satisfies_real_protocol() -> None:
-    with AclDocumentParser() as parser:
+    with AclDocumentParser(legacy_parser_factory=lambda _: LegacyParser()) as parser:
         assert isinstance(parser, ParserProtocol)
 
 
@@ -111,7 +147,10 @@ def test_parser_translates_and_materializes_result(tmp_path: Path) -> None:
             },
         )
 
-    with AclDocumentParser(transport=httpx.MockTransport(handler)) as parser:
+    with AclDocumentParser(
+        transport=httpx.MockTransport(handler),
+        legacy_parser_factory=lambda _: LegacyParser(),
+    ) as parser:
         parser.parse(document, "application/pdf", produce_archive=True)
         assert parser.get_text() == "OCR Mock deterministic result"
         assert parser.get_page_count(document, "application/pdf") == 1
@@ -119,4 +158,27 @@ def test_parser_translates_and_materializes_result(tmp_path: Path) -> None:
         assert parser.get_archive_path().read_bytes() == archive
         metadata = parser.extract_metadata(document, "application/pdf")
         assert metadata[0]["key"] == "InputSHA256"
+        assert parser.ocr_source == "ocr-service"
 
+
+def test_parser_fallback_to_legacy_on_remote_failure(tmp_path: Path) -> None:
+    """Valida que em caso de erro 500 ou indisponibilidade, o parser delega para o Tesseract legado."""
+    content = b"sample-input"
+    document = tmp_path / "sample.pdf"
+    document.write_bytes(content)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "down"})
+
+    with AclDocumentParser(
+        transport=httpx.MockTransport(handler),
+        legacy_parser_factory=lambda _: LegacyParser(),
+        sleep=lambda _: None,
+    ) as parser:
+        parser.parse(document, "application/pdf", produce_archive=True)
+        assert parser.get_text() == "Texto do parser legado Tesseract"
+        assert parser.ocr_source == "legacy-tesseract"
+        meta = parser.extract_metadata(document, "application/pdf")
+        keys = [m["key"] for m in meta]
+        assert "OcrSource" in keys
+        assert any(m["value"] == "legacy-tesseract" for m in meta if m["key"] == "OcrSource")

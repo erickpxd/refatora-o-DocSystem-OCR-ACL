@@ -1,37 +1,47 @@
 #!/usr/bin/env bash
+# Prepara o ambiente local: valida pré-requisitos, cria o .env com segredos
+# aleatórios (sem sobrescrever um .env existente), valida o compose e baixa
+# as imagens. Idempotente: pode ser executado quantas vezes for preciso.
 set -Eeuo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPOSE_FILE="$PROJECT_ROOT/docker/docker-compose.yml"
-ENV_FILE="$PROJECT_ROOT/.env"
+require_docker
 
-command -v docker >/dev/null 2>&1 || {
-  echo "Erro: Docker nao encontrado. Consulte docs/setup.md." >&2
-  exit 1
-}
+mkdir -p "$PROJECT_ROOT/consume" "$PROJECT_ROOT/export"
 
-docker compose version >/dev/null 2>&1 || {
-  echo "Erro: plugin Docker Compose nao encontrado. Consulte docs/setup.md." >&2
-  exit 1
-}
-
-mkdir -p "$PROJECT_ROOT/consume" "$PROJECT_ROOT/export" "$PROJECT_ROOT/docs/screenshots"
+random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 
 if [[ ! -f "$ENV_FILE" ]]; then
-  cp "$PROJECT_ROOT/.env.example" "$ENV_FILE"
-  db_password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
-  secret_key="$(od -An -N48 -tx1 /dev/urandom | tr -d ' \n')"
-  ocr_service_token="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
-  sed -i "s/^PAPERLESS_DBPASS=.*/PAPERLESS_DBPASS=$db_password/" "$ENV_FILE"
-  sed -i "s/^PAPERLESS_SECRET_KEY=.*/PAPERLESS_SECRET_KEY=$secret_key/" "$ENV_FILE"
-  sed -i "s/^OCR_SERVICE_TOKEN=.*/OCR_SERVICE_TOKEN=$ocr_service_token/" "$ENV_FILE"
-  echo "Arquivo .env criado com segredos aleatorios. Revise-o antes de compartilhar o ambiente."
+  cp "$ENV_EXAMPLE" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  sed -i "s/^PAPERLESS_DBPASS=.*/PAPERLESS_DBPASS=$(random_hex 24)/" "$ENV_FILE"
+  sed -i "s/^PAPERLESS_SECRET_KEY=.*/PAPERLESS_SECRET_KEY=$(random_hex 48)/" "$ENV_FILE"
+  sed -i "s/^OCR_SERVICE_TOKEN=.*/OCR_SERVICE_TOKEN=$(random_hex 32)/" "$ENV_FILE"
+  # Alinha o dono dos arquivos criados pelo contêiner ao usuário do host.
+  sed -i "s/^USERMAP_UID=.*/USERMAP_UID=$(id -u)/" "$ENV_FILE"
+  sed -i "s/^USERMAP_GID=.*/USERMAP_GID=$(id -g)/" "$ENV_FILE"
+  ok ".env criado com segredos aleatórios (permissão 600). Não o versione nem compartilhe."
 else
-  echo "Arquivo .env existente preservado."
+  ok ".env existente preservado."
 fi
 
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" config --quiet
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull
+# Impede subir o ambiente com os valores de exemplo.
+if grep -qE '^(PAPERLESS_DBPASS|PAPERLESS_SECRET_KEY)=change-me' "$ENV_FILE"; then
+  die "O .env ainda contém segredos de exemplo (change-me-*). Remova-o e rode o setup de novo."
+fi
 
-echo "Preparacao concluida. Inicie o ambiente com ./scripts/start.sh"
+info "Validando docker/docker-compose.yml..."
+compose config --quiet
+ok "Configuração do Compose válida."
 
+info "Baixando imagens (pode levar alguns minutos na primeira vez)..."
+compose pull --quiet
+ok "Imagens disponíveis."
+
+port="$(config_value PAPERLESS_PORT 8000)"
+if port_in_use "$port" && ! service_running webserver; then
+  warn "A porta $port já está em uso por outro processo."
+  warn "Defina outra em PAPERLESS_PORT e PAPERLESS_URL no .env antes de 'make up'."
+fi
+
+ok "Preparação concluída. Próximo passo: make up (ou ./scripts/start.sh)"
