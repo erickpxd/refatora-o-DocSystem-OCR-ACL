@@ -1,0 +1,225 @@
+"""Aplicação FastAPI para o microsserviço de OCR real."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import time
+from typing import Annotated
+
+from fastapi import FastAPI
+from fastapi import File
+from fastapi import Form
+from fastapi import Header
+from fastapi import UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from ocr_service.auth import AuthMiddleware
+from ocr_service.config import Settings
+from ocr_service.engine import OcrEngine
+from ocr_service.logging import setup_logging
+from ocr_service.schemas import CONTRACT_VERSION
+from ocr_service.schemas import OcrOptions
+from ocr_service.schemas import OcrResult
+
+SUPPORTED_MIME_TYPES = {
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/tiff",
+}
+
+settings = Settings.from_env()
+logger = setup_logging(settings.log_level)
+engine = OcrEngine(timeout_seconds=settings.tesseract_timeout_seconds)
+
+app = FastAPI(
+    title="OCR Modernization Service",
+    version="1.0.0",
+    description="Microsserviço de OCR real com Tesseract (por/eng), Ghostscript e contratos compatíveis.",
+)
+
+app.add_middleware(AuthMiddleware, settings=settings)
+
+
+def _problem_response(
+    status_code: int,
+    request_id: str,
+    code: str,
+    message: str,
+    *,
+    retryable: bool = False,
+    document_type: str | None = None,
+    latency_ms: int = 0,
+) -> JSONResponse:
+    logger.error(
+        f"ocr.request.failed: {code} - {message}",
+        extra={
+            "trace_id": request_id,
+            "document_type": document_type,
+            "latency_ms": latency_ms,
+            "http_status": status_code,
+            "error_code": code,
+        },
+    )
+    return JSONResponse(
+        status_code=status_code,
+        media_type="application/problem+json",
+        content={
+            "schema_version": CONTRACT_VERSION,
+            "request_id": request_id,
+            "error": {
+                "code": code,
+                "message": message,
+                "retryable": retryable,
+            },
+        },
+    )
+
+
+@app.get("/health")
+@app.get("/api/v1/ocr/health")
+def health_check() -> dict[str, object]:
+    tess_health = engine.check_health()
+    status = "ok" if tess_health.get("available") else "degraded"
+    return {
+        "status": status,
+        "service": "ocr-service",
+        "contract_version": CONTRACT_VERSION,
+        "engine": tess_health,
+    }
+
+
+@app.post("/v1/ocr")
+@app.post("/api/v1/ocr/process")
+async def process_document(
+    file: UploadFile = File(...),
+    options: str = Form(...),
+    x_contract_version: Annotated[str | None, Header()] = None,
+    x_request_id: Annotated[str | None, Header()] = None,
+) -> JSONResponse:
+    started = time.perf_counter()
+    request_id = x_request_id or "unknown"
+
+    if x_contract_version != CONTRACT_VERSION:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            400,
+            request_id,
+            "unsupported_contract_version",
+            f"Versão de contrato '{x_contract_version}' não suportada. Esperado '{CONTRACT_VERSION}'.",
+            latency_ms=latency,
+        )
+
+    try:
+        raw_options = json.loads(options)
+        parsed_options = OcrOptions.model_validate(raw_options)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            422,
+            request_id,
+            "invalid_options",
+            f"Payload de opções inválido: {exc}",
+            latency_ms=latency,
+        )
+
+    if parsed_options.request_id != request_id:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            400,
+            request_id,
+            "request_id_mismatch",
+            "request_id divergente entre cabeçalho X-Request-ID e corpo da requisição.",
+            latency_ms=latency,
+        )
+
+    mime_type = parsed_options.mime_type
+    if mime_type not in SUPPORTED_MIME_TYPES:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            415,
+            request_id,
+            "unsupported_mime_type",
+            f"Tipo MIME '{mime_type}' não suportado pelo serviço OCR.",
+            document_type=mime_type,
+            latency_ms=latency,
+        )
+
+    max_bytes = settings.max_upload_bytes
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            413,
+            request_id,
+            "payload_too_large",
+            f"Documento excedeu o limite máximo de {max_bytes} bytes.",
+            document_type=mime_type,
+            latency_ms=latency,
+        )
+
+    if not content:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            400,
+            request_id,
+            "empty_document",
+            "O arquivo enviado está vazio.",
+            document_type=mime_type,
+            latency_ms=latency,
+        )
+
+    input_sha256 = hashlib.sha256(content).hexdigest()
+
+    try:
+        proc_result = engine.process(
+            content=content,
+            mime_type=mime_type,
+            language=parsed_options.language,
+            produce_archive=parsed_options.produce_archive,
+        )
+    except Exception as exc:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            500,
+            request_id,
+            "engine_error",
+            f"Falha interna durante a execução do OCR: {exc}",
+            retryable=True,
+            document_type=mime_type,
+            latency_ms=latency,
+        )
+
+    latency = max(0, round((time.perf_counter() - started) * 1000))
+    proc_result.metadata.processing_ms = latency
+
+    result = OcrResult(
+        schema_version=CONTRACT_VERSION,
+        request_id=request_id,
+        status="succeeded",
+        text=proc_result.text,
+        page_count=proc_result.page_count,
+        input_sha256=input_sha256,
+        archive=proc_result.archive,
+        warnings=proc_result.warnings,
+        metadata=proc_result.metadata,
+    )
+
+    logger.info(
+        "ocr.request.succeeded",
+        extra={
+            "trace_id": request_id,
+            "document_type": mime_type,
+            "latency_ms": latency,
+            "http_status": 200,
+            "error_code": None,
+            "page_count": proc_result.page_count,
+            "mean_confidence": proc_result.metadata.mean_confidence,
+            "engine": proc_result.metadata.engine,
+        },
+    )
+
+    return JSONResponse(status_code=200, content=result.model_dump())
