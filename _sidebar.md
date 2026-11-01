@@ -11,6 +11,7 @@
     - [Fluxos](/docs/laboratorio-3/flows)
     - [Capturas](/docs/laboratorio-3/screenshots/README)
   - [Laboratório 4](/docs/laboratorio-4)
+  - [Laboratório 5](/docs/laboratorio-5)
 ---
 
 - [Diretrizes de IA](/IA-Guidelines)
