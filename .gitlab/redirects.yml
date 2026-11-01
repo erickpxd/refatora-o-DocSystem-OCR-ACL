@@ -2,3 +2,4 @@
 docs/README: docs
 docs/laboratorio-3/README: docs/laboratorio-3
 docs/laboratorio-3/atividade-3/README: docs/laboratorio-3/atividade-3
+docs/{new_page_title}: docs/laboratorio-5
