@@ -31,7 +31,7 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 <tr>
 <td>
 
-**Borda e Validação de Segurança (API Gateway ↔ IAM / IDP)**
+**Borda e Validação de Segurança (API Gateway :left_right_arrow: IAM / IDP)**
 </td>
 <td>Orquestração</td>
 <td>O API Gateway age como o coordenador central. Para solicitações recebidas da UI, como uma consulta no ‘/api/search’, o gateway invoca obrigatoriamente o módulo de IAM/ACL para autenticar o usuário e validar suas permissões globais e por objeto. O fluxo exige resposta imediata e determinística: se o IAM rejeitar, o gateway cancela a chamada instantaneamente antes de acionar o Search.  </td>
@@ -39,7 +39,7 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 <tr>
 <td>
 
-**Ingestão e Upload de Documento (UI / Monólito ↔ Storage)**
+**Ingestão e Upload de Documento (UI / Monólito :left_right_arrow: Storage)**
 </td>
 <td>Orquestração</td>
 <td>A camada de ingestão inicial do monólito orquestra a validação do arquivo enviado via upload, a gravação de seus bytes no storage persistente e o registro do seu estado inicial no banco de dados relacional. É necessário um controle síncrono/coordenado nesse primeiro momento para retornar ao usuário uma confirmação imediata de que o arquivo foi recebido com sucesso.</td>
@@ -63,7 +63,7 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 <tr>
 <td>
 
-**Sincronização e Persistência de Metadados (Anti-Corruption Layer - ACL ↔ Banco Legado)**
+**Sincronização e Persistência de Metadados (Anti-Corruption Layer - ACL :left_right_arrow: Banco Legado)**
 </td>
 <td>Coreografia</td>
 <td>A ACL escuta os mesmos eventos emitidos pelos microsserviços ‘OcrCompleted’ para sincronizar e atualizar as tabelas do PostgreSQL no sistema legado. O monólito antigo não comanda os microsserviços modernos, apenas reage aos eventos da fila para manter a integridade do acervo durante a transição do Strangler Fig Pattern.</td>
@@ -71,7 +71,7 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 <tr>
 <td>
 
-**Consultas Interativas de Pesquisa de Documentos (SPA ↔ API Gateway ↔ Search API)**
+**Consultas Interativas de Pesquisa de Documentos (SPA :left_right_arrow: API Gateway :left_right_arrow: Search API)**
 </td>
 <td>Orquestração</td>
 <td>Quando o usuário realiza uma busca por palavra-chave na interface, a API Gateway orquestra a chamada síncrona REST até a API de consulta do Search Service. A busca interativa exige resposta instantânea de baixa latência em tempo real para renderizar a lista de documentos na tela, não podendo ser tratada por mensageria orientada a eventos.</td>
@@ -79,7 +79,7 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 <tr>
 <td>
 
-**Borda e Validação de Segurança (API Gateway ↔ IAM / IDP)**
+**Borda e Validação de Segurança (API Gateway :left_right_arrow: IAM / IDP)**
 </td>
 <td>Orquestração</td>
 <td>O API Gateway age como o coordenador central. Para solicitações recebidas da UI, como uma consulta no ‘/api/search’, o gateway invoca obrigatoriamente o módulo de IAM/ACL para autenticar o usuário e validar suas permissões globais e por objeto. O fluxo exige resposta imediata e determinística: se o IAM rejeitar, o gateway cancela a chamada instantaneamente antes de acionar o Search.  </td>
@@ -95,3 +95,5 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 ---
 
 ## Diagrama de interação – Atualização de Modern
+
+![service_interaction_diagram_modern.png](uploads/99c70c487969ea0c11d9dc020dfb0c53/service_interaction_diagram_modern.png){width=900 height=229}
