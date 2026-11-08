@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
+# Para e remove os contêineres e redes, PRESERVANDO os volumes de dados.
+# Para apagar também os dados, use ./scripts/clean.sh (make clean).
 set -Eeuo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPOSE_FILE="$PROJECT_ROOT/docker/docker-compose.yml"
-ENV_FILE="$PROJECT_ROOT/.env"
+require_docker
+require_env
 
-[[ -f "$ENV_FILE" ]] || {
-  echo "Erro: .env ausente. Execute ./scripts/setup.sh primeiro." >&2
-  exit 1
-}
-
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down
-
+# --profile office garante que Tika/Gotenberg também sejam removidos.
+compose --profile office down --remove-orphans
+ok "Serviços parados. Volumes preservados (make up para retomar)."

@@ -49,6 +49,23 @@ docker compose --env-file .env -f docker/docker-compose.yml exec webserver pytho
 
 Acesse <http://localhost:8000> e faça login com a conta criada.
 
+### Stack modernizada
+
+O overlay modernizado mantém a UI/API do Paperless como fachada e troca o OCR
+por um microsserviço real através da ACL. Também inicia a fundação persistente
+do Search Service:
+
+```bash
+make modernized-up
+make healthcheck
+make services-test
+```
+
+Os contratos Swagger são servidos em `/docs` dentro de cada contêiner. OCR e
+Search ficam somente na rede interna do Compose; a integração do usuário ocorre
+pela UI/API do Paperless. Os repositórios `paperless-ocr-service` e
+`paperless-search-service` devem estar clonados ao lado deste repositório.
+
 ### Operação do ambiente
 
 ```bash
@@ -89,28 +106,17 @@ Consulte na Wiki as [instruções da PoC](https://gitlab.com/groups/jala-univers
 [arquitetura](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl) e os
 [resultados observados](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/resultados-poc).
 
-## Estrutura do repositório
+## Estrutura do workspace
 
 ```text
-capstone-paperless-ngx/
-├── README.md
-├── .gitignore
-├── .env.example
-├── consume/                  # Caixa de entrada local (não versionada)
-├── export/                   # Exportações locais (não versionadas)
-├── poc/
-│   ├── acl/
-│   ├── contract/
-│   ├── ocr-mock/
+ds5/
+├── capstone-paperless-ngx/   # legado, ACL e orquestração Compose
+│   ├── poc/
 │   ├── scripts/
-│   └── tests/
-├── scripts/
-│   ├── setup.sh
-│   ├── start.sh
-│   ├── stop.sh
-│   └── logs.sh
-└── docker/
-    └── docker-compose.yml
+│   └── docker/
+├── paperless-ocr-service/    # OCR real e implantável independentemente
+├── paperless-search-service/ # índice persistente e API independente
+└── winx.wiki/                # arquitetura, decisões e evidências
 ```
 
 Os documentos e estados da aplicação ficam em volumes Docker. As pastas `consume/` e `export/` são mantidas no repositório somente por arquivos `.gitkeep`; seu conteúdo é ignorado pelo Git.
@@ -129,6 +135,7 @@ no [repositório da Wiki](https://gitlab.com/groups/jala-university1/cohort-3/PT
 - [Links para entrega](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/entregas);
 - [ADRs](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/adr/0001-parser-externo-como-acl-ocr);
 - [capturas de tela](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/screenshots/README).
+- [arquitetura modernizada](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/architecture/README).
 
 Para editar a documentação localmente, clone a Wiki ao lado deste repositório:
 

@@ -1,0 +1,82 @@
+# =============================================================================
+# Paperless Migration Capstone — Stack Modernizada (Fase 1 e Fundação Fase 2)
+# =============================================================================
+# Executa o monólito Paperless com a ACL apontando para o microsserviço de OCR real
+# e inicia o Search Service isolado, ambos na rede interna `backend`.
+# =============================================================================
+
+services:
+  webserver:
+    image: paperless-ocr-acl-modernized:3.2.1
+    build:
+      context: ..
+      dockerfile: poc/acl/Dockerfile.paperless
+      args:
+        PAPERLESS_BASE_IMAGE: ghcr.io/paperless-ngx/paperless-ngx:3.2.1
+    environment:
+      OCR_ACL_ENABLED: ${OCR_ACL_ENABLED:-true}
+      OCR_ACL_ENDPOINT: ${OCR_ACL_ENDPOINT:-http://ocr-service:8001/api/v1/ocr/process}
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?OCR_SERVICE_TOKEN deve ser configurado no .env}
+      OCR_ACL_TIMEOUT_SECONDS: ${OCR_ACL_TIMEOUT_SECONDS:-30}
+      OCR_ACL_CONNECT_TIMEOUT_SECONDS: ${OCR_ACL_CONNECT_TIMEOUT_SECONDS:-3}
+      OCR_ACL_MAX_ATTEMPTS: ${OCR_ACL_MAX_ATTEMPTS:-3}
+      OCR_ACL_FALLBACK_ENABLED: ${OCR_ACL_FALLBACK_ENABLED:-true}
+      PAPERLESS_REMOTE_OCR_MODE: always
+      PAPERLESS_ARCHIVE_FILE_GENERATION: always
+    depends_on:
+      ocr-service:
+        condition: service_healthy
+    networks:
+      - default
+      - backend
+
+  ocr-service:
+    image: paperless-ocr-service:1.0.0
+    build:
+      context: ../../paperless-ocr-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?OCR_SERVICE_TOKEN deve ser configurado no .env}
+      OCR_SERVICE_TIMEOUT_SECONDS: 30
+      OCR_SERVICE_DEFAULT_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE:-por}
+      OCR_SERVICE_LOG_LEVEL: INFO
+    networks:
+      - backend
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/v1/ocr/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  search-service:
+    image: paperless-search-service:1.0.0
+    build:
+      context: ../../paperless-search-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:?SEARCH_SERVICE_TOKEN deve ser configurado no .env}
+      SEARCH_SERVICE_DB_PATH: /data/search.db
+    volumes:
+      - searchdata:/data
+    networks:
+      - backend
+    expose:
+      - "8002"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  backend:
+    external: false
+
+volumes:
+  searchdata:

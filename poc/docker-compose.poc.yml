@@ -28,6 +28,10 @@ services:
     environment:
       OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?OCR_SERVICE_TOKEN deve ser configurado no .env}
       OCR_MOCK_MAX_UPLOAD_BYTES: ${OCR_MOCK_MAX_UPLOAD_BYTES:-10485760}
+    # Rede interna definida em docker/docker-compose.yml: o mock só é
+    # alcançável pelo webserver (ACL), nunca pelo host.
+    networks:
+      - backend
     expose:
       - "8001"
     healthcheck:
