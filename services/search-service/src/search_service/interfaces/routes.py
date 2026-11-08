@@ -6,26 +6,26 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import Header
-from fastapi import HTTPException
 from fastapi import Query
 from pydantic import BaseModel
+from pydantic import Field
 
 from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
+from search_service.auth import require_service_token
+from search_service.config import Settings
 from search_service.domain.models import SearchDocument
-from search_service.domain.models import SearchHit
-from search_service.infrastructure.repositories import InMemorySearchRepository
+from search_service.infrastructure.repositories import SqliteSearchRepository
 
-router = APIRouter()
-repo = InMemorySearchRepository()
+router = APIRouter(dependencies=[Depends(require_service_token)])
+repo = SqliteSearchRepository(Settings.from_env().database_path)
 
 
 class IndexRequest(BaseModel):
-    document_id: str
-    title: str
+    document_id: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=512)
     content: str
-    tags: list[str] = []
+    tags: list[str] = Field(default_factory=list, max_length=100)
 
 
 class IndexResponse(BaseModel):

@@ -58,6 +58,11 @@ services:
       context: ..
       dockerfile: services/search-service/Dockerfile
     restart: unless-stopped
+    environment:
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:?SEARCH_SERVICE_TOKEN deve ser configurado no .env}
+      SEARCH_SERVICE_DB_PATH: /data/search.db
+    volumes:
+      - searchdata:/data
     networks:
       - backend
     expose:
@@ -72,3 +77,6 @@ services:
 networks:
   backend:
     external: false
+
+volumes:
+  searchdata:

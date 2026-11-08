@@ -15,7 +15,7 @@ SERVICE ?=
 .PHONY: help setup up up-office down restart status logs healthcheck \
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
-        modernized-up modernized-down modernized-logs benchmark
+        modernized-up modernized-down modernized-logs services-test benchmark
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -91,6 +91,9 @@ modernized-down: ## Para a stack modernizada preservando os dados
 
 modernized-logs: ## Acompanha logs da stack modernizada (ou SERVICE=ocr-service)
 	@$(COMPOSE_MODERNIZED) logs -f $(SERVICE)
+
+services-test: ## Executa testes do OCR Service e Search Service
+	@./scripts/test-services.sh
 
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
 	@./scripts/benchmark-baseline.sh

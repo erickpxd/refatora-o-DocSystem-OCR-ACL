@@ -49,6 +49,22 @@ docker compose --env-file .env -f docker/docker-compose.yml exec webserver pytho
 
 Acesse <http://localhost:8000> e faça login com a conta criada.
 
+### Stack modernizada
+
+O overlay modernizado mantém a UI/API do Paperless como fachada e troca o OCR
+por um microsserviço real através da ACL. Também inicia a fundação persistente
+do Search Service:
+
+```bash
+make modernized-up
+make healthcheck
+make services-test
+```
+
+Os contratos Swagger são servidos em `/docs` dentro de cada contêiner. OCR e
+Search ficam somente na rede interna do Compose; a integração do usuário ocorre
+pela UI/API do Paperless.
+
 ### Operação do ambiente
 
 ```bash
@@ -104,13 +120,19 @@ capstone-paperless-ngx/
 │   ├── ocr-mock/
 │   ├── scripts/
 │   └── tests/
+├── services/
+│   ├── ocr-service/         # OCR real, contrato, Dockerfile e testes próprios
+│   └── search-service/      # índice persistente, API, Dockerfile e testes próprios
+├── docs/
+│   └── architecture/        # C4, sequência e auditoria da sprint
 ├── scripts/
 │   ├── setup.sh
 │   ├── start.sh
 │   ├── stop.sh
 │   └── logs.sh
 └── docker/
-    └── docker-compose.yml
+    ├── docker-compose.yml
+    └── docker-compose.modernized.yml
 ```
 
 Os documentos e estados da aplicação ficam em volumes Docker. As pastas `consume/` e `export/` são mantidas no repositório somente por arquivos `.gitkeep`; seu conteúdo é ignorado pelo Git.

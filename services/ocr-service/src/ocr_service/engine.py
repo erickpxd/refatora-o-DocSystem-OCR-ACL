@@ -33,8 +33,9 @@ class ProcessingResult:
 
 
 class OcrEngine:
-    def __init__(self, timeout_seconds: int = 30) -> None:
+    def __init__(self, timeout_seconds: int = 30, max_pages: int = 50) -> None:
         self._timeout_seconds = timeout_seconds
+        self._max_pages = max_pages
         self._version = self._detect_version()
 
     def _detect_version(self) -> str:
@@ -176,6 +177,10 @@ class OcrEngine:
         total_pages = len(reader.pages)
         if total_pages == 0:
             raise ValueError("PDF não contém páginas legíveis.")
+        if total_pages > self._max_pages:
+            raise ValueError(
+                f"PDF contém {total_pages} páginas; limite configurado é {self._max_pages}."
+            )
 
         page_texts: list[str] = []
         pages_meta: list[OcrPageMetadata] = []

@@ -17,6 +17,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
   sed -i "s/^PAPERLESS_DBPASS=.*/PAPERLESS_DBPASS=$(random_hex 24)/" "$ENV_FILE"
   sed -i "s/^PAPERLESS_SECRET_KEY=.*/PAPERLESS_SECRET_KEY=$(random_hex 48)/" "$ENV_FILE"
   sed -i "s/^OCR_SERVICE_TOKEN=.*/OCR_SERVICE_TOKEN=$(random_hex 32)/" "$ENV_FILE"
+  sed -i "s/^SEARCH_SERVICE_TOKEN=.*/SEARCH_SERVICE_TOKEN=$(random_hex 32)/" "$ENV_FILE"
   # Alinha o dono dos arquivos criados pelo contêiner ao usuário do host.
   sed -i "s/^USERMAP_UID=.*/USERMAP_UID=$(id -u)/" "$ENV_FILE"
   sed -i "s/^USERMAP_GID=.*/USERMAP_GID=$(id -g)/" "$ENV_FILE"
@@ -25,8 +26,14 @@ else
   ok ".env existente preservado."
 fi
 
+# Migração não destrutiva para ambientes criados antes do Search Service.
+if ! grep -q '^SEARCH_SERVICE_TOKEN=' "$ENV_FILE"; then
+  printf '\nSEARCH_SERVICE_TOKEN=%s\n' "$(random_hex 32)" >> "$ENV_FILE"
+  ok "Token do Search Service adicionado ao .env existente."
+fi
+
 # Impede subir o ambiente com os valores de exemplo.
-if grep -qE '^(PAPERLESS_DBPASS|PAPERLESS_SECRET_KEY)=change-me' "$ENV_FILE"; then
+if grep -qE '^(PAPERLESS_DBPASS|PAPERLESS_SECRET_KEY|OCR_SERVICE_TOKEN|SEARCH_SERVICE_TOKEN)=change-me' "$ENV_FILE"; then
   die "O .env ainda contém segredos de exemplo (change-me-*). Remova-o e rode o setup de novo."
 fi
 
