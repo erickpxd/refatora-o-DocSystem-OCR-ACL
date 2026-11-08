@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY services/ocr-service/requirements.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # =============================================================================
@@ -46,7 +46,7 @@ RUN useradd -u 10001 -m -s /bin/bash appuser
 WORKDIR /app
 
 COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
-COPY --chown=appuser:appuser services/ocr-service/src /app/src
+COPY --chown=appuser:appuser src /app/src
 
 USER appuser
 

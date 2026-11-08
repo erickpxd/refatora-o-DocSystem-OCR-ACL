@@ -9,5 +9,18 @@ metadados, checksums e, quando solicitado, PDF pesquisável.
 - Saúde: `/api/v1/ocr/health`
 - Imagem: construída pelo `Dockerfile` deste diretório
 
-Na stack completa, execute `make modernized-up`. Configuração local está em
-`.env.example`; nenhum segredo deve ser versionado.
+## Execução independente
+
+```bash
+docker build -t paperless-ocr-service:local .
+docker run --rm -p 8001:8001 \
+  -e OCR_SERVICE_TOKEN=change-me-local \
+  paperless-ocr-service:local
+```
+
+Execute `make test` para construir o runtime e rodar a suíte no Python 3.12.
+A configuração local está em `.env.example`; nenhum segredo deve ser
+versionado.
+
+Repositório: `paperless-ocr-service`. A orquestração com Paperless/ACL fica no
+repositório `capstone-paperless-ngx`.
