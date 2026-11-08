@@ -1,0 +1,7 @@
+fastapi==0.115.5
+uvicorn==0.32.1
+requests==2.32.3
+psycopg[binary]==3.2.3
+PyYAML==6.0.2
+fastembed==0.9.1
+

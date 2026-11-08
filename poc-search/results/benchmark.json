@@ -1,0 +1,339 @@
+{
+  "embedder": "fastembed",
+  "dataset_size": 80,
+  "backends": {
+    "elasticsearch": {
+      "ingest_ms": 27678.4,
+      "indexed": 80,
+      "queries": [
+        {
+          "label": "Q1 texto completo",
+          "total": 10,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 53.36,
+          "p95_ms": 59.3,
+          "top3": [
+            "Conta de energia elétrica - outubro/2024",
+            "Conta de energia elétrica - fevereiro/2023",
+            "Conta de energia elétrica - junho/2024"
+          ]
+        },
+        {
+          "label": "Q2 texto + filtros (tag, data)",
+          "total": 7,
+          "relevant_in_dataset": 9,
+          "p_at_5": 1.0,
+          "p50_ms": 22.53,
+          "p95_ms": 41.54,
+          "top3": [
+            "Fatura de internet banda larga - abril/2024",
+            "Fatura de internet banda larga - agosto/2024",
+            "Fatura de internet banda larga - maio/2024"
+          ]
+        },
+        {
+          "label": "Q3 sem acento",
+          "total": 15,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 56.9,
+          "p95_ms": 90.84,
+          "top3": [
+            "Contrato de locação residencial - Rua Bahia, 45",
+            "Contrato de locação residencial - Rua Bahia, 45",
+            "Contrato de locação residencial - Rua das Acácias, 120"
+          ]
+        },
+        {
+          "label": "Q4 erro de digitação",
+          "total": 10,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 29.72,
+          "p95_ms": 34.36,
+          "top3": [
+            "Declaração de Imposto de Renda 2023",
+            "Declaração de Imposto de Renda 2023",
+            "Declaração de Imposto de Renda 2024"
+          ]
+        },
+        {
+          "label": "Q5 só filtro (tipo=Contrato)",
+          "total": 10,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 16.18,
+          "p95_ms": 20.48,
+          "top3": [
+            "Contrato de trabalho - Analista de Dados",
+            "Contrato de trabalho - Desenvolvedor de Software Pleno",
+            "Contrato de locação residencial - Rua Bahia, 45"
+          ]
+        },
+        {
+          "label": "Q6 permissão (user 2)",
+          "total": 7,
+          "relevant_in_dataset": 4,
+          "p_at_5": 1.0,
+          "p50_ms": 70.94,
+          "p95_ms": 104.67,
+          "top3": [
+            "Holerite - maio/2024",
+            "Holerite - novembro/2024",
+            "Holerite - abril/2023"
+          ]
+        },
+        {
+          "label": "Q7 semântica 'conta de luz'",
+          "total": 50,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 35.78,
+          "p95_ms": 43.63,
+          "top3": [
+            "Conta de energia elétrica - abril/2024",
+            "Conta de energia elétrica - outubro/2024",
+            "Conta de energia elétrica - junho/2024"
+          ]
+        },
+        {
+          "label": "Q8 semântica 'remédio para infecção'",
+          "total": 50,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 37.82,
+          "p95_ms": 45.27,
+          "top3": [
+            "Receita médica - ibuprofeno 400mg",
+            "Receita médica - ibuprofeno 400mg",
+            "Receita médica - ibuprofeno 400mg"
+          ]
+        },
+        {
+          "label": "Q9 híbrida 'licenciamento Honda Civic'",
+          "total": 50,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 76.76,
+          "p95_ms": 118.91,
+          "top3": [
+            "IPVA 2024 - Honda Civic 2020",
+            "IPVA 2024 - Toyota Corolla 2019",
+            "Apólice de seguro auto 2023"
+          ]
+        },
+        {
+          "label": "Q10 paginação (pág. 2)",
+          "total": 80,
+          "relevant_in_dataset": 80,
+          "p_at_5": 1.0,
+          "p50_ms": 15.91,
+          "p95_ms": 18.98,
+          "top3": [
+            "IPVA 2024 - Honda Civic 2020",
+            "Contrato de locação residencial - Rua Bahia, 45",
+            "Certificado de conclusão - Python para Ciência de Dados"
+          ]
+        }
+      ],
+      "suggest": [
+        {
+          "prefix": "cont",
+          "p50_ms": 13.18,
+          "suggestions": [
+            "Conta de energia elétrica - outubro/2024",
+            "Conta de água e esgoto - março/2024",
+            "Conta de energia elétrica - fevereiro/2023",
+            "Conta de água e esgoto - fevereiro/2024",
+            "Conta de energia elétrica - junho/2024"
+          ]
+        },
+        {
+          "prefix": "nota fi",
+          "p50_ms": 16.1,
+          "suggestions": [
+            "Nota fiscal - compra de fone Bluetooth JBL",
+            "Nota fiscal - compra de notebook Dell Inspiron",
+            "Nota fiscal - compra de cadeira de escritório ergonômica",
+            "Nota fiscal - compra de geladeira Brastemp Frost Free",
+            "IPVA 2023 - Fiat Argo 2022"
+          ]
+        },
+        {
+          "prefix": "certifcado",
+          "p50_ms": 18.11,
+          "suggestions": [
+            "Certificado de conclusão - Elasticsearch na prática",
+            "Certificado de conclusão - Docker e Kubernetes",
+            "Certificado de conclusão - Python para Ciência de Dados"
+          ]
+        }
+      ]
+    },
+    "postgres": {
+      "ingest_ms": 26391.3,
+      "indexed": 80,
+      "queries": [
+        {
+          "label": "Q1 texto completo",
+          "total": 5,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 2.66,
+          "p95_ms": 3.39,
+          "top3": [
+            "Conta de energia elétrica - outubro/2024",
+            "Conta de energia elétrica - fevereiro/2023",
+            "Conta de energia elétrica - junho/2024"
+          ]
+        },
+        {
+          "label": "Q2 texto + filtros (tag, data)",
+          "total": 7,
+          "relevant_in_dataset": 9,
+          "p_at_5": 1.0,
+          "p50_ms": 3.24,
+          "p95_ms": 3.95,
+          "top3": [
+            "Fatura de internet banda larga - abril/2024",
+            "Fatura de internet banda larga - agosto/2024",
+            "Fatura de internet banda larga - maio/2024"
+          ]
+        },
+        {
+          "label": "Q3 sem acento",
+          "total": 5,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 1.86,
+          "p95_ms": 1.97,
+          "top3": [
+            "Contrato de locação residencial - Rua das Acácias, 120",
+            "Contrato de locação residencial - Rua Bahia, 45",
+            "Contrato de locação residencial - Rua Bahia, 45"
+          ]
+        },
+        {
+          "label": "Q4 erro de digitação",
+          "total": 0,
+          "relevant_in_dataset": 10,
+          "p_at_5": 0.0,
+          "p50_ms": 0.82,
+          "p95_ms": 1.1,
+          "top3": []
+        },
+        {
+          "label": "Q5 só filtro (tipo=Contrato)",
+          "total": 10,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 1.7,
+          "p95_ms": 2.39,
+          "top3": [
+            "Contrato de trabalho - Analista de Dados",
+            "Contrato de trabalho - Desenvolvedor de Software Pleno",
+            "Contrato de locação residencial - Rua Bahia, 45"
+          ]
+        },
+        {
+          "label": "Q6 permissão (user 2)",
+          "total": 4,
+          "relevant_in_dataset": 4,
+          "p_at_5": 1.0,
+          "p50_ms": 2.59,
+          "p95_ms": 4.23,
+          "top3": [
+            "Holerite - maio/2024",
+            "Holerite - abril/2023",
+            "Holerite - novembro/2024"
+          ]
+        },
+        {
+          "label": "Q7 semântica 'conta de luz'",
+          "total": 50,
+          "relevant_in_dataset": 5,
+          "p_at_5": 1.0,
+          "p50_ms": 7.25,
+          "p95_ms": 14.7,
+          "top3": [
+            "Conta de energia elétrica - abril/2024",
+            "Conta de energia elétrica - outubro/2024",
+            "Conta de energia elétrica - junho/2024"
+          ]
+        },
+        {
+          "label": "Q8 semântica 'remédio para infecção'",
+          "total": 50,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 6.07,
+          "p95_ms": 6.78,
+          "top3": [
+            "Receita médica - ibuprofeno 400mg",
+            "Receita médica - ibuprofeno 400mg",
+            "Receita médica - ibuprofeno 400mg"
+          ]
+        },
+        {
+          "label": "Q9 híbrida 'licenciamento Honda Civic'",
+          "total": 50,
+          "relevant_in_dataset": 10,
+          "p_at_5": 1.0,
+          "p50_ms": 8.66,
+          "p95_ms": 10.81,
+          "top3": [
+            "IPVA 2024 - Honda Civic 2020",
+            "IPVA 2024 - Toyota Corolla 2019",
+            "IPVA 2023 - Toyota Corolla 2019"
+          ]
+        },
+        {
+          "label": "Q10 paginação (pág. 2)",
+          "total": 80,
+          "relevant_in_dataset": 80,
+          "p_at_5": 1.0,
+          "p50_ms": 1.98,
+          "p95_ms": 2.31,
+          "top3": [
+            "IPVA 2024 - Honda Civic 2020",
+            "Certificado de conclusão - Python para Ciência de Dados",
+            "Contrato de locação residencial - Rua Bahia, 45"
+          ]
+        }
+      ],
+      "suggest": [
+        {
+          "prefix": "cont",
+          "p50_ms": 3.77,
+          "suggestions": [
+            "Conta de água e esgoto - dezembro/2023",
+            "Conta de água e esgoto - fevereiro/2024",
+            "Conta de água e esgoto - março/2024",
+            "Conta de água e esgoto - novembro/2023",
+            "Conta de energia elétrica - abril/2024"
+          ]
+        },
+        {
+          "prefix": "nota fi",
+          "p50_ms": 3.66,
+          "suggestions": [
+            "Nota fiscal - compra de cadeira de escritório ergonômica",
+            "Nota fiscal - compra de fone Bluetooth JBL",
+            "Nota fiscal - compra de geladeira Brastemp Frost Free",
+            "Nota fiscal - compra de notebook Dell Inspiron"
+          ]
+        },
+        {
+          "prefix": "certifcado",
+          "p50_ms": 4.53,
+          "suggestions": [
+            "Certificado de conclusão - Docker e Kubernetes",
+            "Certificado de conclusão - Elasticsearch na prática",
+            "Certificado de conclusão - Python para Ciência de Dados"
+          ]
+        }
+      ]
+    }
+  }
+}

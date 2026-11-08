@@ -1,0 +1,60 @@
+name: paperless-search-poc
+
+x-app-env: &app-env
+  ES_URL: http://elasticsearch:9200
+  PG_DSN: postgresql://search:search@postgres:5432/search
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+  DATASET_PATH: data/documents.json
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"   # apenas PoC local; em produção TLS + API keys
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow || exit 1"]
+      interval: 5s
+      retries: 30
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: search
+      POSTGRES_PASSWORD: search
+      POSTGRES_DB: search
+    ports: ["5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U search"]
+      interval: 3s
+      retries: 30
+
+  search-api:
+    build:
+      context: .
+      args:
+        EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+    environment:
+      <<: *app-env
+      SEARCH_BACKEND: ${SEARCH_BACKEND:-elasticsearch}
+    ports: ["8085:8000"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
+  # Ferramentas da PoC: benchmark e demo de consistência (docker compose run --rm poc ...)
+  poc:
+    build:
+      context: .
+      args:
+        EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+    environment: *app-env
+    volumes: ["./results:/app/results"]
+    command: python -m poc.benchmark
+    profiles: ["tools"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+

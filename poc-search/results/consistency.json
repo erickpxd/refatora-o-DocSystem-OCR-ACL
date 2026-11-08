@@ -1,0 +1,86 @@
+{
+  "elasticsearch": {
+    "visibility_lag_ms": 489.1,
+    "out_of_order": {
+      "v3": {
+        "applied": 1,
+        "stale": 0
+      },
+      "v2_atrasado+v3_duplicado": {
+        "applied": 0,
+        "stale": 2
+      },
+      "titulo_final": "Conta de energia elétrica - outubro/2024 (v3)"
+    },
+    "tombstone": {
+      "update_atrasado": {
+        "applied": 0,
+        "stale": 1
+      },
+      "documento_visivel": false
+    },
+    "reconcile": {
+      "1a_passada": {
+        "missing": [
+          81
+        ],
+        "outdated": [
+          6
+        ],
+        "orphans": [
+          2,
+          1000
+        ]
+      },
+      "2a_passada": {
+        "missing": [],
+        "outdated": [],
+        "orphans": []
+      },
+      "doc6_titulo": "Contrato de trabalho - Analista de Dados (editado no monólito)",
+      "doc81_presente": true
+    }
+  },
+  "postgres": {
+    "visibility_lag_ms": 2.6,
+    "out_of_order": {
+      "v3": {
+        "applied": 1,
+        "stale": 0
+      },
+      "v2_atrasado+v3_duplicado": {
+        "applied": 0,
+        "stale": 2
+      },
+      "titulo_final": "Conta de energia elétrica - outubro/2024 (v3)"
+    },
+    "tombstone": {
+      "update_atrasado": {
+        "applied": 0,
+        "stale": 1
+      },
+      "documento_visivel": false
+    },
+    "reconcile": {
+      "1a_passada": {
+        "missing": [
+          81
+        ],
+        "outdated": [
+          6
+        ],
+        "orphans": [
+          2,
+          1000
+        ]
+      },
+      "2a_passada": {
+        "missing": [],
+        "outdated": [],
+        "orphans": []
+      },
+      "doc6_titulo": "Contrato de trabalho - Analista de Dados (editado no monólito)",
+      "doc81_presente": true
+    }
+  }
+}

@@ -1,0 +1,206 @@
+
+openapi: 3.0.3
+info:
+  title: Paperless-ngx Search Service API
+  version: 0.1.0
+  description: |
+    Contrato **API-first** do microsserviço de Busca extraído do monólito Paperless-ngx
+    (padrão Strangler Fig). O serviço é dono do seu próprio banco de busca (database-per-service)
+    e é alimentado de forma assíncrona por eventos `document.*` publicados pelo monólito
+    (consistência eventual).
+
+    **Autenticação/IAM:** o API Gateway (ou a camada ACL do monólito) valida o token do
+    Paperless (`Authorization: Token ...` / sessão) e propaga a identidade em `X-User-Id`.
+    O serviço aplica o filtro de permissão (dono OU visualizador) em toda consulta.
+    Sem `X-User-Id` válido o gateway retorna 401 (nunca chega ao serviço).
+  contact:
+    name: Equipe Capstone SD6
+servers:
+  - url: http://localhost:8085/api/v1
+    description: Docker Compose local
+security:
+  - paperlessToken: []
+tags:
+  - name: search
+    description: Busca textual, semântica e híbrida
+  - name: suggest
+    description: Autocompletar
+paths:
+  /search:
+    get:
+      tags: [search]
+      operationId: searchDocuments
+      summary: Busca documentos (texto completo, semântica ou híbrida) com filtros e paginação
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: q
+          in: query
+          description: Texto livre. Vazio = apenas filtros (ordenado por data de criação desc).
+          schema: { type: string, maxLength: 512, default: '' }
+          example: conta de luz
+        - name: mode
+          in: query
+          description: |
+            `fulltext` (BM25 + fuzziness), `semantic` (kNN sobre embeddings) ou
+            `hybrid` (fusão RRF dos dois rankings).
+          schema: { type: string, enum: [fulltext, semantic, hybrid], default: hybrid }
+        - name: tags
+          in: query
+          description: Filtra por tags (AND). Repetir o parâmetro para várias tags.
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string } }
+          example: [financeiro, casa]
+        - name: correspondent
+          in: query
+          schema: { type: string }
+          example: Enel Distribuição
+        - name: document_type
+          in: query
+          schema: { type: string }
+          example: Fatura
+        - name: created_from
+          in: query
+          schema: { type: string, format: date }
+          example: '2024-01-01'
+        - name: created_to
+          in: query
+          schema: { type: string, format: date }
+          example: '2024-12-31'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Resultados paginados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /suggest:
+    get:
+      tags: [suggest]
+      operationId: suggestTitles
+      summary: Sugestões de autocompletar (search-as-you-type) respeitando permissões
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          example: cont
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+      responses:
+        '200':
+          description: Lista de sugestões
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuggestResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    paperlessToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token do Paperless-ngx (`Token <chave>`), validado no gateway/ACL.
+  parameters:
+    UserId:
+      name: X-User-Id
+      in: header
+      description: Id do usuário autenticado, propagado pelo gateway (omitido apenas para superusuário/serviço).
+      schema: { type: integer }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+  schemas:
+    SearchHit:
+      type: object
+      required: [id, title, score]
+      properties:
+        id: { type: integer, description: Id do documento no Paperless-ngx }
+        title: { type: string }
+        correspondent: { type: string, nullable: true }
+        document_type: { type: string, nullable: true }
+        tags: { type: array, items: { type: string } }
+        created: { type: string, format: date }
+        version: { type: integer, description: Versão indexada (permite ao cliente detectar defasagem) }
+        score: { type: number }
+        highlight: { type: string, nullable: true, description: 'Trecho com termos destacados em <em>' }
+    SearchResponse:
+      type: object
+      required: [query, mode, page, page_size, total, items]
+      properties:
+        query: { type: string }
+        mode: { type: string, enum: [fulltext, semantic, hybrid] }
+        backend: { type: string, example: elasticsearch }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+        took_ms: { type: number }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SearchHit' }
+      example:
+        query: conta de luz
+        mode: hybrid
+        backend: elasticsearch
+        page: 1
+        page_size: 10
+        total: 23
+        took_ms: 18.4
+        items:
+          - id: 17
+            title: Conta de energia elétrica - março/2024
+            correspondent: CEMIG
+            document_type: Fatura
+            tags: [financeiro, energia, casa]
+            created: '2024-03-02'
+            version: 1
+            score: 0.03252
+            highlight: Fatura de <em>energia</em> elétrica referente a março de 2024...
+    Suggestion:
+      type: object
+      properties:
+        text: { type: string }
+        document_id: { type: integer }
+        score: { type: number }
+    SuggestResponse:
+      type: object
+      properties:
+        query: { type: string }
+        took_ms: { type: number }
+        suggestions:
+          type: array
+          items: { $ref: '#/components/schemas/Suggestion' }
+    Error:
+      type: object
+      properties:
+        detail: { type: string }
+  responses:
+    BadRequest:
+      description: Parâmetros inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Token ausente/inválido (retornado pelo gateway)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Banco de busca indisponível (o frontend pode cair para a busca legada do monólito)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
