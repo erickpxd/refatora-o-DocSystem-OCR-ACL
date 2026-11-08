@@ -12,6 +12,12 @@
     - [Capturas](/docs/laboratorio-3/screenshots/README)
   - [Laboratório 4](/docs/laboratorio-4)
   - [Laboratório 5](/docs/laboratorio-5)
+  - [Arquitetura modernizada](/docs/architecture/README)
+    - [C4 — Contexto](/docs/architecture/c4-context)
+    - [C4 — Contêineres](/docs/architecture/c4-container)
+    - [Sequência frontend/OCR](/docs/architecture/sequence-frontend-ocr)
+    - [Checklist da sprint](/docs/architecture/sprint-checklist)
+    - [Repositórios](/docs/architecture/repositories)
 ---
 
 - [Diretrizes de IA](/IA-Guidelines)
