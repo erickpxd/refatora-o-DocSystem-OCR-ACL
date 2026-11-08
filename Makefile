@@ -92,7 +92,7 @@ modernized-down: ## Para a stack modernizada preservando os dados
 modernized-logs: ## Acompanha logs da stack modernizada (ou SERVICE=ocr-service)
 	@$(COMPOSE_MODERNIZED) logs -f $(SERVICE)
 
-services-test: ## Executa testes do OCR Service e Search Service
+services-test: ## Executa testes nos repositórios irmãos de OCR e Search
 	@./scripts/test-services.sh
 
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
