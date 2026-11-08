@@ -12,8 +12,11 @@ from fastapi import FastAPI
 from fastapi import File
 from fastapi import Form
 from fastapi import Header
+from fastapi import Security
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from pydantic import ValidationError
 
 from ocr_service.auth import AuthMiddleware
@@ -21,6 +24,7 @@ from ocr_service.config import Settings
 from ocr_service.engine import OcrEngine
 from ocr_service.logging import setup_logging
 from ocr_service.schemas import CONTRACT_VERSION
+from ocr_service.schemas import ErrorEnvelope
 from ocr_service.schemas import OcrOptions
 from ocr_service.schemas import OcrResult
 
@@ -33,7 +37,10 @@ SUPPORTED_MIME_TYPES = {
 
 settings = Settings.from_env()
 logger = setup_logging(settings.log_level)
-engine = OcrEngine(timeout_seconds=settings.tesseract_timeout_seconds)
+engine = OcrEngine(
+    timeout_seconds=settings.tesseract_timeout_seconds,
+    max_pages=settings.max_pages,
+)
 
 app = FastAPI(
     title="OCR Modernization Service",
@@ -42,6 +49,7 @@ app = FastAPI(
 )
 
 app.add_middleware(AuthMiddleware, settings=settings)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _problem_response(
@@ -92,13 +100,36 @@ def health_check() -> dict[str, object]:
     }
 
 
-@app.post("/v1/ocr")
-@app.post("/api/v1/ocr/process")
+@app.post(
+    "/v1/ocr",
+    response_model=OcrResult,
+    responses={
+        400: {"model": ErrorEnvelope},
+        401: {"model": ErrorEnvelope},
+        413: {"model": ErrorEnvelope},
+        415: {"model": ErrorEnvelope},
+        422: {"model": ErrorEnvelope},
+        500: {"model": ErrorEnvelope},
+    },
+)
+@app.post(
+    "/api/v1/ocr/process",
+    response_model=OcrResult,
+    responses={
+        400: {"model": ErrorEnvelope},
+        401: {"model": ErrorEnvelope},
+        413: {"model": ErrorEnvelope},
+        415: {"model": ErrorEnvelope},
+        422: {"model": ErrorEnvelope},
+        500: {"model": ErrorEnvelope},
+    },
+)
 async def process_document(
     file: UploadFile = File(...),
     options: str = Form(...),
     x_contract_version: Annotated[str | None, Header()] = None,
     x_request_id: Annotated[str | None, Header()] = None,
+    _credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer_scheme)] = None,
 ) -> JSONResponse:
     started = time.perf_counter()
     request_id = x_request_id or "unknown"
