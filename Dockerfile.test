@@ -1,0 +1,13 @@
+FROM paperless-search-service:local
+
+USER root
+WORKDIR /app
+
+COPY requirements-test.txt /tmp/requirements-test.txt
+RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
+
+COPY --chown=appuser:appuser tests /app/tests
+
+USER appuser
+WORKDIR /tmp
+CMD ["python", "-m", "pytest", "-q", "/app/tests"]

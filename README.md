@@ -10,5 +10,16 @@ O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 - OpenAPI: `/openapi.json`
 - Saúde e storage: `/health`
 
-O Compose monta `/data` em volume próprio. A integração da SPA/Gateway do
-Paperless com esses endpoints ainda pertence à fase 2.
+## Execução independente
+
+```bash
+docker build -t paperless-search-service:local .
+docker run --rm -p 8002:8002 \
+  -e SEARCH_SERVICE_TOKEN=change-me-local \
+  -v paperless-search-data:/data \
+  paperless-search-service:local
+```
+
+Execute `make test` para validar autenticação, OpenAPI e persistência no Python
+3.12. A integração da SPA/Gateway do Paperless com esses endpoints ainda
+pertence à fase 2 e fica no repositório `capstone-paperless-ngx`.

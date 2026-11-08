@@ -6,10 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY services/search-service/requirements.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY services/search-service/src /app/src
+COPY src /app/src
 
 RUN useradd -u 10002 -m -s /bin/bash appuser
 RUN mkdir -p /data && chown appuser:appuser /data
