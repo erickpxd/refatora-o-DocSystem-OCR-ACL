@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY services/search-service/src /app/src
 
 RUN useradd -u 10002 -m -s /bin/bash appuser
+RUN mkdir -p /data && chown appuser:appuser /data
 USER appuser
 
 EXPOSE 8002

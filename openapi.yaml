@@ -3,7 +3,8 @@ info:
   title: Search Service API
   version: 1.0.0
   description: >-
-    Microsserviço de Indexação e Busca desacoplado do monólito Paperless-ngx (Fase 2 do Strangler Fig).
+    Microsserviço persistente de Indexação e Busca desacoplado do monólito
+    Paperless-ngx (fundação da Fase 2 do Strangler Fig).
 servers:
   - url: http://search-service:8002
 paths:
@@ -24,6 +25,9 @@ paths:
                   service:
                     type: string
                     example: search-service
+                  storage:
+                    type: string
+                    example: sqlite
   /api/v1/search/index:
     post:
       summary: Indexa um documento para busca textual
