@@ -66,6 +66,11 @@ Search ficam somente na rede interna do Compose; a integração do usuário ocor
 pela UI/API do Paperless. Os repositórios `paperless-ocr-service` e
 `paperless-search-service` devem estar clonados ao lado deste repositório.
 
+O backfill do índice moderno roda como ferramenta interna e inicia em modo de
+leitura. Configure `PAPERLESS_API_TOKEN` e use `make search-backfill-dry-run`;
+`make search-backfill` aplica upserts e grava o manifesto em `migration/`, e
+`make search-backfill-rollback` remove somente as projeções desse manifesto.
+
 ### Operação do ambiente
 
 ```bash

@@ -9,6 +9,7 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MOCK_SOURCE = PROJECT_ROOT / "poc" / "ocr-mock" / "src"
+SCRIPTS_SOURCE = PROJECT_ROOT / "scripts"
 PAPERLESS_SOURCE = Path(
     os.getenv(
         "PAPERLESS_SOURCE_DIR",
@@ -17,6 +18,7 @@ PAPERLESS_SOURCE = Path(
 ) / "src"
 
 sys.path.insert(0, str(MOCK_SOURCE))
+sys.path.insert(0, str(SCRIPTS_SOURCE))
 sys.path.insert(0, str(PAPERLESS_SOURCE))
 
 # Carrega apenas o contrato e o registry da cópia oficial, sem executar o
