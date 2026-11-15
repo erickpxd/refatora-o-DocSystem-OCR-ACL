@@ -1,0 +1,9 @@
+Script started on 2026-11-15 15:53:24-03:00 [COMMAND="rtk ./scripts/evidence-backfill-dry-run.sh" <not executed on terminal>]
+$ make search-backfill-dry-run  # token técnico injetado sem exibição
+[?25l[0G[2K[+] run 0/1
+[2K ⠋ Container paperless_capstone-search-backfill-run-db9fd569c684 Creating   0.0s
+[?25h[?25l[2A[0G[2K[+] run 1/1
+[2K ✔ Container paperless_capstone-search-backfill-run-db9fd569c684 Created    0.1s
+[?25h{"failed": 0, "indexed": 0, "read": 0}
+
+Script done on 2026-11-15 15:53:30-03:00 [COMMAND_EXIT_CODE="0"]
