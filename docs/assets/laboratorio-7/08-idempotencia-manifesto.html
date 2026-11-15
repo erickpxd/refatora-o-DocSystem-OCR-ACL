@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Idempotência e manifesto JSONL</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px; background: #0b1020; color: #e6edf3;
+          font-family: Inter, system-ui, sans-serif; }
+  article { max-width: 1510px; margin: auto; border: 1px solid #334155;
+             border-radius: 16px; overflow: hidden; background: #111827; }
+  header { padding: 22px 28px; background: #162033; border-bottom: 1px solid #334155; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  p { margin: 0; color: #9fb0c3; font-size: 16px; }
+  pre { margin: 0; padding: 28px; white-space: pre-wrap; overflow-wrap: anywhere;
+         font: 17px/1.48 "DejaVu Sans Mono", monospace; color: #d6e2f0; }
+  .source { color: #7dd3fc; }
+</style>
+<body><article><header><h1>Idempotência e manifesto JSONL</h1>
+<p><span class="source">Saída real:</span> logs/08-idempotencia-manifesto.log · 15/11/2026</p>
+</header><pre>../paperless-search-service/src/search_service/infrastructure/repositories.py
+52:                ON CONFLICT(document_id) DO UPDATE SET
+
+scripts/search_backfill.py
+5:versionadas, preserva o ID legado como ``document_id`` e grava um manifesto
+101:    manifest: Path,
+103:    dry_run: bool,
+107:    manifest_handle = None if dry_run else manifest.open(&quot;a&quot;, encoding=&quot;utf-8&quot;)
+113:                if not dry_run:
+117:                    assert manifest_handle is not None
+118:                    manifest_handle.write(json.dumps({&quot;document_id&quot;: payload[&quot;document_id&quot;]}) + &quot;\n&quot;)
+119:                    manifest_handle.flush()
+124:        if manifest_handle is not None:
+125:            manifest_handle.close()
+129:def run_rollback(search_client: ApiClient, manifest: Path) -&gt; dict[str, int]:
+132:        for line in manifest.read_text(encoding=&quot;utf-8&quot;).splitlines()
+153:    parser.add_argument(&quot;--rollback&quot;, action=&quot;store_true&quot;, help=&quot;Remove do Search os IDs registrados no manifesto.&quot;)
+154:    parser.add_argument(&quot;--manifest&quot;, type=Path, default=Path(&quot;search-backfill-manifest.jsonl&quot;))
+168:        if not args.manifest.is_file():
+169:            print(f&quot;Manifesto não encontrado: {args.manifest}&quot;, file=sys.stderr)
+171:        counts = run_rollback(search_client, args.manifest)
+179:            args.manifest,
+180:            dry_run=not args.apply,
+
+poc/tests/test_search_backfill.py
+34:def test_dry_run_performs_no_writes(tmp_path: Path) -&gt; None:
+36:    manifest = tmp_path / &quot;manifest.jsonl&quot;
+40:        manifest,
+41:        dry_run=True,
+45:    assert not manifest.exists()
+48:def test_apply_is_repeatable_and_manifest_drives_scoped_rollback(tmp_path: Path) -&gt; None:
+50:    manifest = tmp_path / &quot;manifest.jsonl&quot;
+52:    assert run_backfill(docs, client, manifest, dry_run=False)[&quot;failed&quot;] == 0
+53:    assert run_backfill(docs, client, manifest, dry_run=False)[&quot;failed&quot;] == 0
+54:    lines = [json.loads(line) for line in manifest.read_text().splitlines()]
+57:    result = run_rollback(client, manifest)
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/erickpxd/Documentos/codes/Jala/ds5/capstone-paperless-ngx/.venv-poc/bin/python
+cachedir: .pytest_cache
+rootdir: /home/erickpxd/Documentos/codes/Jala/ds5/capstone-paperless-ngx
+plugins: anyio-4.15.1
+collecting ...
+collected 3 items
+
+poc/tests/test_search_backfill.py::test_mapping_preserves_legacy_id_and_searchable_fields PASSED [ 33%]
+poc/tests/test_search_backfill.py::test_dry_run_performs_no_writes PASSED [ 66%]
+poc/tests/test_search_backfill.py::test_apply_is_repeatable_and_manifest_drives_scoped_rollback PASSED [100%]
+
+============================== 3 passed in 0.02s ===============================</pre></article></body></html>

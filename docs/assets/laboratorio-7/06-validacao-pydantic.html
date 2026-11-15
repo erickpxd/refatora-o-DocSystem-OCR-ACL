@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Validação automática com Pydantic</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px; background: #0b1020; color: #e6edf3;
+          font-family: Inter, system-ui, sans-serif; }
+  article { max-width: 1510px; margin: auto; border: 1px solid #334155;
+             border-radius: 16px; overflow: hidden; background: #111827; }
+  header { padding: 22px 28px; background: #162033; border-bottom: 1px solid #334155; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  p { margin: 0; color: #9fb0c3; font-size: 16px; }
+  pre { margin: 0; padding: 28px; white-space: pre-wrap; overflow-wrap: anywhere;
+         font: 17px/1.48 "DejaVu Sans Mono", monospace; color: #d6e2f0; }
+  .source { color: #7dd3fc; }
+</style>
+<body><article><header><h1>Validação automática com Pydantic</h1>
+<p><span class="source">Saída real:</span> logs/06-validacao-pydantic.log · 15/11/2026</p>
+</header><pre>64:    OcrResult.model_validate(body)
+81:    ErrorEnvelope.model_validate(response.json())
+98:    ErrorEnvelope.model_validate(response.json())
+109:    error = ErrorEnvelope.model_validate(response.json())
+127:    error = ErrorEnvelope.model_validate(response.json())
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option &quot;asyncio_default_fixture_loop_scope&quot; is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: &quot;function&quot;, &quot;class&quot;, &quot;module&quot;, &quot;package&quot;, &quot;session&quot;
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.3.4, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /app/tests
+plugins: anyio-4.16.0, asyncio-0.25.3
+asyncio: mode=Mode.STRICT, asyncio_default_fixture_loop_scope=None
+collecting ... collected 7 items
+
+../app/tests/test_ocr_api.py::test_process_document_returns_contract PASSED [ 14%]
+../app/tests/test_ocr_api.py::test_process_document_requires_authentication PASSED [ 28%]
+../app/tests/test_ocr_api.py::test_process_document_rejects_contract_mismatch PASSED [ 42%]
+../app/tests/test_ocr_api.py::test_empty_document_returns_typed_400 PASSED [ 57%]
+../app/tests/test_ocr_api.py::test_engine_failure_returns_typed_500 PASSED [ 71%]
+../app/tests/test_ocr_api.py::test_unknown_endpoint_returns_404 PASSED   [ 85%]
+../app/tests/test_ocr_api.py::test_openapi_exposes_swagger_and_bearer_auth PASSED [100%]
+
+=============================== warnings summary ===============================
+../home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37
+  /home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 7 passed, 1 warning in 0.30s =========================</pre></article></body></html>
