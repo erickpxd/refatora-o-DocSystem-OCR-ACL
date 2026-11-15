@@ -1,4 +1,0 @@
-Script started on 2026-11-15 15:53:18-03:00 [COMMAND="rtk docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml config --quiet && echo "OK: configuração Compose válida, sem erros"" <not executed on terminal>]
-OK: configuração Compose válida, sem erros
-
-Script done on 2026-11-15 15:53:18-03:00 [COMMAND_EXIT_CODE="0"]
