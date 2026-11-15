@@ -29,5 +29,3 @@ __pycache__/
 .coverage
 htmlcov/
 junit.xml
-migration/*.jsonl
-!migration/.gitkeep

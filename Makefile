@@ -15,8 +15,7 @@ SERVICE ?=
 .PHONY: help setup up up-office down restart status logs healthcheck \
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
-        modernized-up modernized-down modernized-logs services-test benchmark \
-        search-backfill-dry-run search-backfill search-backfill-rollback
+        modernized-up modernized-down modernized-logs services-test benchmark
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -98,14 +97,3 @@ services-test: ## Executa testes nos repositórios irmãos de OCR e Search
 
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
 	@./scripts/benchmark-baseline.sh
-
-search-backfill-dry-run: ## Valida o backfill Paperless -> Search sem escrever
-	@$(COMPOSE_MODERNIZED) --profile tools run --rm --no-deps search-backfill
-
-search-backfill: ## Aplica o backfill e grava manifesto para rollback
-	@$(COMPOSE_MODERNIZED) --profile tools run --rm --no-deps search-backfill \
-		python search_backfill.py --apply --manifest /manifests/search-backfill-manifest.jsonl
-
-search-backfill-rollback: ## Remove do Search somente os IDs do manifesto
-	@$(COMPOSE_MODERNIZED) --profile tools run --rm --no-deps search-backfill \
-		python search_backfill.py --rollback --manifest /manifests/search-backfill-manifest.jsonl
