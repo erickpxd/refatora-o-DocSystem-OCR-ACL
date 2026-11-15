@@ -1,0 +1,35 @@
+Script started on 2026-11-15 15:53:18-03:00 [COMMAND="rtk rg -n "model_validate" tests/test_ocr_api.py && rtk docker run --rm paperless-ocr-service-test:local pytest -vv /app/tests/test_ocr_api.py" <not executed on terminal>]
+64:    OcrResult.model_validate(body)
+81:    ErrorEnvelope.model_validate(response.json())
+98:    ErrorEnvelope.model_validate(response.json())
+109:    error = ErrorEnvelope.model_validate(response.json())
+127:    error = ErrorEnvelope.model_validate(response.json())
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.3.4, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /app/tests
+plugins: anyio-4.16.0, asyncio-0.25.3
+asyncio: mode=Mode.STRICT, asyncio_default_fixture_loop_scope=None
+collecting ... collected 7 items
+
+../app/tests/test_ocr_api.py::test_process_document_returns_contract PASSED [ 14%]
+../app/tests/test_ocr_api.py::test_process_document_requires_authentication PASSED [ 28%]
+../app/tests/test_ocr_api.py::test_process_document_rejects_contract_mismatch PASSED [ 42%]
+../app/tests/test_ocr_api.py::test_empty_document_returns_typed_400 PASSED [ 57%]
+../app/tests/test_ocr_api.py::test_engine_failure_returns_typed_500 PASSED [ 71%]
+../app/tests/test_ocr_api.py::test_unknown_endpoint_returns_404 PASSED   [ 85%]
+../app/tests/test_ocr_api.py::test_openapi_exposes_swagger_and_bearer_auth PASSED [100%]
+
+=============================== warnings summary ===============================
+../home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37
+  /home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 7 passed, 1 warning in 0.30s =========================
+
+Script done on 2026-11-15 15:53:19-03:00 [COMMAND_EXIT_CODE="0"]
