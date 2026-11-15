@@ -23,7 +23,8 @@ for name in "${repositories[@]}"; do
       --format='%(refname:short) %(objectname:short) %(committerdate:short)' \
       refs/heads refs/remotes \
       | rtk rg '(^develop |^origin/develop |lab7)' \
-      | head -6
+      | head -6 \
+      || true
   )
 done
 
