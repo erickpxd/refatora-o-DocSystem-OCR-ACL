@@ -24,3 +24,10 @@ versionado.
 
 Repositório: `paperless-ocr-service`. A orquestração com Paperless/ACL fica no
 repositório `capstone-paperless-ngx`.
+
+## Laboratório 7 — contratos HTTP
+
+A atividade em grupo valida respostas positivas e negativas do OCR, incluindo
+erro 500 controlado, autenticação e compatibilidade de contrato. Os testes usam
+Pydantic para verificar `OcrResult` e `ErrorEnvelope`; execute `make test` para
+rodar a suíte na mesma imagem Python 3.12 do serviço.
