@@ -21,7 +21,9 @@ for name in "${repositories[@]}"; do
     rtk git status --short --branch
     rtk git for-each-ref --sort=-committerdate \
       --format='%(refname:short) %(objectname:short) %(committerdate:short)' \
-      refs/heads refs/remotes | head -6
+      refs/heads refs/remotes \
+      | rtk rg '(^develop |^origin/develop |lab7)' \
+      | head -6
   )
 done
 
