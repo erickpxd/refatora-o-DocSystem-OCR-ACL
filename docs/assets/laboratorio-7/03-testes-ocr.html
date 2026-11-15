@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Testes HTTP do OCR Service</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px; background: #0b1020; color: #e6edf3;
+          font-family: Inter, system-ui, sans-serif; }
+  article { max-width: 1510px; margin: auto; border: 1px solid #334155;
+             border-radius: 16px; overflow: hidden; background: #111827; }
+  header { padding: 22px 28px; background: #162033; border-bottom: 1px solid #334155; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  p { margin: 0; color: #9fb0c3; font-size: 16px; }
+  pre { margin: 0; padding: 28px; white-space: pre-wrap; overflow-wrap: anywhere;
+         font: 17px/1.48 "DejaVu Sans Mono", monospace; color: #d6e2f0; }
+  .source { color: #7dd3fc; }
+</style>
+<body><article><header><h1>Testes HTTP do OCR Service</h1>
+<p><span class="source">Saída real:</span> logs/03-testes-ocr.log · 15/11/2026</p>
+</header><pre> =&gt; =&gt; transferring context: 4.83kB                                        0.0s
+ =&gt; CACHED [2/6] WORKDIR /app                                              0.0s
+ =&gt; CACHED [3/6] COPY requirements-test.txt /tmp/requirements-test.txt     0.0s
+ =&gt; CACHED [4/6] RUN pip install --no-cache-dir --requirement /tmp/requir  0.0s
+ =&gt; CACHED [5/6] COPY --chown=appuser:appuser tests /app/tests             0.0s
+ =&gt; CACHED [6/6] WORKDIR /tmp                                              0.0s
+ =&gt; exporting to image                                                     0.2s
+ =&gt; =&gt; exporting layers                                                    0.0s
+ =&gt; =&gt; exporting manifest sha256:45d797cdbdafe81a4f6a85d38c905809d4ef3cd9  0.0s
+ =&gt; =&gt; exporting config sha256:f3ed7cae1d7533cb4afc567a2ac2f9fe2cd20a3bed  0.0s
+ =&gt; =&gt; exporting attestation manifest sha256:4fdd71e666d6cf23e373f08dd4b2  0.0s
+ =&gt; =&gt; exporting manifest list sha256:a593cc0a38006d53a6dfc28e976a6704243  0.0s
+ =&gt; =&gt; naming to docker.io/library/paperless-ocr-service-test:local        0.0s
+ =&gt; =&gt; unpacking to docker.io/library/paperless-ocr-service-test:local     0.0s
+docker build --tag paperless-ocr-service:local .
+docker build --file Dockerfile.test --tag paperless-ocr-service-test:local .
+docker run --rm paperless-ocr-service-test:local
+.......                                                                  [100%]
+=============================== warnings summary ===============================
+../home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37
+  /home/appuser/.local/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+7 passed, 1 warning in 0.37s</pre></article></body></html>
