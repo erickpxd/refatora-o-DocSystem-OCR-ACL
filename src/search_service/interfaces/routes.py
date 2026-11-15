@@ -7,6 +7,8 @@ from typing import Annotated
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Query
+from fastapi import Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -38,6 +40,11 @@ class SearchResponse(BaseModel):
     results: list[dict[str, object]]
 
 
+class ErrorResponse(BaseModel):
+    code: str
+    message: str
+
+
 @router.post("/api/v1/search/index", response_model=IndexResponse)
 async def index_document(payload: IndexRequest) -> IndexResponse:
     use_case = IndexDocumentUseCase(repo)
@@ -49,6 +56,21 @@ async def index_document(payload: IndexRequest) -> IndexResponse:
     )
     await use_case.execute(doc)
     return IndexResponse(status="indexed", document_id=doc.document_id)
+
+
+@router.delete(
+    "/api/v1/search/index/{document_id}",
+    status_code=204,
+    responses={404: {"model": ErrorResponse}},
+)
+async def delete_document(document_id: str) -> Response:
+    """Remove somente a projeção derivada, usado pelo rollback do backfill."""
+    if not await repo.delete(document_id):
+        return JSONResponse(
+            status_code=404,
+            content={"code": "document_not_found", "message": "Documento não indexado."},
+        )
+    return Response(status_code=204)
 
 
 @router.get("/api/v1/search/query", response_model=SearchResponse)
