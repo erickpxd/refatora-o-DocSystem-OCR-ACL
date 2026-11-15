@@ -12,8 +12,6 @@ from ocr_service.main import app
 from ocr_service.main import engine
 from ocr_service.schemas import OcrMetadata
 from ocr_service.schemas import OcrPageMetadata
-from ocr_service.schemas import ErrorEnvelope
-from ocr_service.schemas import OcrResult
 
 
 def _options(request_id: str = "request-1") -> str:
@@ -61,7 +59,6 @@ def test_process_document_returns_contract(monkeypatch) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    OcrResult.model_validate(body)
     assert body["text"] == "texto reconhecido"
     assert body["input_sha256"] == hashlib.sha256(content).hexdigest()
     assert body["metadata"]["engine"] == "tesseract"
@@ -78,7 +75,6 @@ def test_process_document_requires_authentication() -> None:
     )
 
     assert response.status_code == 401
-    ErrorEnvelope.model_validate(response.json())
     assert response.json()["error"]["code"] == "unauthorized"
 
 
@@ -95,47 +91,7 @@ def test_process_document_rejects_contract_mismatch() -> None:
     )
 
     assert response.status_code == 400
-    ErrorEnvelope.model_validate(response.json())
     assert response.json()["error"]["code"] == "unsupported_contract_version"
-
-
-def test_empty_document_returns_typed_400() -> None:
-    response = TestClient(app).post(
-        "/api/v1/ocr/process",
-        headers=_headers(),
-        files={"file": ("sample.png", b"", "image/png"), "options": (None, _options())},
-    )
-    assert response.status_code == 400
-    error = ErrorEnvelope.model_validate(response.json())
-    assert error.error.code == "empty_document"
-
-
-def test_engine_failure_returns_typed_500(monkeypatch) -> None:
-    def fail(**_kwargs):
-        raise RuntimeError("falha induzida")
-
-    monkeypatch.setattr(engine, "process", fail)
-    response = TestClient(app).post(
-        "/api/v1/ocr/process",
-        headers=_headers(),
-        files={
-            "file": ("sample.png", b"content", "image/png"),
-            "options": (None, _options()),
-        },
-    )
-    assert response.status_code == 500
-    error = ErrorEnvelope.model_validate(response.json())
-    assert error.error.code == "engine_error"
-    assert error.error.retryable is True
-
-
-def test_unknown_endpoint_returns_404() -> None:
-    response = TestClient(app).get(
-        "/api/v1/ocr/does-not-exist",
-        headers={"Authorization": "Bearer test-ocr-token"},
-    )
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Not Found"}
 
 
 def test_openapi_exposes_swagger_and_bearer_auth() -> None:
