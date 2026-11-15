@@ -142,10 +142,10 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 
 | Repositório | Branch atual | Referência relevante | Diferenças após fetch | Ação |
 |---|---|---|---|---|
-| capstone-paperless-ngx | `develop` (`73ade10`) | `develop` + alterações locais do Lab 7 | A branch histórica `origin/Lab6-atividade-1`, rotulada incorretamente, adiciona PoC Search paralela e PDF incompatíveis com a extração atual | Fetch; não integrada |
-| paperless-ocr-service | `develop` (`008e341`) | `develop`/`main` no mesmo commit + testes locais | Nenhum commit remoto pendente | Fetch; preservado |
-| paperless-search-service | `develop` (`f43f0a9`) | `develop`/`main` no mesmo commit + implementação local | Nenhum commit remoto pendente | Fetch; preservado |
-| winx.wiki | `main` (`b8929d7`) | `origin/main` + documentação/evidências locais | Local estava três commits atrás, mas sem diferença de árvore | Fast-forward seguro |
+| capstone-paperless-ngx | `develop` | `feat/lab7-integration-migration` e correções de evidência | A branch histórica `origin/Lab6-atividade-1`, rotulada incorretamente, mantém uma PoC Search incompatível | Merge Lab 7 publicado |
+| paperless-ocr-service | `develop` | `test/lab7-http-contracts` | Branch anterior Lab 6 foi revertida e substituída | Merge Lab 7 publicado |
+| paperless-search-service | `develop` | `feat/lab7-projection-rollback` | Branch anterior Lab 6 foi revertida e substituída | Merge Lab 7 publicado |
+| winx.wiki | `develop` | `lab7-delivery-docs` | Documentação Lab 6 foi revertida e renomeada integralmente | Merge Lab 7 publicado |
 | paperless-ngx-source-v3.2.1 | tag `v3.2.1` (`7575d60`) | tag fixa analisada | Upstream evoluiu, mas trocar versão quebraria a referência da ACL | Apenas fetch |
 
 ## Verificação da rubrica

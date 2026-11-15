@@ -22,7 +22,7 @@ EVIDENCES = {
     "08-idempotencia-manifesto": ("Idempotência e manifesto JSONL", 52),
     "09-rollback": ("Rollback controlado da projeção", 20),
     "10-validacao-compose": ("Validação do Docker Compose", 12),
-    "11-git-repositorios": ("Git, branches e repositórios", 90),
+    "11-git-repositorios": ("Git, branches e repositórios", 130),
 }
 
 
