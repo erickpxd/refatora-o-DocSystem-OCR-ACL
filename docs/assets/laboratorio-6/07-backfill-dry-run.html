@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Backfill em modo dry-run</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px; background: #0b1020; color: #e6edf3;
+          font-family: Inter, system-ui, sans-serif; }
+  article { max-width: 1510px; margin: auto; border: 1px solid #334155;
+             border-radius: 16px; overflow: hidden; background: #111827; }
+  header { padding: 22px 28px; background: #162033; border-bottom: 1px solid #334155; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  p { margin: 0; color: #9fb0c3; font-size: 16px; }
+  pre { margin: 0; padding: 28px; white-space: pre-wrap; overflow-wrap: anywhere;
+         font: 17px/1.48 "DejaVu Sans Mono", monospace; color: #d6e2f0; }
+  .source { color: #7dd3fc; }
+</style>
+<body><article><header><h1>Backfill em modo dry-run</h1>
+<p><span class="source">Saída real:</span> logs/07-backfill-dry-run.log · 15/11/2026</p>
+</header><pre>$ make search-backfill-dry-run  # token técnico injetado sem exibição
+[+] run 0/1
+ ⠋ Container paperless_capstone-search-backfill-run-db9fd569c684 Creating   0.0s
+[+] run 1/1
+ ✔ Container paperless_capstone-search-backfill-run-db9fd569c684 Created    0.1s
+{&quot;failed&quot;: 0, &quot;indexed&quot;: 0, &quot;read&quot;: 0}</pre></article></body></html>

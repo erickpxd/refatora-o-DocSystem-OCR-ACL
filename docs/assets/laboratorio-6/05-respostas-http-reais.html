@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Respostas HTTP reais do Paperless</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 42px; background: #0b1020; color: #e6edf3;
+          font-family: Inter, system-ui, sans-serif; }
+  article { max-width: 1510px; margin: auto; border: 1px solid #334155;
+             border-radius: 16px; overflow: hidden; background: #111827; }
+  header { padding: 22px 28px; background: #162033; border-bottom: 1px solid #334155; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  p { margin: 0; color: #9fb0c3; font-size: 16px; }
+  pre { margin: 0; padding: 28px; white-space: pre-wrap; overflow-wrap: anywhere;
+         font: 17px/1.48 "DejaVu Sans Mono", monospace; color: #d6e2f0; }
+  .source { color: #7dd3fc; }
+</style>
+<body><article><header><h1>Respostas HTTP reais do Paperless</h1>
+<p><span class="source">Saída real:</span> logs/05-respostas-http-reais.log · 15/11/2026</p>
+</header><pre>GET /api/documents/ autenticado -&gt; HTTP 200
+{&#x27;count&#x27;: 0, &#x27;results_type&#x27;: &#x27;list&#x27;}
+POST /api/tags/ vazio -&gt; HTTP 400
+{&#x27;name&#x27;: [&#x27;This field is required.&#x27;]}
+POST /api/tags/ válido -&gt; HTTP 201
+{&#x27;id&#x27;: 2, &#x27;name&#x27;: &#x27;sd6-evidence-temporary&#x27;}
+DELETE /api/tags/2/ -&gt; HTTP 204; body_bytes=0
+GET tag removida -&gt; HTTP 404
+{&#x27;detail&#x27;: &#x27;No Tag matches the given query.&#x27;}
+GET /api/documents/ sem autenticação -&gt; HTTP 401
+{&#x27;detail&#x27;: &#x27;Authentication credentials were not provided.&#x27;}</pre></article></body></html>

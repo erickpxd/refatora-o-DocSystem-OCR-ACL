@@ -1,0 +1,51 @@
+Script started on 2026-11-15 15:53:18-03:00 [COMMAND="rtk rg -n "dry_run|manifest|repeatable|ON CONFLICT" scripts/search_backfill.py poc/tests/test_search_backfill.py ../paperless-search-service/src/search_service/infrastructure/repositories.py && rtk ./.venv-poc/bin/python -m pytest -vv poc/tests/test_search_backfill.py" <not executed on terminal>]
+../paperless-search-service/src/search_service/infrastructure/repositories.py
+52:                ON CONFLICT(document_id) DO UPDATE SET
+
+scripts/search_backfill.py
+5:versionadas, preserva o ID legado como ``document_id`` e grava um manifesto
+101:    manifest: Path,
+103:    dry_run: bool,
+107:    manifest_handle = None if dry_run else manifest.open("a", encoding="utf-8")
+113:                if not dry_run:
+117:                    assert manifest_handle is not None
+118:                    manifest_handle.write(json.dumps({"document_id": payload["document_id"]}) + "\n")
+119:                    manifest_handle.flush()
+124:        if manifest_handle is not None:
+125:            manifest_handle.close()
+129:def run_rollback(search_client: ApiClient, manifest: Path) -> dict[str, int]:
+132:        for line in manifest.read_text(encoding="utf-8").splitlines()
+153:    parser.add_argument("--rollback", action="store_true", help="Remove do Search os IDs registrados no manifesto.")
+154:    parser.add_argument("--manifest", type=Path, default=Path("search-backfill-manifest.jsonl"))
+168:        if not args.manifest.is_file():
+169:            print(f"Manifesto não encontrado: {args.manifest}", file=sys.stderr)
+171:        counts = run_rollback(search_client, args.manifest)
+179:            args.manifest,
+180:            dry_run=not args.apply,
+
+poc/tests/test_search_backfill.py
+34:def test_dry_run_performs_no_writes(tmp_path: Path) -> None:
+36:    manifest = tmp_path / "manifest.jsonl"
+40:        manifest,
+41:        dry_run=True,
+45:    assert not manifest.exists()
+48:def test_apply_is_repeatable_and_manifest_drives_scoped_rollback(tmp_path: Path) -> None:
+50:    manifest = tmp_path / "manifest.jsonl"
+52:    assert run_backfill(docs, client, manifest, dry_run=False)["failed"] == 0
+53:    assert run_backfill(docs, client, manifest, dry_run=False)["failed"] == 0
+54:    lines = [json.loads(line) for line in manifest.read_text().splitlines()]
+57:    result = run_rollback(client, manifest)
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/erickpxd/Documentos/codes/Jala/ds5/capstone-paperless-ngx/.venv-poc/bin/python
+cachedir: .pytest_cache
+rootdir: /home/erickpxd/Documentos/codes/Jala/ds5/capstone-paperless-ngx
+plugins: anyio-4.15.1
+collecting ... collected 3 items                                                              
+
+poc/tests/test_search_backfill.py::test_mapping_preserves_legacy_id_and_searchable_fields PASSED [ 33%]
+poc/tests/test_search_backfill.py::test_dry_run_performs_no_writes PASSED [ 66%]
+poc/tests/test_search_backfill.py::test_apply_is_repeatable_and_manifest_drives_scoped_rollback PASSED [100%]
+
+============================== 3 passed in 0.02s ===============================
+
+Script done on 2026-11-15 15:53:18-03:00 [COMMAND_EXIT_CODE="0"]

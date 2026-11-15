@@ -12,6 +12,8 @@
     - [Capturas](/docs/laboratorio-3/screenshots/README)
   - [Laboratório 4](/docs/laboratorio-4)
   - [Laboratório 5](/docs/laboratorio-5)
+  - [Laboratório 6](/docs/laboratorio-6)
+    - [Catálogo de evidências](/docs/laboratorio-6-evidencias)
   - [Arquitetura modernizada](/docs/architecture/README)
     - [C4 — Contexto](/docs/architecture/c4-context)
     - [C4 — Contêineres](/docs/architecture/c4-container)

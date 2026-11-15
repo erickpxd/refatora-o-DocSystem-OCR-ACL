@@ -1,0 +1,7 @@
+Script started on 2026-11-15 15:53:30-03:00 [COMMAND="rtk ./scripts/evidence-search-rollback.sh" <not executed on terminal>]
+$ POST projeção sintética; DELETE; repetir DELETE
+index_status=200
+rollback_status=204 body_bytes=0
+repeated_rollback_status=404 body={"code":"document_not_found","message":"Documento não indexado."}
+
+Script done on 2026-11-15 15:53:31-03:00 [COMMAND_EXIT_CODE="0"]
