@@ -12,6 +12,14 @@ do OCR. A Atividade 2 adiciona uma PoC reversível de ACL e OCR Mock, sem execut
 OCR real nem iniciar migração de produção. A Atividade 3 formaliza contratos,
 fases, métricas e rollback; as fases futuras permanecem apenas planejadas.
 
+## Laboratório 7 — integração e migração
+
+Este repositório concentra a orquestração das atividades em grupo do
+Laboratório 7: testes Paperless/ACL, chamadas HTTP reproduzíveis, backfill
+idempotente Paperless → Search, manifesto JSONL e ensaio de rollback limitado
+às projeções do índice moderno. O Paperless permanece fonte de verdade e
+nenhuma migração autoritativa é executada pelos comandos de evidência.
+
 Documentação oficial: <https://docs.paperless-ngx.com/>
 
 ## Tecnologias
@@ -65,6 +73,11 @@ Os contratos Swagger são servidos em `/docs` dentro de cada contêiner. OCR e
 Search ficam somente na rede interna do Compose; a integração do usuário ocorre
 pela UI/API do Paperless. Os repositórios `paperless-ocr-service` e
 `paperless-search-service` devem estar clonados ao lado deste repositório.
+
+O backfill do índice moderno roda como ferramenta interna e inicia em modo de
+leitura. Configure `PAPERLESS_API_TOKEN` e use `make search-backfill-dry-run`;
+`make search-backfill` aplica upserts e grava o manifesto em `migration/`, e
+`make search-backfill-rollback` remove somente as projeções desse manifesto.
 
 ### Operação do ambiente
 
