@@ -46,32 +46,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IndexDocumentResponse"
-        "422":
-          description: Payload inválido
+        "400":
+          description: Erro na requisição
         "401":
           description: Não autorizado
-  /api/v1/search/index/{document_id}:
-    delete:
-      summary: Remove uma projeção do índice para rollback
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: Projeção removida; resposta sem corpo
-        "401":
-          description: Não autorizado
-        "404":
-          description: Documento não indexado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/search/query:
     get:
       summary: Executa busca textual nos documentos indexados
@@ -124,14 +102,6 @@ components:
           type: string
           example: indexed
         document_id:
-          type: string
-    ErrorResponse:
-      type: object
-      required: [code, message]
-      properties:
-        code:
-          type: string
-        message:
           type: string
     SearchItem:
       type: object

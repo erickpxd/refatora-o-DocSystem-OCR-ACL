@@ -98,14 +98,6 @@ class SqliteSearchRepository(SearchIndexRepository):
         hits.sort(key=lambda h: h.score, reverse=True)
         return hits[:limit]
 
-    async def delete(self, document_id: str) -> bool:
-        with self._connect() as connection:
-            cursor = connection.execute(
-                "DELETE FROM search_documents WHERE document_id = ?",
-                (document_id,),
-            )
-            return cursor.rowcount == 1
-
     async def ping(self) -> bool:
         try:
             with self._connect() as connection:

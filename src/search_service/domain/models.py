@@ -34,9 +34,5 @@ class SearchIndexRepository(ABC):
         """Executa busca textual."""
 
     @abstractmethod
-    async def delete(self, document_id: str) -> bool:
-        """Remove um documento e informa se ele existia."""
-
-    @abstractmethod
     async def ping(self) -> bool:
         """Verifica a integridade do storage de busca."""
