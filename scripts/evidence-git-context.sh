@@ -31,4 +31,4 @@ printf '%s\n' \
   'capstone-paperless-ngx/scripts/search_backfill.py' \
   'paperless-ocr-service/tests/test_ocr_api.py' \
   'paperless-search-service/tests/test_search_service.py' \
-  'winx.wiki/docs/laboratorio-6.md'
+  'winx.wiki/docs/laboratorio-7.md'
