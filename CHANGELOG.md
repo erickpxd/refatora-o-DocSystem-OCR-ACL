@@ -1,5 +1,12 @@
 # Changelog
 
+## não lançado
+
+- implementa o roteamento de buscas do monólito para o Search Service
+  (Issue 9): flag `SEARCH_ACL_ENABLED`, política de consultas simples,
+  retries com fallback para o índice Tantivy e matriz de equivalência da
+  Issue 4 (`docs/search-routing.md`).
+
 ## v0.3.0-rc.1 — 2026-11-08
 
 - integra o OCR Service real ao Paperless por meio da ACL;

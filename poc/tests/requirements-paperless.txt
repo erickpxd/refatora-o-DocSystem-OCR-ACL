@@ -1,0 +1,13 @@
+# Dependências para importar o backend de busca oficial do Paperless-ngx
+# (v3.2.1) de dentro de `poc/tests/` — usadas pela matriz da Issue 4
+# (test_search_acl_matrix.py) com Tantivy real, sem subir o Django completo.
+# Versões alinhadas ao pyproject.toml do Paperless-ngx v3.2.1. O tantivy
+# >=0.26 resolve para 0.27.0, que publica wheel abi3 (compatível com o
+# Python >=3.11 do ambiente, incluindo o 3.15 da máquina) — contrato de API
+# usado pelos testes preservado.
+django~=5.2.13
+tantivy>=0.26.0
+filelock~=3.32.0
+regex>=2026.7.19
+whoosh-compat[tantivy]==0.3
+pillow>=11

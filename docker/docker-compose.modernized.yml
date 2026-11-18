@@ -23,6 +23,22 @@ services:
       OCR_ACL_FALLBACK_ENABLED: ${OCR_ACL_FALLBACK_ENABLED:-true}
       PAPERLESS_REMOTE_OCR_MODE: always
       PAPERLESS_ARCHIVE_FILE_GENERATION: always
+      # --- Roteamento de busca para o Search Service (Issue 9) ---------------
+      # App registrado no Django (mecanismo nativo PAPERLESS_APPS); o patch em
+      # TantivyBackend.search_ids/highlight_hits só encaminha consultas simples.
+      PAPERLESS_APPS: paperless_search_acl.apps.SearchAclAppConfig
+      # false (padrão) = índice Tantivy legado, zero HTTP — comportamento atual.
+      SEARCH_ACL_ENABLED: ${SEARCH_ACL_ENABLED:-false}
+      SEARCH_ACL_ENDPOINT: ${SEARCH_ACL_ENDPOINT:-http://search-service:8002/api/v1/search/query}
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:?SEARCH_SERVICE_TOKEN deve ser configurado no .env}
+      SEARCH_ACL_TIMEOUT_SECONDS: ${SEARCH_ACL_TIMEOUT_SECONDS:-5}
+      SEARCH_ACL_CONNECT_TIMEOUT_SECONDS: ${SEARCH_ACL_CONNECT_TIMEOUT_SECONDS:-2}
+      SEARCH_ACL_MAX_RESPONSE_BYTES: ${SEARCH_ACL_MAX_RESPONSE_BYTES:-1048576}
+      SEARCH_ACL_MAX_ATTEMPTS: ${SEARCH_ACL_MAX_ATTEMPTS:-3}
+      SEARCH_ACL_RETRY_BACKOFF_SECONDS: ${SEARCH_ACL_RETRY_BACKOFF_SECONDS:-0.5}
+      SEARCH_ACL_MAX_RESULTS: ${SEARCH_ACL_MAX_RESULTS:-100}
+      SEARCH_ACL_FALLBACK_ENABLED: ${SEARCH_ACL_FALLBACK_ENABLED:-true}
+      SEARCH_ACL_FALLBACK_ON_EMPTY: ${SEARCH_ACL_FALLBACK_ON_EMPTY:-true}
     depends_on:
       ocr-service:
         condition: service_healthy

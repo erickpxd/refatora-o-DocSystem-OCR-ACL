@@ -119,6 +119,15 @@ Consulte na Wiki as [instruções da PoC](https://gitlab.com/groups/jala-univers
 [arquitetura](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl) e os
 [resultados observados](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/resultados-poc).
 
+## Roteamento de buscas (ACL de busca)
+
+A UI/API pode responder consultas simples pelo Search Service mediante a flag
+`SEARCH_ACL_ENABLED` (padrão `false` — legado puro, rollback imediato). Falha
+do serviço degrada para o índice Tantivy; permissões e paginação continuam no
+monólito. A fronteira completa, a política de roteamento, os diagramas
+C4/de sequência e as limitações estão em
+[docs/search-routing.md](docs/search-routing.md).
+
 ## Estrutura do workspace
 
 ```text

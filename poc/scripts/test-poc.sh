@@ -14,7 +14,9 @@ python3 -m venv "$VENV"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 "$VENV/bin/python" -m pip install --quiet \
   --editable "$PROJECT_ROOT/poc/acl" \
-  --requirement "$PROJECT_ROOT/poc/ocr-mock/requirements-test.txt"
+  --editable "$PROJECT_ROOT/poc/search_acl" \
+  --requirement "$PROJECT_ROOT/poc/ocr-mock/requirements-test.txt" \
+  --requirement "$PROJECT_ROOT/poc/tests/requirements-paperless.txt"
 
 PAPERLESS_SOURCE_DIR="$PAPERLESS_SOURCE_DIR" \
   "$VENV/bin/python" -m pytest --quiet "$PROJECT_ROOT/poc/tests"

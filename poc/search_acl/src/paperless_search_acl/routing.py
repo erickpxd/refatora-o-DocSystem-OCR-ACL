@@ -1,0 +1,333 @@
+"""Roteador de buscas: decide entre Search Service e índice legado.
+
+Responsável por toda a decisão da Issue 9:
+
+* **flag desligada / configuração inválida** → ``legacy()`` sem HTTP
+  (comportamento idêntico ao monólito puro);
+* **consulta roteável** → ``GET /api/v1/search/query`` com retries via
+  ``SearchServiceClient``; IDs ordenados voltam para o ``UnifiedSearchViewSet``,
+  que continua cortando páginas com ``TantivyRelevanceList`` e intersectando
+  com o queryset visível do usuário (permissões **nunca** saem do monólito);
+* **falha do serviço após retries** → fallback para ``legacy()``
+  (evento ``search.routing.fallback_triggered``); com
+  ``SEARCH_ACL_FALLBACK_ENABLED=false`` o erro propaga como erro explícito;
+* **resposta vazia** → fallback opcional (``SEARCH_ACL_FALLBACK_ON_EMPTY``),
+  cobrindo índice ainda não sincronizado e campos que o serviço não indexa
+  (``correspondent``/``document_type``).
+
+Cache por thread: a ``search_ids`` sempre consulta o serviço (frescor), mas a
+resposta é guardada por ~10 s na mesma thread para que o ``highlight_hits`` da
+mesma requisição não repita a chamada nem divergir da listagem. Falhas também
+são lembradas: o highlight cai direto no legado sem repetir retries.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from typing import Final
+
+from paperless_search_acl.client import SearchClientError
+from paperless_search_acl.client import SearchServiceClient
+from paperless_search_acl.config import SearchAclConfigurationError
+from paperless_search_acl.config import SearchAclSettings
+from paperless_search_acl.config import read_enabled_flag
+from paperless_search_acl.contracts import ServiceSearchHit
+from paperless_search_acl.observability import log_event
+from paperless_search_acl.policy import normalize_mode
+from paperless_search_acl.policy import should_route
+from paperless_search_acl.shaping import build_search_hits
+from paperless_search_acl.shaping import extract_ordered_ids
+from paperless_search_acl.shaping import index_by_document_id
+
+_CACHE_TTL_SECONDS: Final = 10.0
+
+# Marcador gravado no cache: o highlight da mesma requisição usa o legado em
+# vez de repetir a chamada HTTP (falha do serviço ou fallback por vazio).
+_USE_LEGACY: Final = object()
+
+
+class _ThreadQueryCache:
+    """Cache single-entry (consulta, modo) por thread, com TTL curto."""
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+
+    @staticmethod
+    def _key(query: str, search_mode: object) -> tuple[str, str]:
+        return (str(query), normalize_mode(search_mode))
+
+    def remember(
+        self,
+        query: str,
+        search_mode: object,
+        value: list[ServiceSearchHit] | object,
+    ) -> None:
+        self._local.entry = (
+            self._key(query, search_mode),
+            time.monotonic(),
+            value,
+        )
+
+    def recall(
+        self,
+        query: str,
+        search_mode: object,
+    ) -> list[ServiceSearchHit] | object | None:
+        """Retorna os hits guardados, ``_USE_LEGACY`` ou ``None`` (expirado/ausente)."""
+        entry = getattr(self._local, "entry", None)
+        if entry is None:
+            return None
+        key, stamp, value = entry
+        if key != self._key(query, search_mode):
+            return None
+        if time.monotonic() - stamp > _CACHE_TTL_SECONDS:
+            return None
+        return value
+
+
+class SearchRouter:
+    """Aplica a política de roteamento com fallback para o índice legado."""
+
+    def __init__(
+        self,
+        *,
+        settings_loader: Callable[[], SearchAclSettings] = (
+            lambda: SearchAclSettings.from_env()
+        ),
+        client_factory: Callable[[SearchAclSettings], SearchServiceClient] | None = None,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self._settings_loader = settings_loader
+        self._client_factory = client_factory or SearchServiceClient
+        self._clock = clock
+        self._cache = _ThreadQueryCache()
+        self._client: SearchServiceClient | None = None
+        self._client_key: SearchAclSettings | None = None
+        self._client_lock = threading.Lock()
+
+    # ------------------------------------------------------------------ setup
+
+    def _load_settings(self) -> SearchAclSettings | None:
+        """Carrega a configuração; ``None`` = seguir legado (nunca quebrar)."""
+        if not read_enabled_flag():
+            return None
+        try:
+            return self._settings_loader()
+        except SearchAclConfigurationError as exc:
+            log_event(
+                logging.ERROR,
+                "search.routing.config_error",
+                error_code="search_config_invalid",
+                error_message=str(exc),
+            )
+            return None
+
+    def _client_for(self, settings: SearchAclSettings) -> SearchServiceClient:
+        """Cliente reutilizado enquanto a configuração não mudar."""
+        with self._client_lock:
+            if self._client is None or self._client_key != settings:
+                if self._client is not None:
+                    self._client.close()
+                self._client = self._client_factory(settings)
+                self._client_key = settings
+            return self._client
+
+    # --------------------------------------------------------------- rotas
+
+    @staticmethod
+    def _log_legacy(
+        query: str,
+        search_mode: object,
+        *,
+        reason: str,
+    ) -> None:
+        """Registra (DEBUG) por que a consulta não foi ao serviço."""
+        log_event(
+            logging.DEBUG,
+            "search.routing.legacy",
+            reason=reason,
+            search_mode=normalize_mode(search_mode),
+            query_length=len(str(query)),
+        )
+
+    def route_search_ids(
+        self,
+        *,
+        query: str,
+        search_mode: object,
+        sort_field: str | None,
+        limit: int | None,
+        legacy: Callable[[], list[int]],
+    ) -> list[int]:
+        """Roteia (ou não) a busca de IDs, com fallback para o legado."""
+        settings = self._load_settings()
+        if settings is None:
+            self._log_legacy(
+                query,
+                search_mode,
+                reason="disabled_or_config_error",
+            )
+            return legacy()
+        if not should_route(
+            query,
+            search_mode=search_mode,
+            sort_field=sort_field,
+        ):
+            self._log_legacy(query, search_mode, reason="not_routable")
+            return legacy()
+
+        started = self._clock()
+        try:
+            hits = self._client_for(settings).query(
+                str(query),
+                _effective_limit(limit, settings),
+            )
+        except SearchClientError as exc:
+            self._cache.remember(query, search_mode, _USE_LEGACY)
+            log_event(
+                logging.WARNING,
+                "search.routing.fallback_triggered",
+                reason="service_error",
+                error_code=exc.error_code,
+                error_message=str(exc),
+                http_status=exc.http_status,
+                attempts=exc.attempts,
+                latency_ms=_elapsed_ms(started, self._clock()),
+                search_mode=normalize_mode(search_mode),
+                query_length=len(str(query)),
+            )
+            if settings.fallback_enabled:
+                return legacy()
+            raise
+
+        ordered_ids = extract_ordered_ids(hits)
+        if (
+            not ordered_ids
+            and settings.fallback_on_empty
+            and settings.fallback_enabled
+        ):
+            # Serviço sem resposta útil (índice vazio/desatualizado ou campo
+            # não indexado): devolve ao legado para não "sumir" resultados, e
+            # lembra o highlight de ir ao legado junto.
+            self._cache.remember(query, search_mode, _USE_LEGACY)
+            log_event(
+                logging.INFO,
+                "search.routing.fallback_triggered",
+                reason="empty_result",
+                error_code=None,
+                http_status=200,
+                attempts=1,
+                latency_ms=_elapsed_ms(started, self._clock()),
+                search_mode=normalize_mode(search_mode),
+                query_length=len(str(query)),
+            )
+            return legacy()
+
+        self._cache.remember(query, search_mode, hits)
+        log_event(
+            logging.INFO,
+            "search.routing.request_routed",
+            result_count=len(ordered_ids),
+            http_status=200,
+            attempts=1,
+            latency_ms=_elapsed_ms(started, self._clock()),
+            search_mode=normalize_mode(search_mode),
+            query_length=len(str(query)),
+        )
+        return ordered_ids
+
+    def route_highlight_hits(
+        self,
+        *,
+        query: str,
+        doc_ids: list[int],
+        search_mode: object,
+        rank_start: int,
+        legacy: Callable[[], list[dict]],
+    ) -> list[dict]:
+        """Roteia (ou não) a geração de hits/highlights da página."""
+        if not doc_ids:
+            # Espelha o atalho do legado: nada a destacar, sem HTTP.
+            return legacy()
+
+        settings = self._load_settings()
+        if settings is None:
+            self._log_legacy(
+                query,
+                search_mode,
+                reason="disabled_or_config_error",
+            )
+            return legacy()
+        if not should_route(
+            query,
+            search_mode=search_mode,
+            sort_field=None,
+        ):
+            self._log_legacy(query, search_mode, reason="not_routable")
+            return legacy()
+
+        hits = self._cache.recall(query, search_mode)
+        if hits is _USE_LEGACY:
+            # A listagem desta requisição já caiu no legado (falha ou vazio):
+            # highlights legados mantêm a página consistente.
+            return legacy()
+        if hits is None:
+            started = self._clock()
+            try:
+                hits = self._client_for(settings).query(
+                    str(query),
+                    _effective_limit(None, settings),
+                )
+            except SearchClientError as exc:
+                self._cache.remember(query, search_mode, _USE_LEGACY)
+                log_event(
+                    logging.WARNING,
+                    "search.routing.fallback_triggered",
+                    reason="service_error",
+                    error_code=exc.error_code,
+                    error_message=str(exc),
+                    http_status=exc.http_status,
+                    attempts=exc.attempts,
+                    latency_ms=_elapsed_ms(started, self._clock()),
+                    search_mode=normalize_mode(search_mode),
+                    query_length=len(str(query)),
+                    phase="highlight",
+                )
+                if settings.fallback_enabled:
+                    return legacy()
+                raise
+            self._cache.remember(query, search_mode, hits)
+
+        assert isinstance(hits, list)
+        return build_search_hits(
+            str(query),
+            doc_ids,
+            index_by_document_id(hits),
+            rank_start=rank_start,
+        )
+
+
+def _effective_limit(limit: int | None, settings: SearchAclSettings) -> int:
+    if limit is None:
+        return settings.max_results
+    return max(1, min(limit, settings.max_results))
+
+
+def _elapsed_ms(started: float, finished: float) -> int:
+    return max(0, round((finished - started) * 1000))
+
+
+_default_router: SearchRouter | None = None
+_default_router_lock = threading.Lock()
+
+
+def get_default_router() -> SearchRouter:
+    """Roteador singleton usado pela ``AppConfig`` em produção."""
+    global _default_router
+    with _default_router_lock:
+        if _default_router is None:
+            _default_router = SearchRouter()
+        return _default_router
