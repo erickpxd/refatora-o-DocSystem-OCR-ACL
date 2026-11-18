@@ -1,0 +1,8 @@
+# Ferramentas usadas pelo pipeline (.gitlab-ci.yml) — Issue 12.
+# Mesmo comando local, mesma versão do runner:
+#   pip install -r requirements-ci.txt
+#
+# As versões são fixadas de propósito: o resultado do lint tem de ser idêntico
+# na máquina do dev e na CI, senão o pipeline verde local não significa nada.
+
+ruff==0.17.5

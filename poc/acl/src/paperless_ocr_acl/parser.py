@@ -3,8 +3,10 @@
 Fluxo (Strangler Fig, Fase 1)::
 
     ConsumerPlugin -> ParserRegistry -> AclDocumentParser
-                                         |-- OcrAclClient --HTTP--> ocr-service | ocr-mock
-                                         '-- (falha) --> RasterisedDocumentParser (Tesseract legado)
+                                          |-- OcrAclClient --HTTP--> ocr-service
+                                          |                        | ou ocr-mock
+                                          '-- (falha) --> RasterisedDocumentParser
+                                                           (Tesseract legado)
 
 Garantias:
 
@@ -32,20 +34,17 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
-from typing import Any
-from typing import Final
-from typing import Protocol
-from typing import Self
+from typing import Any, Final, Protocol, Self
 
 import httpx
 
-from paperless_ocr_acl.client import AclClientError
-from paperless_ocr_acl.client import OcrAclClient
-from paperless_ocr_acl.config import AclConfigurationError
-from paperless_ocr_acl.config import AclSettings
-from paperless_ocr_acl.config import read_fallback_flag
-from paperless_ocr_acl.contracts import OcrOptions
-from paperless_ocr_acl.contracts import OcrResult
+from paperless_ocr_acl.client import AclClientError, OcrAclClient
+from paperless_ocr_acl.config import (
+    AclConfigurationError,
+    AclSettings,
+    read_fallback_flag,
+)
+from paperless_ocr_acl.contracts import OcrOptions, OcrResult
 from paperless_ocr_acl.observability import log_event
 
 logger = logging.getLogger("paperless.parsing.ocr_acl")

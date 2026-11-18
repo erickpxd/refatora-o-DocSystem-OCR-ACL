@@ -32,8 +32,7 @@ import logging
 import os
 import sys
 import threading
-from typing import Any
-from typing import Final
+from typing import Any, Final
 
 EVENT_LOGGER_NAME: Final = "paperless_search_acl.events"
 SERVICE_NAME: Final = "paperless-search-acl"

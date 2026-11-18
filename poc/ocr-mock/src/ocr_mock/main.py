@@ -7,18 +7,11 @@ import hashlib
 import hmac
 import json
 import os
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI
-from fastapi import File
-from fastapi import Form
-from fastapi import Header
-from fastapi import UploadFile
+from fastapi import FastAPI, File, Form, Header, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from pydantic import Field
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 CONTRACT_VERSION = "1.0"
 SUPPORTED_MIME_TYPES = {
@@ -76,11 +69,11 @@ def health() -> dict[str, str]:
 
 @app.post("/v1/ocr")
 async def process_document(
-    file: UploadFile = File(...),
-    options: str = Form(...),
-    authorization: str | None = Header(default=None),
-    x_contract_version: str | None = Header(default=None),
-    x_request_id: str | None = Header(default=None),
+    file: Annotated[UploadFile, File()],
+    options: Annotated[str, Form()],
+    authorization: Annotated[str | None, Header()] = None,
+    x_contract_version: Annotated[str | None, Header()] = None,
+    x_request_id: Annotated[str | None, Header()] = None,
 ) -> JSONResponse:
     request_id = x_request_id or "unknown"
     expected_token = os.getenv("OCR_SERVICE_TOKEN", "")
@@ -201,9 +194,13 @@ def _minimal_pdf(text: str) -> bytes:
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-        b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-        b"<< /Length " + str(len(stream)).encode("ascii") + b" >>\nstream\n"
+        (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"
+        ),
+        b"<< /Length "
+        + str(len(stream)).encode("ascii")
+        + b" >>\nstream\n"
         + stream
         + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
@@ -227,4 +224,3 @@ def _minimal_pdf(text: str) -> bytes:
         ).encode("ascii"),
     )
     return bytes(document)
-

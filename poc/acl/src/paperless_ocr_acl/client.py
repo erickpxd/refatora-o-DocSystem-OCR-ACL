@@ -26,11 +26,13 @@ import httpx
 from pydantic import ValidationError
 
 from paperless_ocr_acl.config import AclSettings
-from paperless_ocr_acl.contracts import CONTRACT_VERSION
-from paperless_ocr_acl.contracts import ErrorEnvelope
-from paperless_ocr_acl.contracts import OcrOptions
-from paperless_ocr_acl.contracts import OcrResult
-from paperless_ocr_acl.contracts import ProblemDetail
+from paperless_ocr_acl.contracts import (
+    CONTRACT_VERSION,
+    ErrorEnvelope,
+    OcrOptions,
+    OcrResult,
+    ProblemDetail,
+)
 from paperless_ocr_acl.observability import log_event
 
 USER_AGENT: Final = "paperless-ocr-acl/0.2.0"

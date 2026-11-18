@@ -128,6 +128,62 @@ monólito. A fronteira completa, a política de roteamento, os diagramas
 C4/de sequência e as limitações estão em
 [docs/search-routing.md](docs/search-routing.md).
 
+## Integração contínua
+
+[![pipeline status](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines/status/main.svg)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines)
+
+O pipeline definido em [`.gitlab-ci.yml`](.gitlab-ci.yml) roda em cada push e
+em cada merge request, e valida somente o que este repositório possui:
+
+| Job | Etapa | O que verifica |
+| --- | ----- | -------------- |
+| `lint` | `lint` | `ruff check .` e `ruff format --check .` sobre `poc/acl`, `poc/search_acl`, `poc/ocr-mock`, `poc/tests` e `scripts/`, com as regras fixadas no [`ruff.toml`](ruff.toml) e a versão do Ruff fixada no [`requirements-ci.txt`](requirements-ci.txt) |
+| `test` | `test` | `./poc/scripts/test-poc.sh`: a suíte de contratos e unidades da PoC, com OCR mockado — não exige o serviço OCR irmão vivo |
+| `compose` | `test` | `docker compose config` da base, da base + modernizada e da base + PoC, com `.env.example` copiado para `.env` como env dummy (pega regressões das Issues 1 e 2) |
+
+O `lint` roda primeiro e derruba a pipeline em segundos quando falha; `test` e
+`compose` correm em paralelo depois dele. O clone do Paperless-ngx v3.2.1 que a
+suíte importa é baixado para `.ci/` (ignorado pelo Git e pelo lint).
+
+### Reproduzir localmente
+
+Os mesmos comandos da pipeline, na mesma ordem:
+
+```bash
+# lint
+pip install -r requirements-ci.txt
+ruff check . && ruff format --check .
+
+# testes (uma vez: clonar o Paperless-ngx oficial na tag usada pela CI)
+git clone --depth 1 --branch v3.2.1 https://github.com/paperless-ngx/paperless-ngx.git .ci/paperless-ngx
+PAPERLESS_SOURCE_DIR="$PWD/.ci/paperless-ngx" ./poc/scripts/test-poc.sh
+
+# compose
+cp .env.example .env
+docker compose --env-file .env -f docker/docker-compose.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f poc/docker-compose.poc.yml config --quiet
+```
+
+`cp .env.example .env` não é cosmético: o compose base declara
+`env_file: ../.env` no `webserver` e, sem esse arquivo, `config` termina com
+exit 1. Como a CI nasce sem `.env` (é ignorado pelo Git), copiar o exemplo
+resolve a interpolação e as `env_file` — e ainda prova que `.env.example`
+continua cobrindo tudo que o compose exige.
+
+### Convenção de merge
+
+Nenhuma alteração é mesclada em `main` com a pipeline vermelha: os três jobs
+têm de passar. No GitLab isso se garante em
+**Settings → Repository → Protected branches → `main` → "Pipeline must
+succeed"**; enquanto essa proteção não estiver habilitada, a regra vale como
+convenção de equipe — quem revisa não aprova um MR com pipeline falhando, e
+quem implementa não mescla com pipeline pendente ou vermelha.
+
+> O projeto é privado no GitLab: o badge acima só renderiza para quem está
+> autenticado. O histórico completo fica em
+> [Pipelines](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines).
+
 ## Estrutura do workspace
 
 ```text

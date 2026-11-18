@@ -20,8 +20,7 @@ from __future__ import annotations
 
 import html
 import re
-from typing import Any
-from typing import Final
+from typing import Any, Final
 
 from paperless_search_acl.contracts import ServiceSearchHit
 
@@ -106,9 +105,7 @@ def build_search_hits(
     hits: list[dict[str, Any]] = []
     for offset, doc_id in enumerate(doc_ids):
         service_hit = hits_by_id.get(doc_id)
-        highlights = (
-            build_highlight(query, service_hit.snippet) if service_hit else {}
-        )
+        highlights = build_highlight(query, service_hit.snippet) if service_hit else {}
         hits.append(
             {
                 "id": doc_id,

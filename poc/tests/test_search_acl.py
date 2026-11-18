@@ -4,21 +4,23 @@ import logging
 
 import httpx
 import pytest
-
-from paperless_search_acl.client import SearchAuthenticationError
-from paperless_search_acl.client import SearchResponseError
-from paperless_search_acl.client import SearchServiceClient
-from paperless_search_acl.client import SearchTimeoutError
-from paperless_search_acl.client import SearchUnavailableError
-from paperless_search_acl.config import SearchAclConfigurationError
-from paperless_search_acl.config import SearchAclSettings
+from paperless_search_acl.client import (
+    SearchAuthenticationError,
+    SearchResponseError,
+    SearchServiceClient,
+    SearchTimeoutError,
+    SearchUnavailableError,
+)
+from paperless_search_acl.config import SearchAclConfigurationError, SearchAclSettings
 from paperless_search_acl.contracts import ServiceSearchHit
 from paperless_search_acl.patching import install_search_routing
 from paperless_search_acl.policy import should_route
 from paperless_search_acl.routing import SearchRouter
-from paperless_search_acl.shaping import build_highlight
-from paperless_search_acl.shaping import build_search_hits
-from paperless_search_acl.shaping import extract_ordered_ids
+from paperless_search_acl.shaping import (
+    build_highlight,
+    build_search_hits,
+    extract_ordered_ids,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -685,7 +687,9 @@ class FakeBackend:
         search_mode="query",
         rank_start=1,
     ):
-        self.calls.append(("highlight_hits", query, list(doc_ids), search_mode, rank_start))
+        self.calls.append(
+            ("highlight_hits", query, list(doc_ids), search_mode, rank_start)
+        )
         return [
             {
                 "id": doc_id,

@@ -24,6 +24,13 @@ temp/
 .venv-poc/
 .venv-services/
 .pytest_cache/
+.ruff_cache/
+
+# Areas de trabalho da CI (.gitlab-ci.yml)
+# .ci/ recebe o clone do Paperless-ngx que a suíte importa; o clone carrega
+# o pyproject.toml [tool.ruff] dele, entao o ruff.toml tambem o exclui.
+.ci/
+.cache/
 __pycache__/
 *.py[cod]
 .coverage

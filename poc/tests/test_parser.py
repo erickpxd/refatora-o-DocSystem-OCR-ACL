@@ -6,8 +6,6 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 import httpx
-import pytest
-
 from paperless.parsers import ParserProtocol
 from paperless.parsers.registry import ParserRegistry
 from paperless_ocr_acl.parser import AclDocumentParser
@@ -46,7 +44,9 @@ class LegacyParser:
     def configure(self, context) -> None:
         pass
 
-    def parse(self, document_path: Path, mime_type: str, produce_archive: bool = True) -> None:
+    def parse(
+        self, document_path: Path, mime_type: str, produce_archive: bool = True
+    ) -> None:
         self.parsed = True
 
     def get_text(self) -> str:
@@ -64,8 +64,17 @@ class LegacyParser:
     def get_page_count(self, document_path: Path, mime_type: str) -> int | None:
         return 1
 
-    def extract_metadata(self, document_path: Path, mime_type: str) -> list[dict[str, str]]:
-        return [{"namespace": "urn:legacy", "prefix": "leg", "key": "parser", "value": "tesseract"}]
+    def extract_metadata(
+        self, document_path: Path, mime_type: str
+    ) -> list[dict[str, str]]:
+        return [
+            {
+                "namespace": "urn:legacy",
+                "prefix": "leg",
+                "key": "parser",
+                "value": "tesseract",
+            }
+        ]
 
 
 def test_entry_point_is_installed_and_parser_is_selected() -> None:
@@ -162,7 +171,7 @@ def test_parser_translates_and_materializes_result(tmp_path: Path) -> None:
 
 
 def test_parser_fallback_to_legacy_on_remote_failure(tmp_path: Path) -> None:
-    """Valida que em caso de erro 500 ou indisponibilidade, o parser delega para o Tesseract legado."""
+    """Valida que em caso de erro 500 ou indisponibilidade o parser delega ao legado."""
     content = b"sample-input"
     document = tmp_path / "sample.pdf"
     document.write_bytes(content)
@@ -181,4 +190,6 @@ def test_parser_fallback_to_legacy_on_remote_failure(tmp_path: Path) -> None:
         meta = parser.extract_metadata(document, "application/pdf")
         keys = [m["key"] for m in meta]
         assert "OcrSource" in keys
-        assert any(m["value"] == "legacy-tesseract" for m in meta if m["key"] == "OcrSource")
+        assert any(
+            m["value"] == "legacy-tesseract" for m in meta if m["key"] == "OcrSource"
+        )

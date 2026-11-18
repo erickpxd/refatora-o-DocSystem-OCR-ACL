@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from search_backfill import run_backfill
-from search_backfill import run_rollback
-from search_backfill import to_search_payload
+from search_backfill import run_backfill, run_rollback, to_search_payload
 
 
 class FakeSearchClient:
@@ -45,7 +43,9 @@ def test_dry_run_performs_no_writes(tmp_path: Path) -> None:
     assert not manifest.exists()
 
 
-def test_apply_is_repeatable_and_manifest_drives_scoped_rollback(tmp_path: Path) -> None:
+def test_apply_is_repeatable_and_manifest_drives_scoped_rollback(
+    tmp_path: Path,
+) -> None:
     client = FakeSearchClient()
     manifest = tmp_path / "manifest.jsonl"
     docs = [{"id": 7, "title": "A", "content": "B", "tags": []}]
