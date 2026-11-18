@@ -26,10 +26,8 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import ValidationError
 
-from paperless_search_acl.config import SERVICE_MAX_LIMIT
-from paperless_search_acl.config import SearchAclSettings
-from paperless_search_acl.contracts import QueryResponse
-from paperless_search_acl.contracts import ServiceSearchHit
+from paperless_search_acl.config import SERVICE_MAX_LIMIT, SearchAclSettings
+from paperless_search_acl.contracts import QueryResponse, ServiceSearchHit
 from paperless_search_acl.observability import log_event
 
 USER_AGENT: Final = "paperless-search-acl/0.1.0"

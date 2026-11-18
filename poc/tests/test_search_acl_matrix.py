@@ -26,8 +26,7 @@ from __future__ import annotations
 
 import re
 import types
-from datetime import UTC
-from datetime import datetime
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -46,18 +45,20 @@ if not settings.configured:
         INDEX_DIR="/tmp/search-acl-matrix-index",
     )
 
-import tantivy  # noqa: E402
-
-from documents.search import SearchMode  # noqa: E402
-from documents.search import TantivyBackend  # noqa: E402
-from documents.search import TantivyRelevanceList  # noqa: E402
-from documents.search._query import normalize_search_text  # noqa: E402
-
-from paperless_search_acl.client import SearchServiceClient  # noqa: E402
-from paperless_search_acl.patching import install_search_routing  # noqa: E402
-from paperless_search_acl.patching import ORIGINAL_ATTR  # noqa: E402
-from paperless_search_acl.patching import PATCHED_FLAG  # noqa: E402
-from paperless_search_acl.routing import SearchRouter  # noqa: E402
+import tantivy
+from documents.search import (
+    SearchMode,
+    TantivyBackend,
+    TantivyRelevanceList,
+)
+from documents.search._query import normalize_search_text
+from paperless_search_acl.client import SearchServiceClient
+from paperless_search_acl.patching import (
+    ORIGINAL_ATTR,
+    PATCHED_FLAG,
+    install_search_routing,
+)
+from paperless_search_acl.routing import SearchRouter
 
 # --------------------------------------------------------------------------- #
 # Corpus da matriz (marcadores ASCII raros, um por dimensão)                  #
@@ -185,7 +186,9 @@ class FakeSearchService:
             return []
         hits: list[dict] = []
         for entry in CORPUS:
-            full = f"{entry['title']} {entry['content']} {' '.join(entry['tags'])}".lower()
+            full = (
+                f"{entry['title']} {entry['content']} {' '.join(entry['tags'])}".lower()
+            )
             matches = sum(full.count(term) for term in terms)
             if matches <= 0:
                 continue
@@ -281,7 +284,7 @@ def call_ids(
     """Chama ``search_ids`` capturando resultado ou exceção como tupla comparável."""
     try:
         return ("ok", backend.search_ids(query, user, search_mode=SearchMode(mode)))
-    except Exception as exc:  # noqa: BLE001 - a UI não pode quebrar: comparamos erros
+    except Exception as exc:
         return ("err", type(exc).__name__)
 
 
@@ -295,7 +298,7 @@ def legacy_oracle(
     original = getattr(TantivyBackend, f"{ORIGINAL_ATTR}search_ids")
     try:
         return ("ok", original(backend, query, user, search_mode=SearchMode(mode)))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return ("err", type(exc).__name__)
 
 
@@ -417,9 +420,13 @@ def test_flag_on_pagination_and_highlights_match_legacy(
     # O highlight da mesma requisição reaproveita a resposta já buscada.
     assert len(routing.calls) == 1
 
-    assert [hit["id"] for hit in routed_hits] == [hit["id"] for hit in legacy_hits] == [
-        1,
-    ]
+    assert (
+        [hit["id"] for hit in routed_hits]
+        == [hit["id"] for hit in legacy_hits]
+        == [
+            1,
+        ]
+    )
     ranks = [hit["rank"] for hit in routed_hits]
     assert ranks == [hit["rank"] for hit in legacy_hits] == [2]
     # O realce usa as mesmas tags do Tantivy (a UI estiliza ``b``).
@@ -433,10 +440,7 @@ def test_flag_on_pagination_and_highlights_match_legacy(
     assert len(legacy_page) == len(routed_page) == 2
 
     def _shape(page: TantivyRelevanceList) -> list[tuple[int, int]]:
-        return [
-            (hit["id"], hit["rank"])
-            for hit in page[page_offset : page_offset + 1]
-        ]
+        return [(hit["id"], hit["rank"]) for hit in page[page_offset : page_offset + 1]]
 
     assert _shape(routed_page) == _shape(legacy_page) == [(1, 2)]
 

@@ -1,2 +1,1 @@
 """Microsserviço OCR Mock determinístico."""
-

@@ -32,9 +32,16 @@ class ApiClient:
         path_or_url: str,
         payload: dict[str, Any] | None = None,
     ) -> tuple[int, dict[str, Any] | None]:
-        url = path_or_url if path_or_url.startswith(("http://", "https://")) else f"{self.base_url}{path_or_url}"
+        url = (
+            path_or_url
+            if path_or_url.startswith(("http://", "https://"))
+            else f"{self.base_url}{path_or_url}"
+        )
         data = json.dumps(payload).encode() if payload is not None else None
-        headers = {"Authorization": f"{self.auth_scheme} {self.token}", "Accept": "application/json"}
+        headers = {
+            "Authorization": f"{self.auth_scheme} {self.token}",
+            "Accept": "application/json",
+        }
         if data is not None:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -45,7 +52,9 @@ class ApiClient:
         except urllib.error.HTTPError as exc:
             raw = exc.read()
             detail = raw.decode(errors="replace")
-            raise RuntimeError(f"{method} {url} retornou HTTP {exc.code}: {detail}") from exc
+            raise RuntimeError(
+                f"{method} {url} retornou HTTP {exc.code}: {detail}"
+            ) from exc
 
 
 def iter_paperless_results(
@@ -56,14 +65,20 @@ def iter_paperless_results(
     next_url: str | None = f"{endpoint}?page_size={page_size}"
     while next_url:
         status, body = client.request("GET", next_url)
-        if status != 200 or not isinstance(body, dict) or not isinstance(body.get("results"), list):
+        if (
+            status != 200
+            or not isinstance(body, dict)
+            or not isinstance(body.get("results"), list)
+        ):
             raise RuntimeError(f"Resposta incompatível do endpoint {endpoint}.")
         yield from body["results"]
         next_value = body.get("next")
         next_url = str(next_value) if next_value else None
 
 
-def iter_paperless_documents(client: ApiClient, page_size: int = 100) -> Iterator[dict[str, Any]]:
+def iter_paperless_documents(
+    client: ApiClient, page_size: int = 100
+) -> Iterator[dict[str, Any]]:
     yield from iter_paperless_results(client, "/api/documents/", page_size)
 
 
@@ -88,10 +103,7 @@ def to_search_payload(
         "document_id": str(document_id),
         "title": title,
         "content": str(document.get("content") or ""),
-        "tags": [
-            (tag_names or {}).get(str(tag), str(tag))
-            for tag in raw_tags
-        ],
+        "tags": [(tag_names or {}).get(str(tag), str(tag)) for tag in raw_tags],
     }
 
 
@@ -111,11 +123,15 @@ def run_backfill(
             try:
                 payload = to_search_payload(document, tag_names)
                 if not dry_run:
-                    status, _ = search_client.request("POST", "/api/v1/search/index", payload)
+                    status, _ = search_client.request(
+                        "POST", "/api/v1/search/index", payload
+                    )
                     if status != 200:
                         raise RuntimeError(f"Indexação retornou HTTP {status}.")
                     assert manifest_handle is not None
-                    manifest_handle.write(json.dumps({"document_id": payload["document_id"]}) + "\n")
+                    manifest_handle.write(
+                        json.dumps({"document_id": payload["document_id"]}) + "\n"
+                    )
                     manifest_handle.flush()
                 counts["indexed"] += 1
             except (RuntimeError, ValueError):
@@ -149,9 +165,19 @@ def run_rollback(search_client: ApiClient, manifest: Path) -> dict[str, int]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="Aplica o backfill; sem esta flag executa dry-run.")
-    parser.add_argument("--rollback", action="store_true", help="Remove do Search os IDs registrados no manifesto.")
-    parser.add_argument("--manifest", type=Path, default=Path("search-backfill-manifest.jsonl"))
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Aplica o backfill; sem esta flag executa dry-run.",
+    )
+    parser.add_argument(
+        "--rollback",
+        action="store_true",
+        help="Remove do Search os IDs registrados no manifesto.",
+    )
+    parser.add_argument(
+        "--manifest", type=Path, default=Path("search-backfill-manifest.jsonl")
+    )
     parser.add_argument("--page-size", type=int, default=100)
     args = parser.parse_args()
 

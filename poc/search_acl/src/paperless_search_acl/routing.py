@@ -29,18 +29,20 @@ import time
 from collections.abc import Callable
 from typing import Final
 
-from paperless_search_acl.client import SearchClientError
-from paperless_search_acl.client import SearchServiceClient
-from paperless_search_acl.config import SearchAclConfigurationError
-from paperless_search_acl.config import SearchAclSettings
-from paperless_search_acl.config import read_enabled_flag
+from paperless_search_acl.client import SearchClientError, SearchServiceClient
+from paperless_search_acl.config import (
+    SearchAclConfigurationError,
+    SearchAclSettings,
+    read_enabled_flag,
+)
 from paperless_search_acl.contracts import ServiceSearchHit
 from paperless_search_acl.observability import log_event
-from paperless_search_acl.policy import normalize_mode
-from paperless_search_acl.policy import should_route
-from paperless_search_acl.shaping import build_search_hits
-from paperless_search_acl.shaping import extract_ordered_ids
-from paperless_search_acl.shaping import index_by_document_id
+from paperless_search_acl.policy import normalize_mode, should_route
+from paperless_search_acl.shaping import (
+    build_search_hits,
+    extract_ordered_ids,
+    index_by_document_id,
+)
 
 _CACHE_TTL_SECONDS: Final = 10.0
 
@@ -97,7 +99,8 @@ class SearchRouter:
         settings_loader: Callable[[], SearchAclSettings] = (
             lambda: SearchAclSettings.from_env()
         ),
-        client_factory: Callable[[SearchAclSettings], SearchServiceClient] | None = None,
+        client_factory: Callable[[SearchAclSettings], SearchServiceClient]
+        | None = None,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._settings_loader = settings_loader
@@ -204,11 +207,7 @@ class SearchRouter:
             raise
 
         ordered_ids = extract_ordered_ids(hits)
-        if (
-            not ordered_ids
-            and settings.fallback_on_empty
-            and settings.fallback_enabled
-        ):
+        if not ordered_ids and settings.fallback_on_empty and settings.fallback_enabled:
             # Serviço sem resposta útil (índice vazio/desatualizado ou campo
             # não indexado): devolve ao legado para não "sumir" resultados, e
             # lembra o highlight de ir ao legado junto.

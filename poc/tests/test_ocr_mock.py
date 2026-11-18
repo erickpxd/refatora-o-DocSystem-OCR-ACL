@@ -4,7 +4,6 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-
 from ocr_mock.main import app
 
 client = TestClient(app)
@@ -76,4 +75,3 @@ def test_unsupported_mime_type() -> None:
     )
     assert response.status_code == 415
     assert response.json()["error"]["code"] == "unsupported_mime_type"
-

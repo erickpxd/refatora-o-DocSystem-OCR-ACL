@@ -7,15 +7,14 @@ from pathlib import Path
 
 import httpx
 import pytest
-
-from paperless_ocr_acl.client import AclResponseError
-from paperless_ocr_acl.client import AclServiceUnavailableError
-from paperless_ocr_acl.client import AclTimeoutError
-from paperless_ocr_acl.client import OcrAclClient
-from paperless_ocr_acl.config import AclConfigurationError
-from paperless_ocr_acl.config import AclSettings
-from paperless_ocr_acl.contracts import OcrOptions
-from paperless_ocr_acl.contracts import OcrResult
+from paperless_ocr_acl.client import (
+    AclResponseError,
+    AclServiceUnavailableError,
+    AclTimeoutError,
+    OcrAclClient,
+)
+from paperless_ocr_acl.config import AclConfigurationError, AclSettings
+from paperless_ocr_acl.contracts import OcrOptions, OcrResult
 
 
 def _result(request_id: str, input_content: bytes) -> dict[str, object]:
@@ -125,4 +124,3 @@ def test_missing_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("OCR_SERVICE_TOKEN")
     with pytest.raises(AclConfigurationError):
         AclSettings.from_env()
-

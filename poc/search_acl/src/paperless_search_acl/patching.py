@@ -27,8 +27,7 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Any
 
-from paperless_search_acl.routing import SearchRouter
-from paperless_search_acl.routing import get_default_router
+from paperless_search_acl.routing import SearchRouter, get_default_router
 
 ORIGINAL_ATTR = "_search_acl_orig_"
 PATCHED_FLAG = "_search_acl_patched"
