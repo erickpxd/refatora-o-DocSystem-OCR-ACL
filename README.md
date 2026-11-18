@@ -11,6 +11,19 @@ O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 - OpenAPI: `/openapi.json`
 - Saúde e storage: `/health`
 
+## Index schema
+
+`POST /api/v1/search/index` stores the Paperless fields the monolith needs for
+equivalent queries and permission filtering: `correspondent`, `document_type`,
+`created`, `added`, `modified` (source version marker), `owner_id` and
+structured tags (`{"id": 12, "name": "fiscal"}`; plain strings are still
+accepted and normalized). All of them are optional.
+
+The schema is versioned: pending migrations run on startup and are recorded in
+`schema_migrations`, so they are idempotent, safe to re-run and upgrade
+existing rows without data loss. The field-by-field backfill mapping lives in
+[`docs/backfill-mapping.md`](docs/backfill-mapping.md).
+
 ## Execução independente
 
 ```bash

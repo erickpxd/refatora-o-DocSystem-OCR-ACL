@@ -17,17 +17,51 @@ from search_service.application.use_cases import QueryDocumentsUseCase
 from search_service.auth import require_service_token
 from search_service.config import Settings
 from search_service.domain.models import SearchDocument
+from search_service.domain.models import TagRef
 from search_service.infrastructure.repositories import SqliteSearchRepository
 
 router = APIRouter(dependencies=[Depends(require_service_token)])
 repo = SqliteSearchRepository(Settings.from_env().database_path)
 
 
+class TagPayload(BaseModel):
+    """Structured tag as sent by the monolith backfill (id + name)."""
+
+    id: int | None = None
+    name: str = Field(min_length=1, max_length=128)
+
+
 class IndexRequest(BaseModel):
     document_id: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=512)
     content: str
-    tags: list[str] = Field(default_factory=list, max_length=100)
+    tags: list[str | TagPayload] = Field(default_factory=list, max_length=100)
+    correspondent: str | None = Field(default=None, max_length=256)
+    document_type: str | None = Field(default=None, max_length=256)
+    created: str | None = Field(default=None, max_length=32)
+    added: str | None = Field(default=None, max_length=64)
+    modified: str | None = Field(default=None, max_length=64)
+    owner_id: int | None = None
+
+    def to_document(self) -> SearchDocument:
+        tags = [
+            TagRef(id=tag.id, name=tag.name)
+            if isinstance(tag, TagPayload)
+            else TagRef(name=tag)
+            for tag in self.tags
+        ]
+        return SearchDocument(
+            document_id=self.document_id,
+            title=self.title,
+            content=self.content,
+            tags=tags,
+            correspondent=self.correspondent,
+            document_type=self.document_type,
+            created=self.created,
+            added=self.added,
+            modified=self.modified,
+            owner_id=self.owner_id,
+        )
 
 
 class IndexResponse(BaseModel):
@@ -48,12 +82,7 @@ class ErrorResponse(BaseModel):
 @router.post("/api/v1/search/index", response_model=IndexResponse)
 async def index_document(payload: IndexRequest) -> IndexResponse:
     use_case = IndexDocumentUseCase(repo)
-    doc = SearchDocument(
-        document_id=payload.document_id,
-        title=payload.title,
-        content=payload.content,
-        tags=payload.tags,
-    )
+    doc = payload.to_document()
     await use_case.execute(doc)
     return IndexResponse(status="indexed", document_id=doc.document_id)
 
