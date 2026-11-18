@@ -114,8 +114,44 @@ components:
           type: string
         tags:
           type: array
+          description: >-
+            Tags estruturadas (id + nome); strings planas são aceitas por
+            compatibilidade com projeções antigas.
           items:
-            type: string
+            oneOf:
+              - type: string
+              - $ref: "#/components/schemas/TagReference"
+        correspondent:
+          type: string
+          nullable: true
+        document_type:
+          type: string
+          nullable: true
+        created:
+          type: string
+          nullable: true
+          example: "2026-01-02"
+        added:
+          type: string
+          nullable: true
+          example: "2026-01-03T09:00:00Z"
+        modified:
+          type: string
+          nullable: true
+          description: Versão do documento na fonte (Paperless ``modified``).
+          example: "2026-01-04T12:00:00Z"
+        owner_id:
+          type: integer
+          nullable: true
+    TagReference:
+      type: object
+      required: [name]
+      properties:
+        id:
+          type: integer
+          nullable: true
+        name:
+          type: string
     IndexDocumentResponse:
       type: object
       required: [status, document_id]
