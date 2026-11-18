@@ -1,7 +1,11 @@
+# Imagem do webserver com as duas ACLs da PoC: parser OCR externo
+# (paperless_ocr_acl, via entry point) e roteamento de busca
+# (paperless_search_acl, via PAPERLESS_APPS).
 ARG PAPERLESS_BASE_IMAGE=ghcr.io/paperless-ngx/paperless-ngx:3.2.1
 FROM ${PAPERLESS_BASE_IMAGE}
 
 COPY poc/acl /tmp/paperless-ocr-acl
+COPY poc/search_acl /tmp/paperless-search-acl
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr-por \
@@ -11,5 +15,6 @@ RUN uv pip install \
       --system \
       --no-cache \
       /tmp/paperless-ocr-acl \
-    && rm -rf /tmp/paperless-ocr-acl
+      /tmp/paperless-search-acl \
+    && rm -rf /tmp/paperless-ocr-acl /tmp/paperless-search-acl
 
