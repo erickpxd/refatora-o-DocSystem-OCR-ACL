@@ -50,9 +50,11 @@ lint:
   stage: lint
   image: python:3.13
   cache:
-    key:
-      files:
-        - requirements-ci.txt
+    # Sem `key:files`: o GitLab aceita no máximo 2 arquivos por chave, e para
+    # cache de download do pip essa invalidação não traz nada — o pip guarda
+    # wheel por hash de conteúdo, então uma entrada velha nunca é instalada,
+    # no máximo é baixada de novo. Sem `key`, a chave padrão é a ref
+    # (branch/MR), que já isola o cache entre branches.
     paths:
       - .cache/pip
   script:
@@ -68,13 +70,6 @@ test:
     # próprio Paperless, e o Ruff passaria a aplicar as regras dele.
     PAPERLESS_SOURCE_DIR: "$CI_PROJECT_DIR/.ci/paperless-ngx"
   cache:
-    key:
-      files:
-        - poc/acl/pyproject.toml
-        - poc/search_acl/pyproject.toml
-        - poc/ocr-mock/requirements.txt
-        - poc/ocr-mock/requirements-test.txt
-        - poc/tests/requirements-paperless.txt
     paths:
       - .cache/pip
   before_script:
