@@ -2,6 +2,19 @@
 
 ## não lançado
 
+- adiciona a pipeline de CI do repositório monólito (Issue 12): lint e
+  formatação com Ruff fixado (`.gitlab-ci.yml`, `ruff.toml`,
+  `requirements-ci.txt`), suíte da PoC com OCR mockado e
+  `docker compose config` da base, da modernizada e da PoC com
+  `.env.example` como env dummy; badge, comandos de reprodução local e
+  convenção de merge documentados no README;
+- declara a rede `backend` no overlay da PoC: `ocr-mock` era anexado a uma
+  rede que só existia no overlay modernizado, então `docker compose config`
+  da base + PoC falhava — defeito que a nova CI teria acusado de qualquer
+  forma;
+- normaliza o Python do repositório com `ruff format` e `ruff check --fix`
+  (26 arquivos), sem alteração de comportamento: os 95 testes passam antes
+  e depois;
 - implementa o roteamento de buscas do monólito para o Search Service
   (Issue 9): flag `SEARCH_ACL_ENABLED`, política de consultas simples,
   retries com fallback para o índice Tantivy e matriz de equivalência da
