@@ -33,8 +33,8 @@ def _migrate(path) -> list[int]:
 def test_fresh_database_applies_every_migration(tmp_path) -> None:
     database = tmp_path / "fresh.db"
 
-    assert _migrate(database) == [1, 2, 3]
-    assert applied_versions(database) == [1, 2, 3]
+    assert _migrate(database) == [1, 2, 3, 4]
+    assert applied_versions(database) == [1, 2, 3, 4]
     assert EXPANDED_COLUMNS <= column_names(database)
 
 
@@ -47,7 +47,7 @@ def test_legacy_database_is_upgraded_without_data_loss(tmp_path) -> None:
         ],
     )
 
-    assert _migrate(database) == [1, 2, 3]
+    assert _migrate(database) == [1, 2, 3, 4]
     assert EXPANDED_COLUMNS <= column_names(database)
 
     row = fetch_row(database, "legacy-42")
@@ -67,7 +67,7 @@ def test_migrations_are_idempotent_and_safe_to_rerun(tmp_path) -> None:
     _migrate(database)
 
     assert _migrate(database) == []
-    assert applied_versions(database) == [1, 2, 3]
+    assert applied_versions(database) == [1, 2, 3, 4]
 
     row = fetch_row(database, "legacy-42")
     assert row is not None
@@ -92,7 +92,7 @@ def test_unrecorded_migration_is_reapplied_without_data_loss(tmp_path) -> None:
     finally:
         connection.close()
 
-    assert _migrate(database) == [1, 2, 3]
+    assert _migrate(database) == [1, 2, 3, 4]
     row = fetch_row(database, "legacy-42")
     assert row is not None
     assert row["content"] == "conteúdo"
@@ -120,7 +120,7 @@ def test_repository_migrates_on_startup_and_reads_back_fields(tmp_path) -> None:
 
     asyncio.run(repo.index(_expanded_document()))
 
-    assert applied_versions(database) == [1, 2, 3]
+    assert applied_versions(database) == [1, 2, 3, 4]
     stored = asyncio.run(repo.get("doc-9"))
     assert stored is not None
     assert stored.correspondent == "Globex Indústria"
@@ -146,7 +146,7 @@ def test_reindex_after_migration_persists_expanded_fields(tmp_path) -> None:
 
     asyncio.run(repo.index(_expanded_document()))
 
-    assert applied_versions(database) == [1, 2, 3]
+    assert applied_versions(database) == [1, 2, 3, 4]
     stored = asyncio.run(repo.get("doc-9"))
     assert stored is not None
     assert stored.title == "Nota fiscal"
@@ -240,3 +240,43 @@ def test_index_and_delete_keep_the_fts_table_in_sync(tmp_path) -> None:
     assert asyncio.run(repo.delete("doc-9")) is True
     assert _fts_rows(database) == {}
     assert asyncio.run(repo.delete("doc-9")) is False
+
+
+def test_tombstone_table_is_created_by_migration_4(tmp_path) -> None:
+    database = tmp_path / "search.db"
+
+    _migrate(database)
+
+    connection = sqlite3.connect(database)
+    try:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(search_tombstones)")
+        }
+    finally:
+        connection.close()
+    assert columns == {"document_id", "version", "deleted_at"}
+
+
+def test_tombstone_migration_keeps_existing_tombstones_on_rerun(tmp_path) -> None:
+    database = tmp_path / "search.db"
+    _migrate(database)
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute(
+            "INSERT INTO search_tombstones (document_id, version) VALUES ('a', 'v')"
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 4")
+        connection.commit()
+    finally:
+        connection.close()
+
+    assert _migrate(database) == [4]
+
+    connection = sqlite3.connect(database)
+    try:
+        rows = connection.execute(
+            "SELECT document_id FROM search_tombstones"
+        ).fetchall()
+    finally:
+        connection.close()
+    assert rows == [("a",)]

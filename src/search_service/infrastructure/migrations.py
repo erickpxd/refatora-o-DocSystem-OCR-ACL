@@ -141,10 +141,30 @@ def _create_fts_index(connection: sqlite3.Connection) -> None:
         )
 
 
+TOMBSTONE_TABLE = "search_tombstones"
+
+
+def _create_tombstones(connection: sqlite3.Connection) -> None:
+    """Migration 4: remember deletions so stale events cannot resurrect them.
+
+    ``version`` is the source change instant, normalized to UTC ISO-8601.
+    """
+    connection.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {TOMBSTONE_TABLE} (
+            document_id TEXT PRIMARY KEY,
+            version TEXT NOT NULL,
+            deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+
 MIGRATIONS: tuple[tuple[int, Callable[[sqlite3.Connection], None]], ...] = (
     (1, _create_baseline_table),
     (2, _expand_document_fields),
     (3, _create_fts_index),
+    (4, _create_tombstones),
 )
 
 
