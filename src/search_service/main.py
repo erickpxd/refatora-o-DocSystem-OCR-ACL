@@ -23,6 +23,9 @@ from search_service.interfaces.limits import BodySizeLimitMiddleware
 from search_service.interfaces.limits import QueryStringLimitMiddleware
 from search_service.interfaces.routes import repo
 from search_service.interfaces.routes import router
+from search_service.rate_limit import IPRateLimitMiddleware
+from search_service.rate_limit import RateLimited
+from search_service.rate_limit import rate_limited_handler
 
 logger = logging.getLogger(__name__)
 
@@ -131,8 +134,9 @@ app.openapi = openapi  # type: ignore[method-assign]
 Settings.from_env()
 
 app.add_exception_handler(ServiceAuthError, service_auth_error_handler)
-# Middleware added last runs first: the cheap query string check, then the body
-# caps, all before authentication and validation.
+app.add_exception_handler(RateLimited, rate_limited_handler)
+# Middleware added last runs first: the rate limit, then the cheap query string
+# check, then the body caps, all before authentication and validation.
 BULK_PATH = "/api/v1/search/index/bulk"
 app.add_middleware(
     BodySizeLimitMiddleware,
@@ -150,4 +154,6 @@ app.add_middleware(
     QueryStringLimitMiddleware,
     max_bytes=lambda: Settings.from_env().max_query_string_bytes,
 )
+# Outermost: even oversized or malformed requests count against the address.
+app.add_middleware(IPRateLimitMiddleware)
 app.include_router(router)

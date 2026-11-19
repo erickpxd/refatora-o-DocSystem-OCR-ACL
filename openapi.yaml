@@ -81,6 +81,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1.0
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: The request body is larger than SEARCH_MAX_BODY_BYTES (default 10485760
             bytes); code payload_too_large. Nothing is read past the limit and nothing is
@@ -172,6 +198,32 @@ paths:
         '414':
           description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
             16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1.0
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -291,6 +343,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:
@@ -367,6 +445,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1.0
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: Too many items (code batch_too_large) or a body over SEARCH_BULK_MAX_BYTES
             (code payload_too_large); nothing is written.
@@ -437,6 +541,32 @@ paths:
         '414':
           description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
             16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -658,6 +788,32 @@ paths:
         '414':
           description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
             16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS)
+            or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current window; code
+            rate_limited. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the current window ends.
+              schema:
+                type: integer
+                minimum: 1
+            RateLimit-Limit:
+              description: Requests allowed per window by the exceeded budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same as Retry-After.
+              schema:
+                type: integer
           content:
             application/json:
               schema:

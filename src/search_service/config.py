@@ -12,6 +12,24 @@ DEFAULT_BULK_MAX_BYTES = 10 * 1024 * 1024
 DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024
 # Request line target (path + query string) of any request.
 DEFAULT_MAX_QUERY_STRING_BYTES = 16 * 1024
+# Rate limiting: fixed windows, counted per client IP and per token. The defaults
+# (50 and 100 requests per second sustained) leave room for local Compose load
+# tests and backfills while stopping a runaway loop within a minute.
+DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
+DEFAULT_RATE_LIMIT_TOKEN_REQUESTS = 3000
+DEFAULT_RATE_LIMIT_IP_REQUESTS = 6000
+
+
+def _bool_from_env(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} must be true or false, got {raw!r}")
 
 
 def _positive_int_from_env(name: str, default: int) -> int:
@@ -53,6 +71,10 @@ class Settings:
     # Body cap of every route except bulk, and the query string cap of all routes.
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = DEFAULT_RATE_LIMIT_WINDOW_SECONDS
+    rate_limit_token_requests: int = DEFAULT_RATE_LIMIT_TOKEN_REQUESTS
+    rate_limit_ip_requests: int = DEFAULT_RATE_LIMIT_IP_REQUESTS
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -74,5 +96,15 @@ class Settings:
             ),
             max_query_string_bytes=_positive_int_from_env(
                 "SEARCH_MAX_QUERY_STRING_BYTES", DEFAULT_MAX_QUERY_STRING_BYTES
+            ),
+            rate_limit_enabled=_bool_from_env("SEARCH_RATE_LIMIT_ENABLED", True),
+            rate_limit_window_seconds=_positive_int_from_env(
+                "SEARCH_RATE_LIMIT_WINDOW_SECONDS", DEFAULT_RATE_LIMIT_WINDOW_SECONDS
+            ),
+            rate_limit_token_requests=_positive_int_from_env(
+                "SEARCH_RATE_LIMIT_TOKEN_REQUESTS", DEFAULT_RATE_LIMIT_TOKEN_REQUESTS
+            ),
+            rate_limit_ip_requests=_positive_int_from_env(
+                "SEARCH_RATE_LIMIT_IP_REQUESTS", DEFAULT_RATE_LIMIT_IP_REQUESTS
             ),
         )

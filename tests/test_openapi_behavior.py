@@ -478,6 +478,15 @@ def body_over_the_cap(operation: tuple[str, str]) -> Callable[..., Any]:
     return run
 
 
+def rate_limited(operation: tuple[str, str]) -> Callable[..., Any]:
+    def run(client: TestClient, monkeypatch, **_: Any):
+        monkeypatch.setenv("SEARCH_RATE_LIMIT_TOKEN_REQUESTS", "1")
+        call(client, operation, **request_for(operation))  # spends the budget
+        return call(client, operation, **request_for(operation))
+
+    return run
+
+
 def small_cap(client: TestClient, monkeypatch, **_: Any):
     monkeypatch.setenv("SEARCH_BULK_MAX_ITEMS", "1")
     return call(client, BULK, json=batch(2))
@@ -527,6 +536,7 @@ for _operation in PROTECTED:
     TRIGGERS[(*_operation, "401")] = auth("401", _operation)
     TRIGGERS[(*_operation, "403")] = wrong_scope(_operation)
     TRIGGERS[(*_operation, "503")] = auth("503", _operation)
+    TRIGGERS[(*_operation, "429")] = rate_limited(_operation)
     TRIGGERS[(*_operation, "414")] = too_long_query_string(_operation)
 TRIGGERS[(*INDEX, "413")] = body_over_the_cap(INDEX)
 TRIGGERS[(*EVENTS, "413")] = body_over_the_cap(EVENTS)

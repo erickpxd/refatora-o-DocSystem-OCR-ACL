@@ -53,6 +53,7 @@ check blocks the merge):
 | --- | --- | --- |
 | `401` | every protected route: missing, empty or unknown token; carries `WWW-Authenticate: Bearer ...` | problem+json |
 | `403` | every protected route: a valid token without the scope the route needs; carries `WWW-Authenticate: Bearer ... error="insufficient_scope"` | problem+json |
+| `429` | every protected route: too many requests from this address or with this token in the window; carries `Retry-After` | `{"code": "rate_limited", "message": "..."}` |
 | `503` | every protected route: no token configured for the scope (a misconfiguration only); `/health`: storage unavailable | problem+json; the health body for `/health` |
 | `404` | `DELETE /index/{id}`: not indexed | `{"code": "document_not_found", "message": "..."}` |
 | `413` | `POST /index/bulk`: too many items (`batch_too_large`) or body too large (`payload_too_large`) | `{"code", "message"}` |
@@ -137,6 +138,51 @@ Under uvicorn (h11) the request line and headers together are also limited to
 with `--h11-max-incomplete-event-size` only together with
 `SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
 variables of the `search-service` container.
+
+## Rate limiting
+
+Every route under `/api/v1/search/*` is throttled (`/health`, `/docs` and
+`/openapi.json` are not). It is **internal-network defense in depth**: it limits
+the blast radius of a leaked token or a runaway loop in the monolith. It is not a
+substitute for TLS or for the controls of the edge in front of the monolith.
+
+Two budgets are counted per fixed window:
+
+| Budget | Counted | Why |
+| --- | --- | --- |
+| per client IP (`SEARCH_RATE_LIMIT_IP_REQUESTS`) | every request, before authentication | throttles token guessing and floods, even without a valid token |
+| per token (`SEARCH_RATE_LIMIT_TOKEN_REQUESTS`) | requests that pass authentication | one credential cannot exceed its share, from any address |
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SEARCH_RATE_LIMIT_ENABLED` | `true` | `false`/`0`/`off` disables both budgets |
+| `SEARCH_RATE_LIMIT_WINDOW_SECONDS` | `60` | window length |
+| `SEARCH_RATE_LIMIT_TOKEN_REQUESTS` | `3000` | requests per window per token (50/s sustained) |
+| `SEARCH_RATE_LIMIT_IP_REQUESTS` | `6000` | requests per window per client address |
+
+The defaults leave room for local Compose load tests and backfills (a bulk call
+counts as one request, whatever its size) and stop a runaway loop within the
+first minute. Tune them with environment variables; they are read per request.
+
+Beyond the budget the answer is `429` with `Retry-After` (seconds until the
+window ends, at least 1), `RateLimit-Limit`, `RateLimit-Remaining: 0` and
+`RateLimit-Reset`, and a body of `{"code": "rate_limited", "message": "..."}`.
+Waiting `Retry-After` seconds always works. A refused request does not consume
+budget, and a request refused for authentication (`401`/`403`) does not spend the
+token budget.
+
+Things to know:
+
+- The window is fixed, so a client can use up to twice its budget across a window
+  boundary. Size the limits with that in mind.
+- State is in process memory: it resets on restart and is per replica, which
+  matches the single-instance SQLite deployment. Tracked keys are capped at
+  10,000, so random tokens or addresses cannot grow memory.
+- The client address is the socket peer. `X-Forwarded-For` is **not** trusted,
+  because anyone could forge it. Behind a reverse proxy every request therefore
+  shares the proxy's address; the per-token budget is what tells callers apart,
+  and the address budget should be sized for the proxy's total traffic.
+- Token identities are SHA-256 digests; the secret is never stored or logged.
 
 ## Authentication: scoped service tokens
 

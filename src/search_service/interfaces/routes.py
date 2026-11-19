@@ -8,6 +8,7 @@ from typing import Any
 from typing import Literal
 
 from fastapi import APIRouter
+from fastapi import Depends
 from fastapi import Path
 from fastapi import Query
 from fastapi import Response
@@ -42,6 +43,7 @@ from search_service.domain.models import SearchFilters
 from search_service.domain.models import TagRef
 from search_service.domain.versions import parse_version
 from search_service.infrastructure.repositories import SqliteSearchRepository
+from search_service.rate_limit import enforce_token_rate_limit
 
 # Field limits shared by the models and, through them, by openapi.yaml.
 MAX_CONTENT_CHARS = 5_000_000
@@ -79,6 +81,14 @@ def _problem(description: str, challenge: bool = False) -> dict[str, Any]:
             }
         }
     return response
+
+
+def protected(scope: str) -> list[Any]:
+    """Authenticate with ``scope``, then count the request for its token."""
+    return [
+        Security(require_service_token, scopes=[scope]),
+        Depends(enforce_token_rate_limit),
+    ]
 
 
 PROBLEM_REF = "#/components/schemas/ProblemDetails"
@@ -459,6 +469,33 @@ router.responses[414] = {
     ),
 }
 
+router.responses[429] = {
+    "model": ErrorResponse,
+    "description": (
+        "Too many requests from this client address (SEARCH_RATE_LIMIT_IP_REQUESTS) "
+        "or with this token (SEARCH_RATE_LIMIT_TOKEN_REQUESTS) in the current "
+        "window; code rate_limited. Wait `Retry-After` seconds."
+    ),
+    "headers": {
+        "Retry-After": {
+            "description": "Seconds until the current window ends.",
+            "schema": {"type": "integer", "minimum": 1},
+        },
+        "RateLimit-Limit": {
+            "description": "Requests allowed per window by the exceeded budget.",
+            "schema": {"type": "integer"},
+        },
+        "RateLimit-Remaining": {
+            "description": "Always 0 on a 429.",
+            "schema": {"type": "integer"},
+        },
+        "RateLimit-Reset": {
+            "description": "Same as Retry-After.",
+            "schema": {"type": "integer"},
+        },
+    },
+}
+
 BODY_TOO_LARGE: dict[int | str, dict[str, Any]] = {
     413: {
         "model": ErrorResponse,
@@ -473,7 +510,7 @@ BODY_TOO_LARGE: dict[int | str, dict[str, Any]] = {
 
 @router.post(
     "/api/v1/search/index",
-    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    dependencies=protected(WRITE_SCOPE),
     responses=BODY_TOO_LARGE,
     response_model=IndexResponse,
     summary="Indexa um documento para busca textual",
@@ -496,7 +533,7 @@ def _describe_validation_error(error: ValidationError) -> str:
 
 @router.post(
     "/api/v1/search/events",
-    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    dependencies=protected(WRITE_SCOPE),
     responses=BODY_TOO_LARGE,
     response_model=ChangeEventResponse,
     summary="Recebe um evento de mudança de documento do monólito",
@@ -515,7 +552,7 @@ async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventRespon
 
 @router.get(
     "/api/v1/search/reconcile",
-    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    dependencies=protected(WRITE_SCOPE),
     response_model=ReconcileResponse,
     summary="Lista o que o serviço conhece para o monólito reconciliar",
     description=RECONCILE_DESCRIPTION,
@@ -554,7 +591,7 @@ async def reconcile_projections(
 
 @router.post(
     "/api/v1/search/index/bulk",
-    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    dependencies=protected(WRITE_SCOPE),
     response_model=BulkIndexResponse,
     responses={
         413: {
@@ -628,7 +665,7 @@ async def bulk_index_documents(
 
 @router.delete(
     "/api/v1/search/index/{document_id}",
-    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    dependencies=protected(WRITE_SCOPE),
     status_code=204,
     responses={404: {"model": ErrorResponse, "description": "Documento não indexado."}},
     summary="Remove uma projeção do índice para rollback",
@@ -660,7 +697,7 @@ def _split_tag_values(values: list[str] | None) -> list[str]:
 
 @router.get(
     "/api/v1/search/query",
-    dependencies=[Security(require_service_token, scopes=[READ_SCOPE])],
+    dependencies=protected(READ_SCOPE),
     response_model=SearchResponse,
     summary="Executa busca textual nos documentos indexados",
     description=QUERY_DESCRIPTION,
