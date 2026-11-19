@@ -136,7 +136,7 @@ def test_both_secrets_are_required_and_the_shared_one_is_optional() -> None:
 
 
 def test_every_setting_the_service_reads_is_passed_through_compose() -> None:
-    passed = set(SERVICE["environment"])
+    passed = {name for name in SERVICE["environment"] if name.startswith("SEARCH_")}
 
     assert service_env_names() <= passed, service_env_names() - passed
     assert passed <= service_env_names(), passed - service_env_names()
@@ -219,3 +219,47 @@ def test_the_env_file_is_ignored_by_git_but_the_example_is_not() -> None:
 
     assert ".env" in ignored
     assert ".env.example" not in ignored
+
+
+# -- tracing ------------------------------------------------------------
+
+
+TRACING = yaml.safe_load((ROOT / "docker-compose.tracing.yml").read_text("utf-8"))
+OTEL_PASSED = {
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_SERVICE_NAME",
+    "OTEL_TRACES_SAMPLER",
+    "OTEL_TRACES_SAMPLER_ARG",
+}
+
+
+def test_tracing_is_off_in_the_base_file_and_documented() -> None:
+    environment = SERVICE["environment"]
+
+    assert OTEL_PASSED <= set(environment)
+    for name in OTEL_PASSED:
+        assert environment[name] == f"${{{name}:-}}"  # blank means off
+    assert OTEL_PASSED <= documented_env_names()
+    assert "JAEGER_UI_PORT" in documented_env_names()
+
+
+def test_the_tracing_override_adds_jaeger_and_points_the_service_at_it() -> None:
+    service = TRACING["services"]["search-service"]
+    jaeger = TRACING["services"]["jaeger"]
+
+    endpoint = service["environment"]["OTEL_EXPORTER_OTLP_ENDPOINT"]
+    assert endpoint == "${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}"
+    assert "jaeger" in service["depends_on"]
+    assert jaeger["networks"] == ["backend", "tracing"]
+    assert jaeger["cap_drop"] == ["ALL"]
+    assert "internal" not in TRACING["networks"]["tracing"]
+
+
+def test_the_jaeger_ui_is_published_on_loopback_only() -> None:
+    (port,) = TRACING["services"]["jaeger"]["ports"]
+
+    assert port.startswith("127.0.0.1:")
+    assert port.endswith(":16686")
+    assert not any(
+        "4317" in p or "4318" in p for p in TRACING["services"]["jaeger"]["ports"]
+    )
