@@ -35,13 +35,11 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   IMAGE: paperless-search-service:local
 
+# pip's download cache is content-addressed, so one static key shared by every
+# job is safe (cache:key:files accepts at most two files, fewer than we have).
 .pip-cache:
   cache:
-    key:
-      files:
-        - requirements.txt
-        - requirements-test.txt
-        - requirements-lint.txt
+    key: pip-python-3.12
     paths:
       - .cache/pip
 

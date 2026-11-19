@@ -80,8 +80,8 @@ cache): `ruff` + `mypy` + `pytest` took about 35 s including `pip install`, and
 the `build-image` job about 30 s. A cold runner also pays for pulling base images and
 installing dependencies, so the expected total is **3 to 5 minutes**. Every job
 has a 10 minute `timeout`, and there are no load tests in the pipeline, which
-keeps it well inside the budget for a sprint demo. The pip cache is keyed on the
-requirements files to keep repeat runs short.
+keeps it well inside the budget for a sprint demo. A shared pip download cache
+(`pip-python-3.12`) keeps repeat runs short.
 
 These timings were measured outside GitLab; the first pipeline on a real runner
 will show the actual figures.
