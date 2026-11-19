@@ -9,14 +9,21 @@ from pathlib import Path
 from search_service.domain.highlight import find_ranges
 from search_service.domain.highlight import query_terms
 from search_service.domain.highlight import snippet_window
+from search_service.domain.models import ChangeEvent
+from search_service.domain.models import ChangeResult
 from search_service.domain.models import IndexOutcome
+from search_service.domain.models import ProjectionPage
+from search_service.domain.models import ProjectionRef
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
 from search_service.domain.models import SearchPage
 from search_service.domain.models import TagRef
+from search_service.domain.versions import format_version
+from search_service.domain.versions import parse_version
 from search_service.infrastructure.migrations import FTS_TABLE
+from search_service.infrastructure.migrations import TOMBSTONE_TABLE
 from search_service.infrastructure.migrations import run_migrations
 
 # BM25 column weights, in the column order of the ``search_fts`` table
@@ -237,6 +244,95 @@ class SqliteSearchRepository(SearchIndexRepository):
                 doc.document_type or "",
             ),
         )
+        # An authoritative upsert brings a deleted document back.
+        connection.execute(
+            f"DELETE FROM {TOMBSTONE_TABLE} WHERE document_id = ?", (doc.document_id,)
+        )
+
+    def _remove(self, connection: sqlite3.Connection, document_id: str) -> bool:
+        """Deletes a projection and its FTS row; True if it existed."""
+        row = connection.execute(
+            "SELECT rowid FROM search_documents WHERE document_id = ?",
+            (document_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (row[0],))
+        connection.execute(
+            "DELETE FROM search_documents WHERE document_id = ?", (document_id,)
+        )
+        return True
+
+    async def apply_change(self, event: ChangeEvent) -> ChangeResult:
+        """Version-gated upsert/delete in one write transaction.
+
+        ``BEGIN IMMEDIATE`` takes the write lock before the versions are read,
+        so two deliveries for the same document cannot interleave between the
+        check and the write.
+        """
+        connection = self._connect()
+        connection.isolation_level = None
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            projection = connection.execute(
+                "SELECT modified FROM search_documents WHERE document_id = ?",
+                (event.document_id,),
+            ).fetchone()
+            tombstone = connection.execute(
+                f"SELECT version FROM {TOMBSTONE_TABLE} WHERE document_id = ?",
+                (event.document_id,),
+            ).fetchone()
+            # A projection without a usable version accepts any event.
+            projection_version = (
+                parse_version(projection["modified"]) if projection else None
+            )
+            tombstone_version = (
+                parse_version(tombstone["version"]) if tombstone else None
+            )
+
+            newer_than_tombstone = (
+                tombstone_version is None or event.version > tombstone_version
+            )
+            if event.kind == "delete":
+                # A delete at the very version of the projection still applies.
+                accepted = newer_than_tombstone and (
+                    projection_version is None or event.version >= projection_version
+                )
+            else:
+                accepted = newer_than_tombstone and (
+                    projection_version is None or event.version > projection_version
+                )
+            if not accepted:
+                connection.execute("ROLLBACK")
+                return ChangeResult(applied=False, reason="stale_version")
+
+            if event.kind == "delete":
+                self._remove(connection, event.document_id)
+                connection.execute(
+                    f"""
+                    INSERT INTO {TOMBSTONE_TABLE} (document_id, version)
+                    VALUES (?, ?)
+                    ON CONFLICT(document_id) DO UPDATE SET
+                        version = excluded.version,
+                        deleted_at = CURRENT_TIMESTAMP
+                    """,
+                    (event.document_id, format_version(event.version)),
+                )
+            else:
+                if event.document is None:
+                    raise ValueError("an upsert change needs a document")
+                document = event.document
+                if document.modified is None:
+                    document.modified = format_version(event.version)
+                self._upsert(connection, document)
+            connection.execute("COMMIT")
+            return ChangeResult(applied=True)
+        except BaseException:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
 
     async def index(self, doc: SearchDocument) -> None:
         with self._connect() as connection:
@@ -328,20 +424,42 @@ class SqliteSearchRepository(SearchIndexRepository):
             ],
         )
 
+    async def list_projections(
+        self, after: str | None, limit: int, include_deleted: bool = True
+    ) -> ProjectionPage:
+        cursor = after or ""
+        selects = [
+            "SELECT document_id, modified AS version, updated_at, 0 AS deleted "
+            "FROM search_documents WHERE document_id > :after"
+        ]
+        if include_deleted:
+            selects.append(
+                f"SELECT document_id, version, deleted_at, 1 "
+                f"FROM {TOMBSTONE_TABLE} WHERE document_id > :after"
+            )
+        with self._connect() as connection:
+            rows = connection.execute(
+                " UNION ALL ".join(selects) + " ORDER BY document_id LIMIT :fetch",
+                {"after": cursor, "fetch": limit + 1},
+            ).fetchall()
+        page = rows[:limit]
+        return ProjectionPage(
+            items=[
+                ProjectionRef(
+                    document_id=row["document_id"],
+                    version=row["version"],
+                    # SQLite stores "YYYY-MM-DD HH:MM:SS" in UTC.
+                    updated_at=row[2].replace(" ", "T") + "Z",
+                    deleted=bool(row[3]),
+                )
+                for row in page
+            ],
+            next_after=page[-1]["document_id"] if len(rows) > limit else None,
+        )
+
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:
-            row = connection.execute(
-                "SELECT rowid FROM search_documents WHERE document_id = ?",
-                (document_id,),
-            ).fetchone()
-            if row is None:
-                return False
-            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (row[0],))
-            connection.execute(
-                "DELETE FROM search_documents WHERE document_id = ?",
-                (document_id,),
-            )
-            return True
+            return self._remove(connection, document_id)
 
     async def ping(self) -> bool:
         try:

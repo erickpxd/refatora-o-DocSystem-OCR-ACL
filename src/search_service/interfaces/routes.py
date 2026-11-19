@@ -15,16 +15,22 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import ValidationError
+from pydantic import field_validator
+from pydantic import model_validator
 
+from search_service.application.use_cases import ApplyChangeUseCase
 from search_service.application.use_cases import BulkIndexDocumentsUseCase
 from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
+from search_service.application.use_cases import ReconcileUseCase
 from search_service.auth import require_service_token
 from search_service.config import Settings
 from search_service.domain.highlight import render_html
+from search_service.domain.models import ChangeEvent
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import TagRef
+from search_service.domain.versions import parse_version
 from search_service.infrastructure.repositories import SqliteSearchRepository
 
 router = APIRouter(dependencies=[Depends(require_service_token)])
@@ -137,6 +143,143 @@ class Highlights(BaseModel):
     snippet: list[HighlightRange] = Field(default_factory=list)
 
 
+EVENTS_DESCRIPTION = """
+Change callback for live sync: the monolith sends one event per Paperless
+change (`document.created`, `document.updated`, `document.deleted`).
+
+`version` is the instant of the change in Paperless (the document `modified` for
+create/update, the deletion time for delete), ISO-8601; a value without an
+offset is read as UTC. An event is applied only when its version is newer than
+what the service holds for the document, so delivery is idempotent and
+tolerates reordering:
+
+- redelivering an event, or delivering an old one late, returns `200` with
+  `result: "ignored"` and `reason: "stale_version"` and leaves the index
+  untouched; treat `applied` and `ignored` alike as acknowledged;
+- `document.deleted` removes the projection and records a tombstone, which
+  rejects older create/update events that arrive afterwards;
+- a newer `document.created`/`document.updated` after a delete re-creates the
+  document and clears the tombstone.
+
+Create/update events must carry `document` (its `document_id` must match, and
+its `modified`, if present, must be the same instant as `version`); a delete
+event ignores `document`. Malformed events are rejected with `422` and change
+nothing. Authentication is the same service bearer token as the other
+endpoints.
+"""
+
+
+class ChangeEventRequest(BaseModel):
+    """One document change sent by the monolith."""
+
+    event_id: str | None = Field(
+        default=None,
+        max_length=128,
+        description="Optional sender id, echoed back for tracing.",
+    )
+    type: Literal["document.created", "document.updated", "document.deleted"]
+    document_id: str = Field(min_length=1, max_length=128)
+    version: str = Field(
+        min_length=1,
+        max_length=64,
+        description=(
+            "ISO-8601 instant of the change in Paperless; compared as an instant."
+        ),
+    )
+    document: IndexRequest | None = Field(
+        default=None,
+        description=(
+            "Full projection, required for created/updated and ignored for deleted."
+        ),
+    )
+
+    @field_validator("version")
+    @classmethod
+    def _version_is_an_instant(cls, value: str) -> str:
+        if parse_version(value) is None:
+            raise ValueError("version must be an ISO-8601 date-time")
+        return value
+
+    @model_validator(mode="after")
+    def _upsert_carries_a_consistent_document(self) -> ChangeEventRequest:
+        if self.type == "document.deleted":
+            return self
+        if self.document is None:
+            raise ValueError(f"{self.type} requires a document")
+        if self.document.document_id != self.document_id:
+            raise ValueError("document.document_id must match document_id")
+        if self.document.modified is not None and parse_version(
+            self.document.modified
+        ) != parse_version(self.version):
+            raise ValueError("document.modified must be the same instant as version")
+        return self
+
+    def to_change(self) -> ChangeEvent:
+        version = parse_version(self.version)
+        assert version is not None  # guaranteed by the validator
+        if self.type == "document.deleted":
+            return ChangeEvent(
+                kind="delete", document_id=self.document_id, version=version
+            )
+        assert self.document is not None  # guaranteed by the validator
+        return ChangeEvent(
+            kind="upsert",
+            document_id=self.document_id,
+            version=version,
+            document=self.document.to_document(),
+        )
+
+
+class ChangeEventResponse(BaseModel):
+    event_id: str | None = Field(default=None, description="The event_id sent, if any.")
+    document_id: str
+    type: str
+    result: Literal["applied", "ignored"]
+    reason: str | None = Field(
+        default=None,
+        description="Why the event was ignored, e.g. stale_version; null if applied.",
+    )
+
+
+RECONCILE_DESCRIPTION = """
+Answers "what does the service know?" so the monolith can find what it missed.
+Pages through every projection ordered by `document_id`, with its `version`
+(the stored `modified`; null if it was never set) and `updated_at` (when the
+service last wrote it, UTC). Deletions recorded by `document.deleted` events
+appear with `deleted: true` and the deletion `version`, unless
+`include_deleted=false`.
+
+Paginate with the cursor: pass the previous `next_after` as `after` until
+`next_after` is null. The cursor is the last `document_id` returned, so the walk
+stays correct while documents are added or removed between pages. Diff the
+result against Paperless: ids Paperless has but the listing lacks (or lists as
+deleted, or with an older `version`) need a create/update event or a backfill;
+live ids Paperless no longer has need a delete event.
+"""
+
+
+class ProjectionItem(BaseModel):
+    document_id: str
+    version: str | None = Field(
+        default=None,
+        description=(
+            "Stored source version (modified); the deletion version if deleted."
+        ),
+    )
+    updated_at: str = Field(
+        description="When the service last wrote this entry, ISO-8601 UTC."
+    )
+    deleted: bool = Field(description="True for a tombstone left by a delete event.")
+
+
+class ReconcileResponse(BaseModel):
+    items: list[ProjectionItem]
+    next_after: str | None = Field(
+        default=None,
+        description="Pass as `after` to get the next page; null on the last page.",
+    )
+
+
 class BulkIndexRequest(BaseModel):
     """Batch of documents; each item is validated on its own."""
 
@@ -242,6 +385,59 @@ def _describe_validation_error(error: ValidationError) -> str:
         for item in error.errors()
     ]
     return "; ".join(problems)[:500]
+
+
+@router.post(
+    "/api/v1/search/events",
+    response_model=ChangeEventResponse,
+    description=EVENTS_DESCRIPTION,
+)
+async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventResponse:
+    result = await ApplyChangeUseCase(repo).execute(payload.to_change())
+    return ChangeEventResponse(
+        event_id=payload.event_id,
+        document_id=payload.document_id,
+        type=payload.type,
+        result="applied" if result.applied else "ignored",
+        reason=result.reason,
+    )
+
+
+@router.get(
+    "/api/v1/search/reconcile",
+    response_model=ReconcileResponse,
+    description=RECONCILE_DESCRIPTION,
+)
+async def reconcile_projections(
+    after: Annotated[
+        str | None,
+        Query(
+            max_length=128,
+            description="Cursor: the last document_id of the previous page.",
+        ),
+    ] = None,
+    limit: Annotated[
+        int,
+        Query(ge=1, le=1000, description="Page size (1..1000)."),
+    ] = 500,
+    include_deleted: Annotated[
+        bool,
+        Query(description="Also list tombstones left by delete events."),
+    ] = True,
+) -> ReconcileResponse:
+    page = await ReconcileUseCase(repo).execute(after, limit, include_deleted)
+    return ReconcileResponse(
+        items=[
+            ProjectionItem(
+                document_id=item.document_id,
+                version=item.version,
+                updated_at=item.updated_at,
+                deleted=item.deleted,
+            )
+            for item in page.items
+        ],
+        next_after=page.next_after,
+    )
 
 
 @router.post(

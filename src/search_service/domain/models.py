@@ -7,6 +7,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
+from datetime import datetime
+from typing import Literal
 
 
 @dataclass
@@ -101,6 +103,46 @@ class IndexOutcome:
         return self.error is None
 
 
+@dataclass
+class ChangeEvent:
+    """A document change coming from the source of truth.
+
+    ``version`` is the instant of the change in Paperless (timezone-aware).
+    ``document`` is required for ``upsert`` and ignored for ``delete``.
+    """
+
+    kind: Literal["upsert", "delete"]
+    document_id: str
+    version: datetime
+    document: SearchDocument | None = None
+
+
+@dataclass
+class ChangeResult:
+    """Whether an event changed the index and, if not, why."""
+
+    applied: bool
+    reason: str | None = None
+
+
+@dataclass
+class ProjectionRef:
+    """What the service knows about one document, for reconcile diffs."""
+
+    document_id: str
+    version: str | None
+    updated_at: str
+    deleted: bool = False
+
+
+@dataclass
+class ProjectionPage:
+    """A keyset page of projections ordered by ``document_id``."""
+
+    items: list[ProjectionRef] = field(default_factory=list)
+    next_after: str | None = None
+
+
 class SearchIndexRepository(ABC):
     @abstractmethod
     async def index(self, doc: SearchDocument) -> None:
@@ -113,6 +155,25 @@ class SearchIndexRepository(ABC):
         A falha de um documento não aborta os demais e reexecutar o lote tem o
         mesmo efeito de ``index`` (idempotente por ``document_id``). Se o mesmo
         ``document_id`` aparece mais de uma vez, a última ocorrência prevalece.
+        """
+
+    @abstractmethod
+    async def apply_change(self, event: ChangeEvent) -> ChangeResult:
+        """Aplica um evento de mudança somente se sua versão for mais nova.
+
+        Idempotente e tolerante a reordenação: um evento com versão igual ou
+        mais antiga que a projeção (ou que o tombstone) do documento é
+        ignorado sem alterar o índice. Uma remoção grava um tombstone.
+        """
+
+    @abstractmethod
+    async def list_projections(
+        self, after: str | None, limit: int, include_deleted: bool = True
+    ) -> ProjectionPage:
+        """Lista ``document_id`` + versão por página (cursor ``after``).
+
+        Ordenado por ``document_id``; os tombstones aparecem como removidos.
+        Serve para o monólito comparar o que o serviço conhece com o Paperless.
         """
 
     @abstractmethod

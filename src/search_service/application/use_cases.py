@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from search_service.domain.models import ChangeEvent
+from search_service.domain.models import ChangeResult
 from search_service.domain.models import IndexOutcome
+from search_service.domain.models import ProjectionPage
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchIndexRepository
@@ -25,6 +28,24 @@ class BulkIndexDocumentsUseCase:
         if not docs:
             return []
         return await self._repo.index_many(docs)
+
+
+class ApplyChangeUseCase:
+    def __init__(self, repo: SearchIndexRepository) -> None:
+        self._repo = repo
+
+    async def execute(self, event: ChangeEvent) -> ChangeResult:
+        return await self._repo.apply_change(event)
+
+
+class ReconcileUseCase:
+    def __init__(self, repo: SearchIndexRepository) -> None:
+        self._repo = repo
+
+    async def execute(
+        self, after: str | None, limit: int, include_deleted: bool = True
+    ) -> ProjectionPage:
+        return await self._repo.list_projections(after, limit, include_deleted)
 
 
 class QueryDocumentsUseCase:

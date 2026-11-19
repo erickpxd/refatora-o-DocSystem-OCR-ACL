@@ -10,6 +10,8 @@ O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 - `POST /api/v1/search/index`
 - `POST /api/v1/search/index/bulk` (upsert em lote, com resultado por item)
 - `DELETE /api/v1/search/index/{document_id}` (remove a projeção durante rollback)
+- `POST /api/v1/search/events` (callback de mudança do monólito: criar, atualizar, remover)
+- `GET /api/v1/search/reconcile` (lista o que o serviço conhece, para o monólito reconciliar)
 - `GET /api/v1/search/query?q=...`
 - Swagger UI: `/docs`
 - OpenAPI: `/openapi.json`
@@ -86,6 +88,98 @@ curl -X POST -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
 Both must be positive integers; an invalid value stops the service at startup.
 Clients should size batches under both limits (the monolith backfill uses pages
 of 100 documents).
+
+## Live sync (change events and reconcile)
+
+The monolith keeps the projection fresh by sending one event per Paperless
+change; if events are lost it asks the service what it knows and repairs the
+difference. The decision, the alternatives and how it respects "extend IAM,
+don't redesign" are in
+[`docs/adr/0002-live-sync-change-receiver.md`](docs/adr/0002-live-sync-change-receiver.md).
+Both endpoints use the same bearer `SEARCH_SERVICE_TOKEN` as everything else;
+the service evaluates no permissions and `owner_id` stays plain data.
+
+### `POST /api/v1/search/events`
+
+```json
+{
+  "event_id": "7f0c...",
+  "type": "document.updated",
+  "document_id": "42",
+  "version": "2026-01-04T12:00:00Z",
+  "document": {"document_id": "42", "title": "Contrato", "content": "..."}
+}
+```
+
+- `type` is `document.created`, `document.updated` or `document.deleted`.
+  Created and updated are both upserts and carry the full `document` (the same
+  payload as `POST /index`); a delete carries no document.
+- `version` is the instant of the change in Paperless (the document `modified`;
+  the deletion time for a delete). It is compared as an instant, so time zones
+  do not matter, and a value without an offset is read as UTC. If
+  `document.modified` is also sent it must be the same instant, otherwise the
+  event is a `422`.
+- The response is always `200` for a well-formed event:
+  `{"event_id", "document_id", "type", "result": "applied" | "ignored", "reason"}`.
+
+**Idempotency and ordering.** An event is applied only when its `version` is
+newer than what the service holds for that document, so:
+
+| Situation | Result |
+| --- | --- |
+| first delivery | `applied` |
+| same event delivered again (retry) | `ignored` / `stale_version`, index unchanged |
+| older update delivered after a newer one | `ignored` / `stale_version` |
+| update older than a delete, delivered after it | `ignored`: a tombstone keeps the document deleted |
+| update newer than a delete | `applied`: the document is re-created and the tombstone cleared |
+| delete of a document the service never saw | `applied`: records a tombstone so an older create cannot land later |
+
+The monolith should treat `applied` and `ignored` alike as acknowledged and
+retry only on network errors and `5xx`. Equal versions count as the same change.
+
+**Deletes.** `document.deleted` removes the projection and its search entry and
+stores a tombstone (`document_id`, `version`). Tombstones are tiny and kept; they
+show up in the reconcile listing as `deleted: true`. They coexist with the older
+endpoints: `POST /index` and `POST /index/bulk` remain unconditional upserts
+(the backfill reads the live state) and clear a tombstone, and
+`DELETE /index/{id}` remains the rollback primitive (hard delete, no tombstone),
+so backfill rollback manifests keep working.
+
+### `GET /api/v1/search/reconcile`
+
+Answers "what did I miss?": every known `document_id` ordered by id, with its
+`version`, `updated_at` and `deleted` flag, paged with a cursor.
+
+```bash
+curl -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
+  "http://localhost:8002/api/v1/search/reconcile?limit=500"
+# -> {"items": [{"document_id": "1", "version": "2026-01-01T10:00:00+00:00",
+#                "updated_at": "2026-01-01T10:00:01Z", "deleted": false}, ...],
+#     "next_after": "500"}
+# next page: ...&after=500   (stop when next_after is null)
+```
+
+`limit` is `1..1000` (default 500); `include_deleted=false` hides tombstones. The
+cursor is the last `document_id` returned, so the walk stays correct while
+documents are added or removed between pages. Diff it against Paperless: ids
+Paperless has that the listing lacks (or lists as deleted, or with an older
+`version`) need a created/updated event or a backfill; live ids Paperless no
+longer has need a delete event.
+
+### Try the contract with a fake monolith
+
+[`tests/live_sync_scenario.py`](tests/live_sync_scenario.py) plays the monolith:
+create, update, delete, redelivery, out-of-order delivery, re-creation, and a
+reconcile that repairs changes made while "offline". It needs only the standard
+library and uses a fresh id prefix per run, so it can be repeated:
+
+```bash
+python tests/live_sync_scenario.py --base-url http://localhost:8002 \
+  --token "$SEARCH_SERVICE_TOKEN"   # exit code 0 = the contract holds
+```
+
+The test suite runs the same scenario in-process and against a real uvicorn
+socket (`tests/test_live_sync_scenario.py`).
 
 ## Query contract
 
