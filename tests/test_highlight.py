@@ -186,9 +186,7 @@ def test_response_markup_is_sanitized_against_xss(client: TestClient) -> None:
     for markup in (row["title_html"], row["snippet_html"]):
         assert set(re.findall(r"<[^>]*>", markup)) <= {"<em>", "</em>"}
         assert "<script" not in markup and "<img" not in markup
-    assert row["title_html"] == (
-        "&lt;img src=x onerror=alert(1)&gt; <em>contrato</em>"
-    )
+    assert row["title_html"] == ("&lt;img src=x onerror=alert(1)&gt; <em>contrato</em>")
     # The plain fields stay raw text, to be rendered as text by the UI.
     assert row["title"].startswith("<img")
 

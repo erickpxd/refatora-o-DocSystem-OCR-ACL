@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+
 from search_service.config import Settings
 from search_service.interfaces.limits import BodySizeLimitMiddleware
-from search_service.interfaces.routes import router
 from search_service.interfaces.routes import repo
+from search_service.interfaces.routes import router
 
 app = FastAPI(
     title="Search Service",

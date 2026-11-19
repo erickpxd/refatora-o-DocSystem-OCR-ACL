@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
+
 from search_service.domain.highlight import find_ranges
 from search_service.domain.highlight import query_terms
 from search_service.domain.highlight import snippet_window

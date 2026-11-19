@@ -38,7 +38,9 @@ def item(document_id: str, **overrides) -> dict:
 
 
 def post(client: TestClient, documents: list, **kwargs):
-    return client.post(BULK_PATH, headers=HEADERS, json={"documents": documents}, **kwargs)
+    return client.post(
+        BULK_PATH, headers=HEADERS, json={"documents": documents}, **kwargs
+    )
 
 
 def stored_ids(client: TestClient, query: str = "lote") -> list[str]:
@@ -154,7 +156,11 @@ def test_storage_failure_of_one_item_does_not_abort_the_batch(
 
     body = post(client, [item("a"), item("boom"), item("c")]).json()
 
-    assert [row["status"] for row in body["results"]] == ["indexed", "failed", "indexed"]
+    assert [row["status"] for row in body["results"]] == [
+        "indexed",
+        "failed",
+        "indexed",
+    ]
     assert body["results"][1]["reason"] == "storage error"
     assert (body["indexed"], body["failed"]) == (2, 1)
     assert stored_ids(client) == ["a", "c"]
@@ -199,7 +205,9 @@ def test_bulk_stores_the_same_projection_as_the_single_endpoint(
 def test_duplicate_ids_in_one_batch_keep_the_last_occurrence(
     client: TestClient,
 ) -> None:
-    body = post(client, [item("a", content="primeira"), item("a", content="ultima")]).json()
+    body = post(
+        client, [item("a", content="primeira"), item("a", content="ultima")]
+    ).json()
 
     assert body["indexed"] == 2
     assert stored_ids(client, "ultima") == ["a"]
@@ -308,5 +316,7 @@ def test_bulk_path_does_not_shadow_deleting_a_document_named_bulk(
 ) -> None:
     post(client, [item("bulk")])
 
-    assert client.delete("/api/v1/search/index/bulk", headers=HEADERS).status_code == 204
+    assert (
+        client.delete("/api/v1/search/index/bulk", headers=HEADERS).status_code == 204
+    )
     assert stored_ids(client) == []

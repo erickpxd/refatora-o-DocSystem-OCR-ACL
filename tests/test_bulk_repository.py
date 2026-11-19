@@ -18,7 +18,9 @@ def repo(tmp_path) -> SqliteSearchRepository:
     return SqliteSearchRepository(str(tmp_path / "search.db"))
 
 
-def doc(document_id: str, title: str = "Titulo", content: str = "corpo") -> SearchDocument:
+def doc(
+    document_id: str, title: str = "Titulo", content: str = "corpo"
+) -> SearchDocument:
     return SearchDocument(document_id=document_id, title=title, content=content)
 
 
@@ -45,7 +47,9 @@ def test_batch_indexes_every_document_and_reports_each(
 
     outcomes = asyncio.run(repo.index_many(docs))
 
-    assert [outcome.document_id for outcome in outcomes] == [d.document_id for d in docs]
+    assert [outcome.document_id for outcome in outcomes] == [
+        d.document_id for d in docs
+    ]
     assert all(outcome.indexed and outcome.error is None for outcome in outcomes)
     assert counts(repo) == (5, 5)
     stored = asyncio.run(repo.get("d2"))

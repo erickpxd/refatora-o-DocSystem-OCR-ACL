@@ -133,9 +133,7 @@ def test_title_only_ignores_body_matches(repo: SqliteSearchRepository) -> None:
     add(repo, "title", "Contrato", "texto")
     add(repo, "body", "Notas", "contrato")
 
-    assert ranked(repo, "contrato", filters=SearchFilters(title_only=True)) == [
-        "title"
-    ]
+    assert ranked(repo, "contrato", filters=SearchFilters(title_only=True)) == ["title"]
 
 
 @pytest.mark.parametrize(

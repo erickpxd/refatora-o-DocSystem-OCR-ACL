@@ -8,14 +8,13 @@ from fastapi.testclient import TestClient
 os.environ["SEARCH_SERVICE_TOKEN"] = "test-search-token"
 
 from legacy_db import create_legacy_database
-
 from search_service.domain.models import TagRef
 from search_service.infrastructure.repositories import SqliteSearchRepository
 from search_service.interfaces import routes
-from search_service.main import app
 from search_service.interfaces.routes import ErrorResponse
 from search_service.interfaces.routes import IndexResponse
 from search_service.interfaces.routes import SearchResponse
+from search_service.main import app
 
 HEADERS = {"Authorization": "Bearer test-search-token"}
 
@@ -78,7 +77,10 @@ def test_delete_supports_idempotent_backfill_rollback(tmp_path) -> None:
         "tags": [],
     }
 
-    assert client.post("/api/v1/search/index", headers=headers, json=payload).status_code == 200
+    assert (
+        client.post("/api/v1/search/index", headers=headers, json=payload).status_code
+        == 200
+    )
     deleted = client.delete("/api/v1/search/index/legacy-42", headers=headers)
     assert deleted.status_code == 204
     assert deleted.content == b""
@@ -93,7 +95,9 @@ def test_invalid_payload_has_422_and_no_unknown_route_has_404(tmp_path) -> None:
     client = TestClient(app)
     headers = {"Authorization": "Bearer test-search-token"}
 
-    invalid = client.post("/api/v1/search/index", headers=headers, json={"title": "sem id"})
+    invalid = client.post(
+        "/api/v1/search/index", headers=headers, json={"title": "sem id"}
+    )
     assert invalid.status_code == 422
     assert isinstance(invalid.json()["detail"], list)
 
