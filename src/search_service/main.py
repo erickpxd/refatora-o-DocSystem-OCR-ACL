@@ -20,6 +20,7 @@ from search_service.auth import require_service_token
 from search_service.auth import service_auth_error_handler
 from search_service.config import Settings
 from search_service.interfaces.limits import BodySizeLimitMiddleware
+from search_service.interfaces.limits import QueryStringLimitMiddleware
 from search_service.interfaces.routes import repo
 from search_service.interfaces.routes import router
 
@@ -130,9 +131,23 @@ app.openapi = openapi  # type: ignore[method-assign]
 Settings.from_env()
 
 app.add_exception_handler(ServiceAuthError, service_auth_error_handler)
+# Middleware added last runs first: the cheap query string check, then the body
+# caps, all before authentication and validation.
+BULK_PATH = "/api/v1/search/index/bulk"
 app.add_middleware(
     BodySizeLimitMiddleware,
-    path="/api/v1/search/index/bulk",
+    path=None,
+    method=None,
+    exclude=(BULK_PATH,),
+    max_bytes=lambda: Settings.from_env().max_body_bytes,
+)
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    path=BULK_PATH,
     max_bytes=lambda: Settings.from_env().bulk_max_bytes,
+)
+app.add_middleware(
+    QueryStringLimitMiddleware,
+    max_bytes=lambda: Settings.from_env().max_query_string_bytes,
 )
 app.include_router(router)

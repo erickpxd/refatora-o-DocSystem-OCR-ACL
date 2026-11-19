@@ -74,6 +74,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The request body is larger than SEARCH_MAX_BODY_BYTES (default 10485760
+            bytes); code payload_too_large. Nothing is read past the limit and nothing is
+            written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:
@@ -154,6 +169,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The request body is larger than SEARCH_MAX_BODY_BYTES (default 10485760
+            bytes); code payload_too_large. Nothing is read past the limit and nothing is
+            written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:
@@ -254,6 +284,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:
@@ -323,6 +360,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: Too many items (code batch_too_large) or a body over SEARCH_BULK_MAX_BYTES
             (code payload_too_large); nothing is written.
@@ -390,6 +434,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Documento não indexado.
           content:
@@ -421,6 +472,11 @@ paths:
         a tag by id (numeric) or by name (case-insensitive). Date bounds are inclusive
         and mirror the monolith `created__date__gte` / `created__date__lte`; documents
         without a `created` date are excluded by any date filter.
+
+        The text `q` is limited to 512 characters and 32 distinct terms (a longer one
+        is a `422`), and the whole query string to `SEARCH_MAX_QUERY_STRING_BYTES`
+        (`414`), so a single request cannot make the engine evaluate an arbitrarily
+        large expression.
 
         Results are ordered by `score` descending, then `document_id` ascending, so
         the order is stable and `offset`/`limit` pages never repeat or skip a row.
@@ -599,6 +655,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '414':
+          description: The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES (default
+            16384 bytes); code query_string_too_long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:

@@ -461,6 +461,23 @@ def wrong_scope(operation: tuple[str, str]) -> Callable[..., Any]:
     return run
 
 
+def too_long_query_string(operation: tuple[str, str]) -> Callable[..., Any]:
+    def run(client: TestClient, monkeypatch, **_: Any):
+        monkeypatch.setenv("SEARCH_MAX_QUERY_STRING_BYTES", "64")
+        path_params = request_for(operation)["path_params"]
+        return call(client, operation, path_params=path_params, params={"q": "a" * 65})
+
+    return run
+
+
+def body_over_the_cap(operation: tuple[str, str]) -> Callable[..., Any]:
+    def run(client: TestClient, monkeypatch, **_: Any):
+        monkeypatch.setenv("SEARCH_MAX_BODY_BYTES", "64")
+        return call(client, operation, content=b"x" * 65)
+
+    return run
+
+
 def small_cap(client: TestClient, monkeypatch, **_: Any):
     monkeypatch.setenv("SEARCH_BULK_MAX_ITEMS", "1")
     return call(client, BULK, json=batch(2))
@@ -510,6 +527,9 @@ for _operation in PROTECTED:
     TRIGGERS[(*_operation, "401")] = auth("401", _operation)
     TRIGGERS[(*_operation, "403")] = wrong_scope(_operation)
     TRIGGERS[(*_operation, "503")] = auth("503", _operation)
+    TRIGGERS[(*_operation, "414")] = too_long_query_string(_operation)
+TRIGGERS[(*INDEX, "413")] = body_over_the_cap(INDEX)
+TRIGGERS[(*EVENTS, "413")] = body_over_the_cap(EVENTS)
 
 DOCUMENTED = [
     (method, path, status)
