@@ -654,13 +654,94 @@ Merge requests are merged only with a green pipeline. The stages, the merge
 rule and how to reproduce each job locally (`make check`, `make test`) are in
 [`docs/ci.md`](docs/ci.md).
 
-## Execução independente
+## Standalone Compose
+
+The repository ships its own hardened Compose file, so the service runs and is
+testable without the monolith.
+
+```bash
+cp .env.example .env          # then replace the two secrets, e.g. openssl rand -hex 32
+docker compose up -d --build
+docker compose ps             # wait for (healthy)
+```
+
+`.env.example` is complete for a standalone run: the required read and write
+secrets, the database path, the log level and every limit, with the optional
+settings commented at their defaults (a test keeps the file, the Compose
+environment and the code from drifting apart). The service is internal: nothing
+is published on the host, and it answers other containers on the `backend`
+network at `http://search-service:8002`. State lives in the `searchdata` volume
+(mounted at `/data`), which survives `docker compose down`; `down -v` deletes it.
+
+What the container is hardened with:
+
+| Setting | Value |
+| --- | --- |
+| user | non-root, uid 10002 (from the image) |
+| root filesystem | `read_only: true`; only `/data` (volume) and a 64 MiB `noexec,nosuid,nodev` tmpfs on `/tmp` are writable |
+| privileges | `cap_drop: [ALL]`, `no-new-privileges`, `init: true` |
+| resources | 1 CPU, 512 MiB, 256 processes (`SEARCH_SERVICE_CPUS`, `SEARCH_SERVICE_MEMORY_LIMIT`) |
+| lifecycle | `restart: unless-stopped`, 20 s stop grace period, a `/health` healthcheck |
+| network | `backend` is `internal: true`: no outbound access, no host access |
+| logs | `json-file`, 5 files of 10 MiB: they carry the [audit trail](#audit-log) |
+
+**Debugging from the host.** An internal network cannot publish ports, so a
+second override adds one on the loopback interface only:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+curl http://127.0.0.1:8002/health      # SEARCH_SERVICE_DEBUG_PORT changes the port
+```
+
+Do not use it in production and never bind it to `0.0.0.0`.
+
+`make compose-check` (and the CI `compose-config` job) validates both files with
+`docker compose --env-file .env.example config`.
+
+### Layering over the monolith's Compose file
+
+The service, network and volume names (`search-service`, `backend`, `searchdata`)
+are the ones the monolith's `docker-compose.modernized.yml` uses, so this file can
+replace its `search-service` definition without a second source of truth for the
+tokens or the data volume. From the monolith's `docker/` directory:
+
+```bash
+export COMPOSE_PROJECT_NAME=paperless_capstone              # the monolith's project name
+export SEARCH_SERVICE_BUILD_CONTEXT=../../paperless-search-service
+export SEARCH_BACKEND_INTERNAL=false                        # leave other services' network access alone
+docker compose --env-file ../.env \
+  -f docker-compose.modernized.yml \
+  -f ../../paperless-search-service/docker-compose.yml up -d
+```
+
+- **One `.env`.** Compose merges the files in order, so the hardening, limits and
+  healthcheck of this file win for `search-service` while the rest of the stack is
+  untouched. Put `SEARCH_SERVICE_READ_TOKEN` and `SEARCH_SERVICE_WRITE_TOKEN` in
+  the monolith's `.env`, next to the `SEARCH_SERVICE_TOKEN` its clients still send
+  (it stays accepted, see the [rotation runbook](docs/token-rotation.md)); drop it
+  once they use the scoped secrets.
+- **Same volume.** `searchdata` keeps its name, so existing data is reused as long
+  as `COMPOSE_PROJECT_NAME` is unchanged. The last `-f` file also sets the project
+  `name`, which is why the variable must be exported.
+- **Relative paths** resolve against the first file's directory, hence the
+  `SEARCH_SERVICE_BUILD_CONTEXT` override. The image tag becomes
+  `paperless-search-service:local` (set `SEARCH_SERVICE_IMAGE` to keep another).
+- **Longer term**, the monolith can delete its own `search-service`, `backend` and
+  `searchdata` blocks and use Compose's `include:` with this file instead (the
+  same variables apply); then this repository is the only definition.
+
+Both forms were checked with `docker compose config` against a copy of the
+monolith's file; the standalone file was also started and exercised for real
+(healthy, scoped tokens, data kept across a restart, read-only root filesystem).
+
+### Without Compose
 
 ```bash
 docker build -t paperless-search-service:local .
-docker run --rm -p 8002:8002 \
+docker run --rm \
   -e SEARCH_SERVICE_READ_TOKEN=change-me-read \
   -e SEARCH_SERVICE_WRITE_TOKEN=change-me-write \
+  -e SEARCH_SERVICE_DB_PATH=/data/search.db \
   -v paperless-search-data:/data \
   paperless-search-service:local
 ```
