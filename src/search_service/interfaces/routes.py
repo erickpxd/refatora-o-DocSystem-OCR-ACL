@@ -30,9 +30,13 @@ repo = SqliteSearchRepository(Settings.from_env().database_path)
 QUERY_DESCRIPTION = """
 Free-text terms plus optional filters, combined with **AND semantics**:
 a document is returned only when every supplied filter accepts it *and* the
-text query matches it. Text terms are case-insensitive substrings over the
-searchable text (title, content, tag names, correspondent and document type),
-or over the title alone when `title_only=true`.
+text query matches it. Text terms are matched case- and accent-insensitively as
+word prefixes over the searchable text (title, content, tag names,
+correspondent and document type), or over the title alone when
+`title_only=true`. A document matches when it contains any term, and results
+are ranked by BM25 relevance, so rarer terms and documents matching more terms
+rank first; matches in the title, tags, correspondent and document type weigh
+more than matches in the body.
 
 Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
 (`?tags=a,b`), matching the monolith `ObjectFilter` style; each value matches
@@ -210,9 +214,10 @@ async def query_documents(
         Query(
             min_length=1,
             description=(
-                "Free-text terms; case-insensitive substrings matched over the "
-                "searchable text (title, content, tag names, correspondent and "
-                "document type) or over the title alone when title_only=true."
+                "Free-text terms; case- and accent-insensitive word prefixes "
+                "matched over the searchable text (title, content, tag names, "
+                "correspondent and document type) or over the title alone when "
+                "title_only=true."
             ),
         ),
     ],
