@@ -48,9 +48,10 @@ correctness when pushes are lost.
 
 ### Authentication and IAM
 
-Both endpoints reuse `require_service_token`: the same bearer
-`SEARCH_SERVICE_TOKEN` as indexing and querying. No new token, role, scope or
-identity is introduced and the service evaluates no permissions. `owner_id`
+Both endpoints reuse `require_service_token`: the same bearer secret model as
+indexing and querying. No new identity is introduced and the service evaluates
+no permissions. (Update: [ADR 0003](0003-service-token-scopes.md) later split the
+single secret into read and write scopes; both endpoints require `search:write`.) `owner_id`
 travels as plain data on the document, exactly as in the backfill, and the
 monolith keeps cutting results by permission.
 

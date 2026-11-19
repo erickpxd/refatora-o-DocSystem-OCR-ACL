@@ -4,7 +4,7 @@
 [![pipeline develop](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/badges/develop/pipeline.svg?key_text=develop)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/-/pipelines?ref=develop)
 
 Fundação independente da fase 2. A API autentica indexação e consulta com
-Bearer token e persiste documentos em um banco SQLite pertencente ao serviço.
+Bearer token (com escopos de leitura e escrita) e persiste documentos em um banco SQLite pertencente ao serviço.
 O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 
 - `POST /api/v1/search/index`
@@ -51,14 +51,18 @@ check blocks the merge):
 
 | Status | Where | Body |
 | --- | --- | --- |
-| `401` | every protected route: missing or wrong token | `{"detail": "..."}` |
-| `503` | every protected route: `SEARCH_SERVICE_TOKEN` not configured; `/health`: storage unavailable | `{"detail": "..."}`; the health body for `/health` |
+| `401` | every protected route: missing, empty or unknown token; carries `WWW-Authenticate: Bearer ...` | problem+json |
+| `403` | every protected route: a valid token without the scope the route needs; carries `WWW-Authenticate: Bearer ... error="insufficient_scope"` | problem+json |
+| `503` | every protected route: no token configured for the scope (a misconfiguration only); `/health`: storage unavailable | problem+json; the health body for `/health` |
 | `404` | `DELETE /index/{id}`: not indexed | `{"code": "document_not_found", "message": "..."}` |
 | `413` | `POST /index/bulk`: too many items (`batch_too_large`) or body too large (`payload_too_large`) | `{"code", "message"}` |
 | `422` | any request with an invalid parameter or body (FastAPI validation) | `{"detail": [{"loc", "msg", "type"}, ...]}` |
 
 Authentication is decided before validation, so a request without a valid token
-gets `401`/`503` even when it is also malformed. In a bulk request an invalid
+gets `401`/`403`/`503` even when it is also malformed. The auth answers are
+`application/problem+json` (`type`, `title`, `status`, `detail`); branch on the
+stable `type` (`urn:paperless-search:problem:token-missing`, `token-invalid`,
+`insufficient-scope`, `token-not-configured`), not on the text. In a bulk request an invalid
 *item* is not a `422`: it comes back `failed` with a `reason` inside the `200`
 response.
 
@@ -86,6 +90,33 @@ Enforced by the app and published in `openapi.yaml`:
 The two bulk caps are runtime settings, so the spec states their variable names
 and defaults (`x-max-items-env`, `x-max-items-default`, and the operation
 description) instead of a fixed `maxItems`; the tests check the defaults.
+
+## Authentication: scoped service tokens
+
+The service authenticates the monolith with shared secrets from the
+environment. This **extends the monolith's existing service-to-service secret
+model** (a bearer secret per internal service, as for the OCR ACL); it is not an
+IAM redesign, and there is no OIDC or JWT. The service still evaluates no
+document permissions.
+
+| Variable | Scope | Routes |
+| --- | --- | --- |
+| `SEARCH_SERVICE_READ_TOKEN` | `search:read` | `GET /api/v1/search/query` |
+| `SEARCH_SERVICE_WRITE_TOKEN` | `search:write` | `POST /index`, `POST /index/bulk`, `POST /events`, `GET /reconcile`, `DELETE /index/{id}` |
+| `SEARCH_SERVICE_TOKEN` | both | everything, as before (single-secret mode) |
+
+- A secret grants only the scopes of the variable it is in: a read secret on a
+  write route is `403`, and a write secret on query is `403`.
+- Each variable takes a comma-separated list, so an old and a new secret can be
+  accepted together while a rotation is in progress.
+- `/health` is public. `401` always carries `WWW-Authenticate: Bearer
+  realm="search-service"`; `503` means only that no secret is configured for the
+  scope.
+- Secrets are compared in constant time and never appear in logs or errors.
+
+Step by step rotation (dual-accept window or coordinated restart) is in
+[`docs/token-rotation.md`](docs/token-rotation.md); the decision and the
+alternatives are in [ADR 0003](docs/adr/0003-service-token-scopes.md).
 
 ## Index schema
 
@@ -166,8 +197,9 @@ change; if events are lost it asks the service what it knows and repairs the
 difference. The decision, the alternatives and how it respects "extend IAM,
 don't redesign" are in
 [`docs/adr/0002-live-sync-change-receiver.md`](docs/adr/0002-live-sync-change-receiver.md).
-Both endpoints use the same bearer `SEARCH_SERVICE_TOKEN` as everything else;
-the service evaluates no permissions and `owner_id` stays plain data.
+Both endpoints need the `search:write` scope (see
+[Authentication](#authentication-scoped-service-tokens)); the service evaluates
+no permissions and `owner_id` stays plain data.
 
 ### `POST /api/v1/search/events`
 
@@ -353,7 +385,8 @@ rule and how to reproduce each job locally (`make check`, `make test`) are in
 ```bash
 docker build -t paperless-search-service:local .
 docker run --rm -p 8002:8002 \
-  -e SEARCH_SERVICE_TOKEN=change-me-local \
+  -e SEARCH_SERVICE_READ_TOKEN=change-me-read \
+  -e SEARCH_SERVICE_WRITE_TOKEN=change-me-write \
   -v paperless-search-data:/data \
   paperless-search-service:local
 ```
