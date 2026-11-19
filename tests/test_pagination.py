@@ -67,3 +67,33 @@ def test_equal_scores_are_ordered_by_document_id(client: TestClient) -> None:
     assert ids(payload) == EXPECTED_ORDER
     scores = [row["score"] for row in payload["results"]]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_total_counts_every_match_beyond_the_limit(client: TestClient) -> None:
+    payload = search(client, q="paginado", limit=10)
+
+    assert payload["total"] == len(EXPECTED_ORDER)
+    assert ids(payload) == EXPECTED_ORDER[:10]
+
+
+def test_total_is_independent_of_the_page_size(client: TestClient) -> None:
+    totals = {
+        search(client, q="paginado", limit=limit)["total"] for limit in (1, 7, 100)
+    }
+
+    assert totals == {len(EXPECTED_ORDER)}
+
+
+def test_total_reflects_narrow_and_empty_result_sets(client: TestClient) -> None:
+    # ``Destaque`` only appears in the titles of the three ranked documents.
+    narrowed = search(client, q="destaque", limit=1)
+    assert narrowed["total"] == len(RANKED)
+    assert ids(narrowed) == ["top-a"]
+
+    # Title scoping narrows the count as well as the page.
+    narrowed = search(client, q="doc", title_only="true", limit=1)
+    assert narrowed["total"] == len(TIED_IDS)
+    assert ids(narrowed) == ["doc-01"]
+
+    empty = search(client, q="inexistente")
+    assert empty == {"total": 0, "results": []}

@@ -10,6 +10,7 @@ from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
+from search_service.domain.models import SearchPage
 from search_service.domain.models import TagRef
 from search_service.infrastructure.migrations import run_migrations
 
@@ -218,10 +219,10 @@ class SqliteSearchRepository(SearchIndexRepository):
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
-    ) -> list[SearchHit]:
+    ) -> SearchPage:
         terms = [t.lower() for t in re.findall(r"\w+", query)]
         if not terms:
-            return []
+            return SearchPage(total=0)
         active_filters = filters or SearchFilters()
 
         with self._connect() as connection:
@@ -248,7 +249,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         # Score desc, then document_id asc: a total order, so equal scores
         # never swap places between requests and pages stay consistent.
         hits.sort(key=lambda h: (-h.score, h.document_id))
-        return hits[:limit]
+        return SearchPage(total=len(hits), hits=hits[:limit])
 
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:

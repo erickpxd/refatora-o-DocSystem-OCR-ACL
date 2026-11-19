@@ -169,5 +169,5 @@ def test_search_matches_correspondent_and_document_type(tmp_path) -> None:
     by_correspondent = asyncio.run(repo.search("Globex"))
     by_document_type = asyncio.run(repo.search("Fatura"))
 
-    assert [hit.document_id for hit in by_correspondent] == ["doc-9"]
-    assert [hit.document_id for hit in by_document_type] == ["doc-9"]
+    assert [hit.document_id for hit in by_correspondent.hits] == ["doc-9"]
+    assert [hit.document_id for hit in by_document_type.hits] == ["doc-9"]

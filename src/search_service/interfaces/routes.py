@@ -111,7 +111,12 @@ class SearchResult(BaseModel):
 
 
 class SearchResponse(BaseModel):
-    total: int
+    total: int = Field(
+        description=(
+            "Number of documents matching the query and filters, "
+            "independent of limit and offset."
+        ),
+    )
     results: list[SearchResult]
 
 
@@ -253,7 +258,7 @@ async def query_documents(
         created_before=created_before,
         title_only=title_only,
     )
-    hits = await use_case.execute(q, limit=limit, filters=filters)
+    page = await use_case.execute(q, limit=limit, filters=filters)
     results = [
         SearchResult(
             document_id=hit.document_id,
@@ -268,6 +273,6 @@ async def query_documents(
             modified=hit.modified,
             owner_id=hit.owner_id,
         )
-        for hit in hits
+        for hit in page.hits
     ]
-    return SearchResponse(total=len(results), results=results)
+    return SearchResponse(total=page.total, results=results)
