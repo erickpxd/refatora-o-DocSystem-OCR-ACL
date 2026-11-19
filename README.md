@@ -80,16 +80,63 @@ Enforced by the app and published in `openapi.yaml`:
 | `created` | at most 32 characters |
 | `added`, `modified` | at most 64 characters |
 | event `version` / `event_id` | 1 to 64 / at most 128 characters |
-| query `q` | 1 to 512 characters (was unbounded above) |
+| query `q` | 1 to 512 characters and at most 32 distinct terms (`422` beyond either) |
 | query `tags` filter | at most 50 values of at most 128 characters (was unbounded) |
 | query `limit` / `offset` | `1..100` (default 10) / `>= 0` (default 0) |
 | reconcile `limit` / `after` | `1..1000` (default 500) / at most 128 characters |
 | bulk `documents` | at least 1; at most `SEARCH_BULK_MAX_ITEMS` (default 500) |
 | bulk request body | at most `SEARCH_BULK_MAX_BYTES` (default 10 MiB) |
+| any other request body | at most `SEARCH_MAX_BODY_BYTES` (default 10 MiB), `413` |
+| query string, any route | at most `SEARCH_MAX_QUERY_STRING_BYTES` (default 16 KiB), `414` |
 
 The two bulk caps are runtime settings, so the spec states their variable names
 and defaults (`x-max-items-env`, `x-max-items-default`, and the operation
 description) instead of a fixed `maxItems`; the tests check the defaults.
+
+## Request and payload limits
+
+Three layers stop an oversized or pathological request, cheapest first. Layers
+1 and 2 run before routing, authentication and validation, so an attacker pays
+no parsing cost and needs no token to get a clean refusal.
+
+| Layer | Limit | Setting (default) | Answer |
+| --- | --- | --- | --- |
+| 1. query string | bytes of the raw query string, every route | `SEARCH_MAX_QUERY_STRING_BYTES` (16384) | `414` `{"code": "query_string_too_long"}` |
+| 2. body | bytes of the body of every route but bulk, counted as it streams (a lying or missing `Content-Length` is cut off too) | `SEARCH_MAX_BODY_BYTES` (10 MiB) | `413` `{"code": "payload_too_large"}` |
+| 2. bulk body | bytes of the bulk body | `SEARCH_BULK_MAX_BYTES` (10 MiB) | `413` `payload_too_large` |
+| 3. fields | `max_length` / `maxItems` of every field, `q` length and distinct terms (see the table above) | fixed, published in `openapi.yaml` | `422` |
+
+Notes:
+
+- The 10 MiB defaults line up with the monolith's OCR ACL upload cap
+  (`OCR_MOCK_MAX_UPLOAD_BYTES`, 10485760) and hold a single `content` of the full
+  5,000,000 characters of ordinary text. A document made mostly of 3 to 4 byte
+  characters can reach 413 before it can reach the 5,000,000 character `422`;
+  raise `SEARCH_MAX_BODY_BYTES` if the corpus needs it.
+- Each limit is read per request, a non-positive or non-numeric value stops the
+  service at startup, and an oversized request is never stored.
+- `q` is matched as quoted prefix terms (no FTS syntax from the user), so the
+  number of distinct terms, not its characters, is what drives query cost; it is
+  capped at 32. `limit` is at most 100 per page, and `tags` at most 50 values.
+
+### Reverse proxy and server settings
+
+The app enforces the limits itself, so the service is safe without a proxy, but
+the gateway in front of it should refuse oversized requests earlier still and
+must not be more permissive than the service:
+
+```nginx
+# monolith gateway / reverse proxy in front of http://search-service:8002
+client_max_body_size        10m;      # SEARCH_MAX_BODY_BYTES / SEARCH_BULK_MAX_BYTES
+large_client_header_buffers 4 16k;    # request line + headers, incl. the query string
+client_body_timeout         15s;      # slow-body clients
+```
+
+Under uvicorn (h11) the request line and headers together are also limited to
+16 KiB by default (a longer one gets `400` before the app sees it); change it
+with `--h11-max-incomplete-event-size` only together with
+`SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
+variables of the `search-service` container.
 
 ## Authentication: scoped service tokens
 
