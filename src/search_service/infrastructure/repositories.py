@@ -25,6 +25,7 @@ from search_service.domain.versions import parse_version
 from search_service.infrastructure.migrations import FTS_TABLE
 from search_service.infrastructure.migrations import TOMBSTONE_TABLE
 from search_service.infrastructure.migrations import run_migrations
+from search_service.tracing import traced_db
 
 # BM25 column weights, in the column order of the ``search_fts`` table
 # (title, content, tags, correspondent, document_type): a match in the title
@@ -35,6 +36,21 @@ INDEX_COLUMNS = (
     "document_id, title, content, tags_json, correspondent, document_type, "
     "created, added, modified, owner_id"
 )
+
+
+def _describe_search(
+    _self: object,
+    query: str,
+    limit: int = 10,
+    filters: SearchFilters | None = None,
+    offset: int = 0,
+) -> dict[str, int]:
+    """Span attributes of a search: sizes only, never the query text."""
+    return {
+        "search.query_terms": len(query_terms(query)),
+        "search.limit": limit,
+        "search.offset": offset,
+    }
 
 
 def _fts_query(terms: list[str], title_only: bool) -> str:
@@ -263,6 +279,13 @@ class SqliteSearchRepository(SearchIndexRepository):
         )
         return True
 
+    @traced_db(
+        "apply_change",
+        lambda _self, event: {
+            "search.document_id": event.document_id,
+            "search.change_kind": event.kind,
+        },
+    )
     async def apply_change(self, event: ChangeEvent) -> ChangeResult:
         """Version-gated upsert/delete in one write transaction.
 
@@ -334,10 +357,12 @@ class SqliteSearchRepository(SearchIndexRepository):
         finally:
             connection.close()
 
+    @traced_db("index", lambda _self, doc: {"search.document_id": doc.document_id})
     async def index(self, doc: SearchDocument) -> None:
         with self._connect() as connection:
             self._upsert(connection, doc)
 
+    @traced_db("index_many", lambda _self, docs: {"search.batch_size": len(docs)})
     async def index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
         """One transaction for the batch, one savepoint per document.
 
@@ -373,6 +398,7 @@ class SqliteSearchRepository(SearchIndexRepository):
             connection.close()
         return outcomes
 
+    @traced_db("get", lambda _self, document_id: {"search.document_id": document_id})
     async def get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -381,6 +407,7 @@ class SqliteSearchRepository(SearchIndexRepository):
             ).fetchone()
         return _row_to_document(row) if row is not None else None
 
+    @traced_db("search", _describe_search)
     async def search(
         self,
         query: str,
@@ -424,6 +451,13 @@ class SqliteSearchRepository(SearchIndexRepository):
             ],
         )
 
+    @traced_db(
+        "list_projections",
+        lambda _self, after, limit, include_deleted=True: {
+            "search.limit": limit,
+            "search.paged": after is not None,
+        },
+    )
     async def list_projections(
         self, after: str | None, limit: int, include_deleted: bool = True
     ) -> ProjectionPage:
@@ -457,6 +491,7 @@ class SqliteSearchRepository(SearchIndexRepository):
             next_after=page[-1]["document_id"] if len(rows) > limit else None,
         )
 
+    @traced_db("delete", lambda _self, document_id: {"search.document_id": document_id})
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:
             return self._remove(connection, document_id)
