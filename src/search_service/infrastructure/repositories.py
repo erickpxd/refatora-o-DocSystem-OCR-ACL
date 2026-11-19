@@ -219,6 +219,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
+        offset: int = 0,
     ) -> SearchPage:
         terms = [t.lower() for t in re.findall(r"\w+", query)]
         if not terms:
@@ -249,7 +250,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         # Score desc, then document_id asc: a total order, so equal scores
         # never swap places between requests and pages stay consistent.
         hits.sort(key=lambda h: (-h.score, h.document_id))
-        return SearchPage(total=len(hits), hits=hits[:limit])
+        return SearchPage(total=len(hits), hits=hits[offset : offset + limit])
 
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:

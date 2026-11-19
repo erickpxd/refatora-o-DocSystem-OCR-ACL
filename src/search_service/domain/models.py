@@ -99,8 +99,13 @@ class SearchIndexRepository(ABC):
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
+        offset: int = 0,
     ) -> SearchPage:
-        """Executa busca textual com filtros (semântica AND) e conta o total."""
+        """Executa busca textual com filtros (semântica AND) e conta o total.
+
+        Retorna até ``limit`` hits a partir da posição ``offset`` na ordenação
+        estável (score desc, ``document_id`` asc).
+        """
 
     @abstractmethod
     async def delete(self, document_id: str) -> bool:

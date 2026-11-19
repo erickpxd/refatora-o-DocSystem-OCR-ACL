@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Search Service API
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Microsserviço persistente de Indexação e Busca desacoplado do monólito
     Paperless-ngx (fundação da Fase 2 do Strangler Fig).
@@ -87,6 +87,11 @@ paths:
         a tag by id (numeric) or by name (case-insensitive). Date bounds are inclusive
         and mirror the monolith `created__date__gte` / `created__date__lte`; documents
         without a `created` date are excluded by any date filter.
+
+        Results are ordered by `score` descending, then `document_id` ascending, so
+        the order is stable and `offset`/`limit` pages never repeat or skip a row.
+        `total` counts every match, independent of `limit` and `offset`; an `offset`
+        at or beyond `total` returns an empty `results` list with the same `total`.
       security:
         - bearerAuth: []
       parameters:
@@ -109,6 +114,16 @@ paths:
             minimum: 1
             maximum: 100
             default: 10
+        - name: offset
+          in: query
+          required: false
+          description: >-
+            Number of ranked matches to skip before the page starts (>= 0).
+            An offset at or beyond total yields no results.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
         - name: tags
           in: query
           required: false
@@ -264,13 +279,19 @@ components:
           type: string
     SearchResponse:
       type: object
-      required: [total, results]
+      required: [total, limit, offset, results]
       properties:
         total:
           type: integer
           description: >-
             Number of documents matching the query and filters, independent
             of limit and offset.
+        limit:
+          type: integer
+          description: Page size applied to this response.
+        offset:
+          type: integer
+          description: Number of ranked matches skipped.
         results:
           type: array
           items:

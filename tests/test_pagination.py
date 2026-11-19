@@ -96,4 +96,70 @@ def test_total_reflects_narrow_and_empty_result_sets(client: TestClient) -> None
     assert ids(narrowed) == ["doc-01"]
 
     empty = search(client, q="inexistente")
-    assert empty == {"total": 0, "results": []}
+    assert empty == {"total": 0, "limit": 10, "offset": 0, "results": []}
+
+
+def test_pages_cover_every_match_once_in_order(client: TestClient) -> None:
+    collected: list[str] = []
+    for offset in range(0, len(EXPECTED_ORDER), 10):
+        payload = search(client, q="paginado", limit=10, offset=offset)
+        assert payload["total"] == len(EXPECTED_ORDER)
+        assert payload["limit"] == 10
+        assert payload["offset"] == offset
+        collected.extend(ids(payload))
+
+    # No duplicates, no gaps, same order as a single unpaginated request.
+    assert collected == EXPECTED_ORDER
+
+
+def test_page_boundaries(client: TestClient) -> None:
+    total = len(EXPECTED_ORDER)  # 28
+
+    # Boundary between the ranked block and the tied block.
+    assert ids(search(client, q="paginado", limit=2, offset=2)) == [
+        "top-c",
+        "doc-01",
+    ]
+    # Last full page and the partial page that follows it.
+    assert ids(search(client, q="paginado", limit=10, offset=10)) == (
+        EXPECTED_ORDER[10:20]
+    )
+    assert ids(search(client, q="paginado", limit=10, offset=20)) == (
+        EXPECTED_ORDER[20:]
+    )
+    # The very last row on its own.
+    assert ids(search(client, q="paginado", limit=1, offset=total - 1)) == [
+        EXPECTED_ORDER[-1]
+    ]
+
+
+@pytest.mark.parametrize("offset", [28, 29, 1000])
+def test_offset_at_or_beyond_total_returns_an_empty_page(
+    client: TestClient, offset: int
+) -> None:
+    payload = search(client, q="paginado", limit=10, offset=offset)
+
+    assert payload == {
+        "total": len(EXPECTED_ORDER),
+        "limit": 10,
+        "offset": offset,
+        "results": [],
+    }
+
+
+def test_offset_defaults_to_zero(client: TestClient) -> None:
+    payload = search(client, q="paginado", limit=5)
+
+    assert payload["offset"] == 0
+    assert ids(payload) == EXPECTED_ORDER[:5]
+
+
+@pytest.mark.parametrize("offset", ["-1", "1.5", "abc"])
+def test_invalid_offset_is_rejected(client: TestClient, offset: str) -> None:
+    response = client.get(
+        QUERY_PATH,
+        headers=HEADERS,
+        params={"q": "paginado", "offset": offset},
+    )
+
+    assert response.status_code == 422

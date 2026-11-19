@@ -29,6 +29,7 @@ STATIC_OPENAPI = Path(__file__).resolve().parent.parent / "openapi.yaml"
 QUERY_PARAMETERS = {
     "q",
     "limit",
+    "offset",
     "tags",
     "tags_match",
     "correspondent",
@@ -118,6 +119,11 @@ def test_static_documentation_pins_defaults_and_enums() -> None:
         "maximum": 100,
         "default": 10,
     }
+    assert parameters["offset"]["schema"] == {
+        "type": "integer",
+        "minimum": 0,
+        "default": 0,
+    }
     assert parameters["tags"]["schema"] == {
         "type": "array",
         "items": {"type": "string"},
@@ -194,6 +200,7 @@ def test_endpoint_accepts_every_documented_parameter(tmp_path) -> None:
         params={
             "q": "contrato",
             "limit": 5,
+            "offset": 0,
             "tags": ["fiscal"],
             "tags_match": "all",
             "correspondent": "Globex Indústria",
@@ -220,6 +227,8 @@ def test_values_outside_the_documented_contract_are_rejected(tmp_path) -> None:
         {"q": "contrato", "created_before": "2026-13-45"},  # not a date
         {"q": "contrato", "limit": "0"},  # below minimum
         {"q": "contrato", "limit": "101"},  # above maximum
+        {"q": "contrato", "offset": "-1"},  # below minimum
+        {"q": "contrato", "offset": "abc"},  # not an integer
         {"limit": "10"},  # required parameter missing
     ]
 

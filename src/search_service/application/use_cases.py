@@ -25,5 +25,6 @@ class QueryDocumentsUseCase:
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
+        offset: int = 0,
     ) -> SearchPage:
-        return await self._repo.search(query, limit, filters)
+        return await self._repo.search(query, limit, filters, offset)
