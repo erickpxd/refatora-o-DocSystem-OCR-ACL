@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
-from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
+from search_service.domain.models import SearchPage
 
 
 class IndexDocumentUseCase:
@@ -25,5 +25,6 @@ class QueryDocumentsUseCase:
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
-    ) -> list[SearchHit]:
-        return await self._repo.search(query, limit, filters)
+        offset: int = 0,
+    ) -> SearchPage:
+        return await self._repo.search(query, limit, filters, offset)

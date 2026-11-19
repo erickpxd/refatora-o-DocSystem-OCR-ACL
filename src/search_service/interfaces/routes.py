@@ -39,6 +39,11 @@ Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
 a tag by id (numeric) or by name (case-insensitive). Date bounds are inclusive
 and mirror the monolith `created__date__gte` / `created__date__lte`; documents
 without a `created` date are excluded by any date filter.
+
+Results are ordered by `score` descending, then `document_id` ascending, so
+the order is stable and `offset`/`limit` pages never repeat or skip a row.
+`total` counts every match, independent of `limit` and `offset`; an `offset`
+at or beyond `total` returns an empty `results` list with the same `total`.
 """
 
 
@@ -111,7 +116,14 @@ class SearchResult(BaseModel):
 
 
 class SearchResponse(BaseModel):
-    total: int
+    total: int = Field(
+        description=(
+            "Number of documents matching the query and filters, "
+            "independent of limit and offset."
+        ),
+    )
+    limit: int = Field(description="Page size applied to this response.")
+    offset: int = Field(description="Number of ranked matches skipped.")
     results: list[SearchResult]
 
 
@@ -174,6 +186,16 @@ async def query_documents(
         int,
         Query(ge=1, le=100, description="Maximum number of results (1..100)."),
     ] = 10,
+    offset: Annotated[
+        int,
+        Query(
+            ge=0,
+            description=(
+                "Number of ranked matches to skip before the page starts "
+                "(>= 0). An offset at or beyond total yields no results."
+            ),
+        ),
+    ] = 0,
     tags: Annotated[
         list[str] | None,
         Query(
@@ -253,7 +275,9 @@ async def query_documents(
         created_before=created_before,
         title_only=title_only,
     )
-    hits = await use_case.execute(q, limit=limit, filters=filters)
+    page = await use_case.execute(
+        q, limit=limit, filters=filters, offset=offset
+    )
     results = [
         SearchResult(
             document_id=hit.document_id,
@@ -268,6 +292,11 @@ async def query_documents(
             modified=hit.modified,
             owner_id=hit.owner_id,
         )
-        for hit in hits
+        for hit in page.hits
     ]
-    return SearchResponse(total=len(results), results=results)
+    return SearchResponse(
+        total=page.total,
+        limit=limit,
+        offset=offset,
+        results=results,
+    )

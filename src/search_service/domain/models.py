@@ -72,6 +72,18 @@ class SearchHit:
     owner_id: int | None = None
 
 
+@dataclass
+class SearchPage:
+    """One page of ranked hits plus the size of the full match set.
+
+    ``total`` counts every document matching the query and filters, not just
+    the hits returned in this page, so callers can render "N results".
+    """
+
+    total: int
+    hits: list[SearchHit] = field(default_factory=list)
+
+
 class SearchIndexRepository(ABC):
     @abstractmethod
     async def index(self, doc: SearchDocument) -> None:
@@ -87,8 +99,13 @@ class SearchIndexRepository(ABC):
         query: str,
         limit: int = 10,
         filters: SearchFilters | None = None,
-    ) -> list[SearchHit]:
-        """Executa busca textual combinada com filtros (semântica AND)."""
+        offset: int = 0,
+    ) -> SearchPage:
+        """Executa busca textual com filtros (semântica AND) e conta o total.
+
+        Retorna até ``limit`` hits a partir da posição ``offset`` na ordenação
+        estável (score desc, ``document_id`` asc).
+        """
 
     @abstractmethod
     async def delete(self, document_id: str) -> bool:
