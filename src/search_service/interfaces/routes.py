@@ -9,6 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import Path
 from fastapi import Query
 from fastapi import Response
 from fastapi.responses import JSONResponse
@@ -24,6 +25,8 @@ from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
 from search_service.application.use_cases import ReconcileUseCase
 from search_service.auth import require_service_token
+from search_service.config import DEFAULT_BULK_MAX_BYTES
+from search_service.config import DEFAULT_BULK_MAX_ITEMS
 from search_service.config import Settings
 from search_service.domain.highlight import render_html
 from search_service.domain.models import ChangeEvent
@@ -33,7 +36,35 @@ from search_service.domain.models import TagRef
 from search_service.domain.versions import parse_version
 from search_service.infrastructure.repositories import SqliteSearchRepository
 
-router = APIRouter(dependencies=[Depends(require_service_token)])
+# Field limits shared by the models and, through them, by openapi.yaml.
+MAX_CONTENT_CHARS = 5_000_000
+MAX_QUERY_CHARS = 512
+MAX_TAG_FILTER_VALUES = 50
+MAX_TAG_FILTER_CHARS = 128
+MAX_DOCUMENT_ID_CHARS = 128
+
+
+class AuthErrorResponse(BaseModel):
+    """Body of the 401/503 answers of the service token check."""
+
+    detail: str
+
+
+router = APIRouter(
+    dependencies=[Depends(require_service_token)],
+    responses={
+        401: {
+            "model": AuthErrorResponse,
+            "description": "Token ausente ou inválido.",
+        },
+        503: {
+            "model": AuthErrorResponse,
+            "description": (
+                "Search Service sem token configurado (SEARCH_SERVICE_TOKEN)."
+            ),
+        },
+    },
+)
 repo = SqliteSearchRepository(Settings.from_env().database_path)
 
 QUERY_DESCRIPTION = """
@@ -60,7 +91,7 @@ at or beyond `total` returns an empty `results` list with the same `total`.
 """
 
 
-BULK_DESCRIPTION = """
+BULK_DESCRIPTION = f"""
 Upserts up to `SEARCH_BULK_MAX_ITEMS` documents in one transaction and reports
 the outcome of each item, in request order. Every item behaves exactly like
 `POST /api/v1/search/index`, so re-sending a batch is idempotent.
@@ -72,8 +103,9 @@ inspect `failed` and `results`. If the same `document_id` appears more than
 once, the last occurrence wins.
 
 An empty `documents` list is rejected with `422`. A batch with more items than
-`SEARCH_BULK_MAX_ITEMS`, or a request body larger than `SEARCH_BULK_MAX_BYTES`,
-is rejected with `413` and nothing is written.
+`SEARCH_BULK_MAX_ITEMS` (default {DEFAULT_BULK_MAX_ITEMS}), or a request body larger
+than `SEARCH_BULK_MAX_BYTES` (default {DEFAULT_BULK_MAX_BYTES} bytes), is rejected
+with `413` and nothing is written.
 """
 
 
@@ -92,9 +124,12 @@ class TagReference(BaseModel):
 
 
 class IndexRequest(BaseModel):
-    document_id: str = Field(min_length=1, max_length=128)
+    document_id: str = Field(min_length=1, max_length=MAX_DOCUMENT_ID_CHARS)
     title: str = Field(min_length=1, max_length=512)
-    content: str
+    content: str = Field(
+        max_length=MAX_CONTENT_CHARS,
+        description=f"Searchable text (OCR), up to {MAX_CONTENT_CHARS} characters.",
+    )
     tags: list[str | TagPayload] = Field(default_factory=list, max_length=100)
     correspondent: str | None = Field(default=None, max_length=256)
     document_type: str | None = Field(default=None, max_length=256)
@@ -289,9 +324,15 @@ class BulkIndexRequest(BaseModel):
             "Documents to upsert, each shaped like the single index payload. "
             "Items are validated individually, so an invalid item is reported "
             "as failed without rejecting the rest. The maximum batch size is "
-            "configured with SEARCH_BULK_MAX_ITEMS."
+            "configured with SEARCH_BULK_MAX_ITEMS "
+            f"(default {DEFAULT_BULK_MAX_ITEMS})."
         ),
-        json_schema_extra={"items": {"$ref": "#/components/schemas/IndexRequest"}},
+        json_schema_extra={
+            "items": {"$ref": "#/components/schemas/IndexRequest"},
+            # The cap is configured at runtime, so it cannot be a fixed maxItems.
+            "x-max-items-env": "SEARCH_BULK_MAX_ITEMS",
+            "x-max-items-default": DEFAULT_BULK_MAX_ITEMS,
+        },
     )
 
 
@@ -370,7 +411,11 @@ class ErrorResponse(BaseModel):
     message: str
 
 
-@router.post("/api/v1/search/index", response_model=IndexResponse)
+@router.post(
+    "/api/v1/search/index",
+    response_model=IndexResponse,
+    summary="Indexa um documento para busca textual",
+)
 async def index_document(payload: IndexRequest) -> IndexResponse:
     use_case = IndexDocumentUseCase(repo)
     doc = payload.to_document()
@@ -390,6 +435,7 @@ def _describe_validation_error(error: ValidationError) -> str:
 @router.post(
     "/api/v1/search/events",
     response_model=ChangeEventResponse,
+    summary="Recebe um evento de mudança de documento do monólito",
     description=EVENTS_DESCRIPTION,
 )
 async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventResponse:
@@ -406,6 +452,7 @@ async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventRespon
 @router.get(
     "/api/v1/search/reconcile",
     response_model=ReconcileResponse,
+    summary="Lista o que o serviço conhece para o monólito reconciliar",
     description=RECONCILE_DESCRIPTION,
 )
 async def reconcile_projections(
@@ -443,7 +490,16 @@ async def reconcile_projections(
 @router.post(
     "/api/v1/search/index/bulk",
     response_model=BulkIndexResponse,
-    responses={413: {"model": ErrorResponse}},
+    responses={
+        413: {
+            "model": ErrorResponse,
+            "description": (
+                "Too many items (code batch_too_large) or a body over "
+                "SEARCH_BULK_MAX_BYTES (code payload_too_large); nothing is written."
+            ),
+        }
+    },
+    summary="Indexa vários documentos em um único lote",
     description=BULK_DESCRIPTION,
 )
 async def bulk_index_documents(
@@ -507,9 +563,12 @@ async def bulk_index_documents(
 @router.delete(
     "/api/v1/search/index/{document_id}",
     status_code=204,
-    responses={404: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse, "description": "Documento não indexado."}},
+    summary="Remove uma projeção do índice para rollback",
 )
-async def delete_document(document_id: str) -> Response:
+async def delete_document(
+    document_id: Annotated[str, Path(min_length=1, max_length=MAX_DOCUMENT_ID_CHARS)],
+) -> Response:
     """Remove somente a projeção derivada, usado pelo rollback do backfill."""
     if not await repo.delete(document_id):
         return JSONResponse(
@@ -535,6 +594,7 @@ def _split_tag_values(values: list[str] | None) -> list[str]:
 @router.get(
     "/api/v1/search/query",
     response_model=SearchResponse,
+    summary="Executa busca textual nos documentos indexados",
     description=QUERY_DESCRIPTION,
 )
 async def query_documents(
@@ -542,6 +602,7 @@ async def query_documents(
         str,
         Query(
             min_length=1,
+            max_length=MAX_QUERY_CHARS,
             description=(
                 "Free-text terms; case- and accent-insensitive word prefixes "
                 "matched over the searchable text (title, content, tag names, "
@@ -565,8 +626,9 @@ async def query_documents(
         ),
     ] = 0,
     tags: Annotated[
-        list[str] | None,
+        list[Annotated[str, Field(max_length=MAX_TAG_FILTER_CHARS)]] | None,
         Query(
+            max_length=MAX_TAG_FILTER_VALUES,
             description=(
                 "Tag filter, repeatable and/or comma-separated. Each value "
                 "matches a tag by id (numeric) or by name (case-insensitive)."

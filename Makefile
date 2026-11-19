@@ -22,7 +22,7 @@ typecheck:
 unit:
 	python -m pytest -q
 
-check: lint typecheck unit
+check: lint typecheck openapi-check unit
 
 # openapi.yaml is generated from the FastAPI app (never edit it by hand).
 openapi:

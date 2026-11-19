@@ -62,7 +62,7 @@ def test_protected_endpoints_reject_missing_token(tmp_path) -> None:
 def test_openapi_declares_bearer_auth() -> None:
     schema = TestClient(app).get("/openapi.json").json()
 
-    assert schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+    assert schema["components"]["securitySchemes"]["bearerAuth"]["scheme"] == "bearer"
     assert schema["paths"]["/api/v1/search/query"]["get"]["security"]
 
 

@@ -1,101 +1,72 @@
+# Generated from the FastAPI application by scripts/export_openapi.py.
+# Do not edit by hand: change the routes or models, then run `make openapi`.
 openapi: 3.1.0
 info:
-  title: Search Service API
-  version: 1.6.0
-  description: >-
-    Microsserviço persistente de Indexação e Busca desacoplado do monólito
-    Paperless-ngx (fundação da Fase 2 do Strangler Fig).
+  title: Search Service
+  description: Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).
+  version: 1.7.0
 servers:
-  - url: http://search-service:8002
+- url: http://search-service:8002
 paths:
   /health:
     get:
       summary: Healthcheck do serviço
+      description: Unauthenticated liveness and storage check used by the container.
+      operationId: health_health_get
       responses:
-        "200":
+        '200':
           description: Serviço operacional
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-                  service:
-                    type: string
-                    example: search-service
-                  storage:
-                    type: string
-                    example: sqlite
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Storage indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /api/v1/search/index:
     post:
       summary: Indexa um documento para busca textual
-      security:
-        - bearerAuth: []
+      operationId: index_document_api_v1_search_index_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/IndexDocumentRequest"
-      responses:
-        "200":
-          description: Documento indexado com sucesso
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IndexDocumentResponse"
-        "422":
-          description: Payload inválido
-        "401":
-          description: Não autorizado
-  /api/v1/search/index/bulk:
-    post:
-      summary: Indexa vários documentos em um único lote
-      description: |
-        Upserts up to `SEARCH_BULK_MAX_ITEMS` documents in one transaction and reports
-        the outcome of each item, in request order. Every item behaves exactly like
-        `POST /api/v1/search/index`, so re-sending a batch is idempotent.
-
-        A single bad item never aborts the batch: it is reported with
-        `status: "failed"` and a `reason`, and the remaining items are written. The
-        response is `200` whenever the batch was processed, even if some items failed;
-        inspect `failed` and `results`. If the same `document_id` appears more than
-        once, the last occurrence wins.
-
-        An empty `documents` list is rejected with `422`. A batch with more items than
-        `SEARCH_BULK_MAX_ITEMS`, or a request body larger than `SEARCH_BULK_MAX_BYTES`,
-        is rejected with `413` and nothing is written.
-      security:
-        - bearerAuth: []
-      requestBody:
+              $ref: '#/components/schemas/IndexRequest'
         required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BulkIndexRequest"
       responses:
-        "200":
-          description: Lote processado; veja o resultado de cada item
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BulkIndexResponse"
-        "401":
-          description: Não autorizado
-        "413":
-          description: Lote com itens demais ou corpo maior que o limite; nada é gravado
+                $ref: '#/components/schemas/IndexResponse'
+        '401':
+          description: Token ausente ou inválido.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "422":
-          description: Corpo inválido, por exemplo lista de documentos vazia
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
   /api/v1/search/events:
     post:
       summary: Recebe um evento de mudança de documento do monólito
-      description: |
+      description: |-
         Change callback for live sync: the monolith sends one event per Paperless
         change (`document.created`, `document.updated`, `document.deleted`).
 
@@ -118,29 +89,44 @@ paths:
         event ignores `document`. Malformed events are rejected with `422` and change
         nothing. Authentication is the same service bearer token as the other
         endpoints.
-      security:
-        - bearerAuth: []
+      operationId: receive_change_event_api_v1_search_events_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ChangeEventRequest"
+              $ref: '#/components/schemas/ChangeEventRequest'
+        required: true
       responses:
-        "200":
-          description: Evento reconhecido; veja `result` (applied ou ignored)
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ChangeEventResponse"
-        "401":
-          description: Não autorizado
-        "422":
-          description: Evento inválido; nada é alterado
+                $ref: '#/components/schemas/ChangeEventResponse'
+        '401':
+          description: Token ausente ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
   /api/v1/search/reconcile:
     get:
       summary: Lista o que o serviço conhece para o monólito reconciliar
-      description: |
+      description: |-
         Answers "what does the service know?" so the monolith can find what it missed.
         Pages through every projection ordered by `document_id`, with its `version`
         (the stored `modified`; null if it was never set) and `updated_at` (when the
@@ -154,70 +140,172 @@ paths:
         result against Paperless: ids Paperless has but the listing lacks (or lists as
         deleted, or with an older `version`) need a create/update event or a backfill;
         live ids Paperless no longer has need a delete event.
+      operationId: reconcile_projections_api_v1_search_reconcile_get
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       parameters:
-        - name: after
-          in: query
-          required: false
-          description: "Cursor: the last document_id of the previous page."
-          schema:
-            type: string
+      - name: after
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             maxLength: 128
-            nullable: true
-        - name: limit
-          in: query
-          required: false
+          - type: 'null'
+          description: 'Cursor: the last document_id of the previous page.'
+          title: After
+        description: 'Cursor: the last document_id of the previous page.'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
           description: Page size (1..1000).
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 1000
-            default: 500
-        - name: include_deleted
-          in: query
-          required: false
+          default: 500
+          title: Limit
+        description: Page size (1..1000).
+      - name: include_deleted
+        in: query
+        required: false
+        schema:
+          type: boolean
           description: Also list tombstones left by delete events.
-          schema:
-            type: boolean
-            default: true
+          default: true
+          title: Include Deleted
+        description: Also list tombstones left by delete events.
       responses:
-        "200":
-          description: Página de projeções conhecidas
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ReconcileResponse"
-        "401":
-          description: Não autorizado
-        "422":
-          description: Parâmetros inválidos
+                $ref: '#/components/schemas/ReconcileResponse'
+        '401':
+          description: Token ausente ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/search/index/bulk:
+    post:
+      summary: Indexa vários documentos em um único lote
+      description: |-
+        Upserts up to `SEARCH_BULK_MAX_ITEMS` documents in one transaction and reports
+        the outcome of each item, in request order. Every item behaves exactly like
+        `POST /api/v1/search/index`, so re-sending a batch is idempotent.
+
+        A single bad item never aborts the batch: it is reported with
+        `status: "failed"` and a `reason`, and the remaining items are written. The
+        response is `200` whenever the batch was processed, even if some items failed;
+        inspect `failed` and `results`. If the same `document_id` appears more than
+        once, the last occurrence wins.
+
+        An empty `documents` list is rejected with `422`. A batch with more items than
+        `SEARCH_BULK_MAX_ITEMS` (default 500), or a request body larger
+        than `SEARCH_BULK_MAX_BYTES` (default 10485760 bytes), is rejected
+        with `413` and nothing is written.
+      operationId: bulk_index_documents_api_v1_search_index_bulk_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkIndexRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkIndexResponse'
+        '401':
+          description: Token ausente ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '413':
+          description: Too many items (code batch_too_large) or a body over SEARCH_BULK_MAX_BYTES
+            (code payload_too_large); nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - bearerAuth: []
   /api/v1/search/index/{document_id}:
     delete:
       summary: Remove uma projeção do índice para rollback
+      description: Remove somente a projeção derivada, usado pelo rollback do backfill.
+      operationId: delete_document_api_v1_search_index__document_id__delete
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       parameters:
-        - name: document_id
-          in: path
-          required: true
-          schema:
-            type: string
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          title: Document Id
       responses:
-        "204":
-          description: Projeção removida; resposta sem corpo
-        "401":
-          description: Não autorizado
-        "404":
-          description: Documento não indexado
+        '204':
+          description: Successful Response
+        '401':
+          description: Token ausente ou inválido.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '404':
+          description: Documento não indexado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/search/query:
     get:
       summary: Executa busca textual nos documentos indexados
-      description: |
+      description: |-
         Free-text terms plus optional filters, combined with **AND semantics**:
         a document is returned only when every supplied filter accepts it *and* the
         text query matches it. Text terms are matched case- and accent-insensitively as
@@ -238,421 +326,670 @@ paths:
         the order is stable and `offset`/`limit` pages never repeat or skip a row.
         `total` counts every match, independent of `limit` and `offset`; an `offset`
         at or beyond `total` returns an empty `results` list with the same `total`.
+      operationId: query_documents_api_v1_search_query_get
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       parameters:
-        - name: q
-          in: query
-          required: true
-          description: >-
-            Free-text terms; case- and accent-insensitive word prefixes
-            matched over the searchable text (title, content, tag names,
-            correspondent and document type) or over the title alone when
-            title_only=true.
-          schema:
-            type: string
-            minLength: 1
-        - name: limit
-          in: query
-          required: false
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: Free-text terms; case- and accent-insensitive word prefixes matched
+            over the searchable text (title, content, tag names, correspondent and document
+            type) or over the title alone when title_only=true.
+          title: Q
+        description: Free-text terms; case- and accent-insensitive word prefixes matched over
+          the searchable text (title, content, tag names, correspondent and document type)
+          or over the title alone when title_only=true.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
           description: Maximum number of results (1..100).
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 10
-        - name: offset
-          in: query
-          required: false
-          description: >-
-            Number of ranked matches to skip before the page starts (>= 0).
-            An offset at or beyond total yields no results.
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
-        - name: tags
-          in: query
-          required: false
-          description: >-
-            Tag filter, repeatable and/or comma-separated. Each value matches
-            a tag by id (numeric) or by name (case-insensitive).
-          schema:
-            type: array
+          default: 10
+          title: Limit
+        description: Maximum number of results (1..100).
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Number of ranked matches to skip before the page starts (>= 0). An
+            offset at or beyond total yields no results.
+          default: 0
+          title: Offset
+        description: Number of ranked matches to skip before the page starts (>= 0). An offset
+          at or beyond total yields no results.
+      - name: tags
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
             items:
               type: string
-            nullable: true
-        - name: tags_match
-          in: query
-          required: false
-          description: >-
-            How several tag values combine: 'all' requires every value
-            (monolith tags__id__all), 'any' requires at least one
-            (monolith tags__id__in).
-          schema:
-            type: string
-            enum: [all, any]
-            default: all
-        - name: correspondent
-          in: query
-          required: false
-          description: >-
-            Correspondent filter: case-insensitive exact match on the
-            indexed correspondent name.
-          schema:
-            type: string
+              maxLength: 128
+            maxItems: 50
+          - type: 'null'
+          description: Tag filter, repeatable and/or comma-separated. Each value matches a
+            tag by id (numeric) or by name (case-insensitive).
+          title: Tags
+        description: Tag filter, repeatable and/or comma-separated. Each value matches a tag
+          by id (numeric) or by name (case-insensitive).
+      - name: tags_match
+        in: query
+        required: false
+        schema:
+          enum:
+          - all
+          - any
+          type: string
+          description: 'How several tag values combine: ''all'' requires every value (monolith
+            tags__id__all), ''any'' requires at least one (monolith tags__id__in).'
+          default: all
+          title: Tags Match
+        description: 'How several tag values combine: ''all'' requires every value (monolith
+          tags__id__all), ''any'' requires at least one (monolith tags__id__in).'
+      - name: correspondent
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             maxLength: 256
-            nullable: true
-        - name: document_type
-          in: query
-          required: false
-          description: >-
-            Document type filter: case-insensitive exact match on the
-            indexed document type name.
-          schema:
-            type: string
+          - type: 'null'
+          description: 'Correspondent filter: case-insensitive exact match on the indexed
+            correspondent name.'
+          title: Correspondent
+        description: 'Correspondent filter: case-insensitive exact match on the indexed correspondent
+          name.'
+      - name: document_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             maxLength: 256
-            nullable: true
-        - name: created_after
-          in: query
-          required: false
-          description: >-
-            Inclusive lower bound for the document created date (YYYY-MM-DD),
-            like the monolith created__date__gte. Documents without a created
-            date are excluded.
-          schema:
-            type: string
+          - type: 'null'
+          description: 'Document type filter: case-insensitive exact match on the indexed
+            document type name.'
+          title: Document Type
+        description: 'Document type filter: case-insensitive exact match on the indexed document
+          type name.'
+      - name: created_after
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             format: date
-            nullable: true
-        - name: created_before
-          in: query
-          required: false
-          description: >-
-            Inclusive upper bound for the document created date (YYYY-MM-DD),
-            like the monolith created__date__lte. Documents without a created
-            date are excluded.
-          schema:
-            type: string
+          - type: 'null'
+          description: Inclusive lower bound for the document created date (YYYY-MM-DD), like
+            the monolith created__date__gte. Documents without a created date are excluded.
+          title: Created After
+        description: Inclusive lower bound for the document created date (YYYY-MM-DD), like
+          the monolith created__date__gte. Documents without a created date are excluded.
+      - name: created_before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             format: date
-            nullable: true
-        - name: title_only
-          in: query
-          required: false
-          description: >-
-            Restricts the free-text match to the title (monolith title
-            search mode); filters still apply.
-          schema:
-            type: boolean
-            default: false
+          - type: 'null'
+          description: Inclusive upper bound for the document created date (YYYY-MM-DD), like
+            the monolith created__date__lte. Documents without a created date are excluded.
+          title: Created Before
+        description: Inclusive upper bound for the document created date (YYYY-MM-DD), like
+          the monolith created__date__lte. Documents without a created date are excluded.
+      - name: title_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Restricts the free-text match to the title (monolith title search mode);
+            filters still apply.
+          default: false
+          title: Title Only
+        description: Restricts the free-text match to the title (monolith title search mode);
+          filters still apply.
       responses:
-        "200":
-          description: Resultados da busca
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchResponse"
+                $ref: '#/components/schemas/SearchResponse'
+        '401':
+          description: Token ausente ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '503':
+          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
   schemas:
-    IndexDocumentRequest:
-      type: object
-      required: [document_id, title, content]
+    AuthErrorResponse:
       properties:
-        document_id:
+        detail:
           type: string
-        title:
-          type: string
-        content:
-          type: string
-        tags:
-          type: array
-          description: >-
-            Tags estruturadas (id + nome); strings planas são aceitas por
-            compatibilidade com projeções antigas.
-          items:
-            oneOf:
-              - type: string
-              - $ref: "#/components/schemas/TagReference"
-        correspondent:
-          type: string
-          nullable: true
-        document_type:
-          type: string
-          nullable: true
-        created:
-          type: string
-          nullable: true
-          example: "2026-01-02"
-        added:
-          type: string
-          nullable: true
-          example: "2026-01-03T09:00:00Z"
-        modified:
-          type: string
-          nullable: true
-          description: Versão do documento na fonte (Paperless ``modified``).
-          example: "2026-01-04T12:00:00Z"
-        owner_id:
-          type: integer
-          nullable: true
-    ProjectionItem:
+          title: Detail
       type: object
-      required: [document_id, updated_at, deleted]
-      properties:
-        document_id:
-          type: string
-        version:
-          type: string
-          nullable: true
-          description: >-
-            Stored source version (modified); the deletion version if deleted.
-        updated_at:
-          type: string
-          description: When the service last wrote this entry, ISO-8601 UTC.
-        deleted:
-          type: boolean
-          description: True for a tombstone left by a delete event.
-    ReconcileResponse:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ProjectionItem"
-        next_after:
-          type: string
-          nullable: true
-          description: Pass as `after` to get the next page; null on the last page.
-    ChangeEventRequest:
-      type: object
-      description: One document change sent by the monolith.
-      required: [type, document_id, version]
-      properties:
-        event_id:
-          type: string
-          nullable: true
-          maxLength: 128
-          description: Optional sender id, echoed back for tracing.
-        type:
-          type: string
-          enum: [document.created, document.updated, document.deleted]
-        document_id:
-          type: string
-          minLength: 1
-          maxLength: 128
-        version:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: >-
-            ISO-8601 instant of the change in Paperless; compared as an instant.
-        document:
-          anyOf:
-            - $ref: "#/components/schemas/IndexDocumentRequest"
-            - type: "null"
-          description: >-
-            Full projection, required for created/updated and ignored for deleted.
-    ChangeEventResponse:
-      type: object
-      required: [document_id, type, result]
-      properties:
-        event_id:
-          type: string
-          nullable: true
-          description: The event_id sent, if any.
-        document_id:
-          type: string
-        type:
-          type: string
-        result:
-          type: string
-          enum: [applied, ignored]
-        reason:
-          type: string
-          nullable: true
-          description: Why the event was ignored, e.g. stale_version; null if applied.
+      required:
+      - detail
+      title: AuthErrorResponse
+      description: Body of the 401/503 answers of the service token check.
     BulkIndexRequest:
-      type: object
-      description: Batch of documents; each item is validated on its own.
-      required: [documents]
       properties:
         documents:
+          items:
+            $ref: '#/components/schemas/IndexRequest'
           type: array
           minItems: 1
-          description: >-
-            Documents to upsert, each shaped like the single index payload.
-            Items are validated individually, so an invalid item is reported
-            as failed without rejecting the rest. The maximum batch size is
-            configured with SEARCH_BULK_MAX_ITEMS.
-          items:
-            $ref: "#/components/schemas/IndexDocumentRequest"
-    BulkItemResult:
+          title: Documents
+          description: Documents to upsert, each shaped like the single index payload. Items
+            are validated individually, so an invalid item is reported as failed without rejecting
+            the rest. The maximum batch size is configured with SEARCH_BULK_MAX_ITEMS (default
+            500).
+          x-max-items-default: 500
+          x-max-items-env: SEARCH_BULK_MAX_ITEMS
       type: object
-      description: Outcome of one batch item, in the same position it was sent.
-      required: [index, status]
-      properties:
-        index:
-          type: integer
-          description: Zero-based position of the item in the request.
-        document_id:
-          type: string
-          nullable: true
-          description: Item document_id, or null when it could not be read.
-        status:
-          type: string
-          enum: [indexed, failed]
-        reason:
-          type: string
-          nullable: true
-          description: Why the item failed; null when it was indexed.
+      required:
+      - documents
+      title: BulkIndexRequest
+      description: Batch of documents; each item is validated on its own.
     BulkIndexResponse:
-      type: object
-      required: [total, indexed, failed, results]
       properties:
         total:
           type: integer
+          title: Total
           description: Number of items received.
         indexed:
           type: integer
+          title: Indexed
           description: Items upserted successfully.
         failed:
           type: integer
+          title: Failed
           description: Items rejected; see their reason.
         results:
-          type: array
           items:
-            $ref: "#/components/schemas/BulkItemResult"
-    TagReference:
+            $ref: '#/components/schemas/BulkItemResult'
+          type: array
+          title: Results
       type: object
-      required: [name]
+      required:
+      - total
+      - indexed
+      - failed
+      - results
+      title: BulkIndexResponse
+    BulkItemResult:
       properties:
-        id:
+        index:
           type: integer
-          nullable: true
-        name:
-          type: string
-    IndexDocumentResponse:
-      type: object
-      required: [status, document_id]
-      properties:
+          title: Index
+          description: Zero-based position of the item in the request.
+        document_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Document Id
+          description: Item document_id, or null when it could not be read.
         status:
           type: string
-          example: indexed
+          enum:
+          - indexed
+          - failed
+          title: Status
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+          description: Why the item failed; null when it was indexed.
+      type: object
+      required:
+      - index
+      - status
+      title: BulkItemResult
+      description: Outcome of one batch item, in the same position it was sent.
+    ChangeEventRequest:
+      properties:
+        event_id:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Event Id
+          description: Optional sender id, echoed back for tracing.
+        type:
+          type: string
+          enum:
+          - document.created
+          - document.updated
+          - document.deleted
+          title: Type
         document_id:
           type: string
-    ErrorResponse:
+          maxLength: 128
+          minLength: 1
+          title: Document Id
+        version:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Version
+          description: ISO-8601 instant of the change in Paperless; compared as an instant.
+        document:
+          anyOf:
+          - $ref: '#/components/schemas/IndexRequest'
+          - type: 'null'
+          description: Full projection, required for created/updated and ignored for deleted.
       type: object
-      required: [code, message]
+      required:
+      - type
+      - document_id
+      - version
+      title: ChangeEventRequest
+      description: One document change sent by the monolith.
+    ChangeEventResponse:
+      properties:
+        event_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Id
+          description: The event_id sent, if any.
+        document_id:
+          type: string
+          title: Document Id
+        type:
+          type: string
+          title: Type
+        result:
+          type: string
+          enum:
+          - applied
+          - ignored
+          title: Result
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+          description: Why the event was ignored, e.g. stale_version; null if applied.
+      type: object
+      required:
+      - document_id
+      - type
+      - result
+      title: ChangeEventResponse
+    ErrorResponse:
       properties:
         code:
           type: string
+          title: Code
         message:
           type: string
-    SearchResponse:
+          title: Message
       type: object
-      required: [total, limit, offset, results]
+      required:
+      - code
+      - message
+      title: ErrorResponse
+    HTTPValidationError:
       properties:
-        total:
-          type: integer
-          description: >-
-            Number of documents matching the query and filters, independent
-            of limit and offset.
-        limit:
-          type: integer
-          description: Page size applied to this response.
-        offset:
-          type: integer
-          description: Number of ranked matches skipped.
-        results:
-          type: array
+        detail:
           items:
-            $ref: "#/components/schemas/SearchResult"
-    SearchResult:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
       type: object
-      description: Result row with the metadata needed to render a monolith-like list.
-      required: [document_id, title, score, snippet]
+      title: HTTPValidationError
+    HealthResponse:
       properties:
-        document_id:
+        status:
           type: string
-        title:
+          title: Status
+        service:
           type: string
-        score:
-          type: number
-        snippet:
+          title: Service
+        storage:
           type: string
-        highlights:
-          $ref: "#/components/schemas/Highlights"
-        title_html:
-          type: string
-          default: ""
-          description: >-
-            HTML-escaped title with matches wrapped in <em>; safe for innerHTML.
-        snippet_html:
-          type: string
-          default: ""
-          description: >-
-            HTML-escaped snippet with matches wrapped in <em>; safe for innerHTML.
-        matched_fields:
-          type: array
-          items:
-            type: string
-          description: >-
-            Fields that matched the query: title, content, tags,
-            correspondent, document_type.
-        tags:
-          type: array
-          items:
-            $ref: "#/components/schemas/TagReference"
-        correspondent:
-          type: string
-          nullable: true
-        document_type:
-          type: string
-          nullable: true
-        created:
-          type: string
-          nullable: true
-        added:
-          type: string
-          nullable: true
-        modified:
-          type: string
-          nullable: true
-        owner_id:
-          type: integer
-          nullable: true
+          title: Storage
+      type: object
+      required:
+      - status
+      - service
+      - storage
+      title: HealthResponse
     HighlightRange:
-      type: object
-      description: Half-open [start, end) match range, in Unicode code points.
-      required: [start, end]
       properties:
         start:
           type: integer
+          title: Start
         end:
           type: integer
-    Highlights:
+          title: End
       type: object
-      description: Match ranges into the title and snippet strings of a result.
+      required:
+      - start
+      - end
+      title: HighlightRange
+      description: Half-open ``[start, end)`` match range, in Unicode code points.
+    Highlights:
       properties:
         title:
-          type: array
           items:
-            $ref: "#/components/schemas/HighlightRange"
+            $ref: '#/components/schemas/HighlightRange'
+          type: array
+          title: Title
         snippet:
-          type: array
           items:
-            $ref: "#/components/schemas/HighlightRange"
-    TagReference:
+            $ref: '#/components/schemas/HighlightRange'
+          type: array
+          title: Snippet
       type: object
-      description: Structured tag echoed back in query results.
+      title: Highlights
+      description: Match ranges into the ``title`` and ``snippet`` strings of a result.
+    IndexRequest:
+      properties:
+        document_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Document Id
+        title:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Title
+        content:
+          type: string
+          maxLength: 5000000
+          title: Content
+          description: Searchable text (OCR), up to 5000000 characters.
+        tags:
+          items:
+            anyOf:
+            - type: string
+            - $ref: '#/components/schemas/TagPayload'
+          type: array
+          maxItems: 100
+          title: Tags
+        correspondent:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Correspondent
+        document_type:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Document Type
+        created:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Created
+        added:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Added
+        modified:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Modified
+        owner_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Owner Id
+      type: object
+      required:
+      - document_id
+      - title
+      - content
+      title: IndexRequest
+    IndexResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        document_id:
+          type: string
+          title: Document Id
+      type: object
+      required:
+      - status
+      - document_id
+      title: IndexResponse
+    ProjectionItem:
+      properties:
+        document_id:
+          type: string
+          title: Document Id
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+          description: Stored source version (modified); the deletion version if deleted.
+        updated_at:
+          type: string
+          title: Updated At
+          description: When the service last wrote this entry, ISO-8601 UTC.
+        deleted:
+          type: boolean
+          title: Deleted
+          description: True for a tombstone left by a delete event.
+      type: object
+      required:
+      - document_id
+      - updated_at
+      - deleted
+      title: ProjectionItem
+    ReconcileResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ProjectionItem'
+          type: array
+          title: Items
+        next_after:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next After
+          description: Pass as `after` to get the next page; null on the last page.
+      type: object
+      required:
+      - items
+      title: ReconcileResponse
+    SearchResponse:
+      properties:
+        total:
+          type: integer
+          title: Total
+          description: Number of documents matching the query and filters, independent of
+            limit and offset.
+        limit:
+          type: integer
+          title: Limit
+          description: Page size applied to this response.
+        offset:
+          type: integer
+          title: Offset
+          description: Number of ranked matches skipped.
+        results:
+          items:
+            $ref: '#/components/schemas/SearchResult'
+          type: array
+          title: Results
+      type: object
+      required:
+      - total
+      - limit
+      - offset
+      - results
+      title: SearchResponse
+    SearchResult:
+      properties:
+        document_id:
+          type: string
+          title: Document Id
+        title:
+          type: string
+          title: Title
+        score:
+          type: number
+          title: Score
+        snippet:
+          type: string
+          title: Snippet
+        highlights:
+          $ref: '#/components/schemas/Highlights'
+        title_html:
+          type: string
+          title: Title Html
+          description: HTML-escaped title with matches wrapped in <em>; safe for innerHTML.
+          default: ''
+        snippet_html:
+          type: string
+          title: Snippet Html
+          description: HTML-escaped snippet with matches wrapped in <em>; safe for innerHTML.
+          default: ''
+        matched_fields:
+          items:
+            type: string
+          type: array
+          title: Matched Fields
+          description: 'Fields that matched the query: title, content, tags, correspondent,
+            document_type.'
+        tags:
+          items:
+            $ref: '#/components/schemas/TagReference'
+          type: array
+          title: Tags
+        correspondent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Correspondent
+        document_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Document Type
+        created:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created
+        added:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Added
+        modified:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Modified
+        owner_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Owner Id
+      type: object
+      required:
+      - document_id
+      - title
+      - score
+      - snippet
+      title: SearchResult
+      description: Result row with the metadata needed to render a monolith-like list.
+    TagPayload:
       properties:
         id:
-          type: integer
-          nullable: true
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id
         name:
           type: string
-          default: ""
+          maxLength: 128
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - name
+      title: TagPayload
+      description: Structured tag as sent by the monolith backfill (id + name).
+    TagReference:
+      properties:
+        id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id
+        name:
+          type: string
+          title: Name
+          default: ''
+      type: object
+      title: TagReference
+      description: Structured tag echoed back in query results.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: 'Service token shared with the monolith (SEARCH_SERVICE_TOKEN), sent as
+        `Authorization: Bearer <token>`.'
+      scheme: bearer
