@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from search_service.domain.models import ChangeEvent
+from search_service.domain.models import ChangeResult
 from search_service.domain.models import IndexOutcome
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
@@ -25,6 +27,14 @@ class BulkIndexDocumentsUseCase:
         if not docs:
             return []
         return await self._repo.index_many(docs)
+
+
+class ApplyChangeUseCase:
+    def __init__(self, repo: SearchIndexRepository) -> None:
+        self._repo = repo
+
+    async def execute(self, event: ChangeEvent) -> ChangeResult:
+        return await self._repo.apply_change(event)
 
 
 class QueryDocumentsUseCase:
