@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import logging
 import re
+from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from prometheus_client.parser import text_string_to_metric_families
 
@@ -442,3 +444,46 @@ def test_scraping_is_not_logged_as_an_info_line(client: TestClient, caplog) -> N
     client.get("/metrics")
 
     assert not [r for r in caplog.records if r.name == "search_service.request"]
+
+
+# -- the example observability files ---------------------------------------
+
+
+OBSERVABILITY = Path(__file__).resolve().parent.parent / "docs" / "observability"
+
+
+def _referenced_metrics(expression: str) -> set[str]:
+    return set(re.findall(r"\bsearch_[a-z_]+", expression))
+
+
+def _exposed_names() -> set[str]:
+    names: set[str] = set()
+    for family in metrics.registry.collect():
+        names.add(family.name)
+        names.update(item.name for item in family.samples)
+    return names
+
+
+def test_the_example_prometheus_config_scrapes_metrics() -> None:
+    config = yaml.safe_load((OBSERVABILITY / "prometheus.yml").read_text("utf-8"))
+
+    (job,) = config["scrape_configs"]
+    assert job["job_name"] == "search-service"
+    assert job["metrics_path"] == "/metrics"
+    assert job["static_configs"][0]["targets"] == ["search-service:8002"]
+
+
+def test_the_example_alerts_parse_and_only_use_exposed_metrics() -> None:
+    document = yaml.safe_load((OBSERVABILITY / "alerts.yml").read_text("utf-8"))
+    rules = [rule for group in document["groups"] for rule in group["rules"]]
+
+    assert {rule["alert"] for rule in rules} >= {
+        "SearchHighErrorRate",
+        "SearchQueryLatencyP95High",
+        "SearchStorageDown",
+    }
+    exposed = _exposed_names()
+    for rule in rules:
+        assert rule["expr"].strip() and rule["labels"]["severity"]
+        for name in _referenced_metrics(rule["expr"]):
+            assert name in exposed, f"{rule['alert']} uses unknown metric {name}"

@@ -139,6 +139,70 @@ with `--h11-max-incomplete-event-size` only together with
 `SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
 variables of the `search-service` container.
 
+## Metrics (Prometheus)
+
+`GET /metrics` serves the Prometheus text format (`text/plain; version=0.0.4`).
+It is unauthenticated, like `/health`, and is not rate limited, audited or logged
+above `DEBUG`: keep it on the internal network (do not publish it through the
+gateway). `SEARCH_METRICS_ENABLED=false` turns it into a `404`.
+
+| Series | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `search_http_requests_total` | counter | `method`, `route`, `status` | requests, including those refused by the limits, auth and rate limiting |
+| `search_http_request_duration_seconds` | histogram | `method`, `route` | time to serve a request (buckets 5 ms to 10 s) |
+| `search_index_operations_total` | counter | `operation`, `outcome` | `operation` is `index`, `bulk_item`, `change_event` or `delete`; `outcome` is `success`, `failure`, `ignored` (a stale event) or `not_found` |
+| `search_query_matches` | histogram | none | number of matches (`total`) per query; the `le="0"` bucket is the zero-result rate |
+| `search_storage_up` | gauge | none | `1` when the storage ping succeeds, measured at each scrape |
+| `search_service_info` | gauge | `version` | constant `1` |
+| `process_*` | various | none | resident and virtual memory, open file descriptors, CPU seconds (Linux) |
+
+**Cardinality.** Every label comes from a closed set. `route` is the route
+*template* (`/api/v1/search/index/{document_id}`), never the raw path, and every
+path that is not part of the API shares one `unmatched` value, so a scanner cannot
+create series. No series has a query text, `document_id`, tag, token or address
+label; a test fails if one appears.
+
+### Scrape configuration
+
+[`docs/observability/prometheus.yml`](docs/observability/prometheus.yml) and
+[`docs/observability/alerts.yml`](docs/observability/alerts.yml) are ready to use.
+A Compose snippet that adds Prometheus next to the service:
+
+```yaml
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./docs/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docs/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"   # local only; do not expose it publicly
+    depends_on:
+      - search-service
+```
+
+### Example queries and alerts
+
+```promql
+# 5xx ratio of the API over 5 minutes (the SearchHighErrorRate alert uses > 0.05)
+sum(rate(search_http_requests_total{route=~"/api/.*", status=~"5.."}[5m]))
+  / sum(rate(search_http_requests_total{route=~"/api/.*"}[5m]))
+
+# p95 latency of the search path (the SearchQueryLatencyP95High alert uses > 0.5 s)
+histogram_quantile(0.95, sum by (le) (
+  rate(search_http_request_duration_seconds_bucket{route="/api/v1/search/query"}[5m])))
+
+# share of queries that match nothing
+sum(rate(search_query_matches_bucket{le="0.0"}[15m])) / sum(rate(search_query_matches_count[15m]))
+
+# index writes per outcome
+sum by (operation, outcome) (rate(search_index_operations_total[5m]))
+```
+
+The alert file also covers the storage ping (`search_storage_up == 0`), failing
+index writes and a target that cannot be scraped. A test checks that the files
+parse and that every metric they reference exists.
+
 ## Structured logging and correlation
 
 Everything the service writes to stdout is **one JSON object per line**,
