@@ -139,17 +139,74 @@ with `--h11-max-incomplete-event-size` only together with
 `SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
 variables of the `search-service` container.
 
+## Structured logging and correlation
+
+Everything the service writes to stdout is **one JSON object per line**,
+including uvicorn's own startup lines (the container starts with
+`--no-access-log`, because the request line below replaces it).
+
+```json
+{"ts": "2026-11-19T15:25:33.919+00:00", "level": "WARNING",
+ "logger": "search_service.request", "message": "request completed",
+ "service": "search-service", "request_id": "acl-9",
+ "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "method": "DELETE",
+ "path": "/api/v1/search/index/missing", "status": 404, "latency_ms": 1.69,
+ "client_ip": "10.0.0.5", "error_code": "document_not_found"}
+```
+
+Every line has `ts` (UTC), `level`, `logger`, `message` and `service`. A line
+written while a request is in flight also has `request_id` and `trace_id`, so
+application logs, the access line and the [audit event](#audit-log) of one request
+share the same ids, and can be joined with the monolith's ACL logs. The access
+line adds `method`, `path`, `status`, `latency_ms`, `client_ip` and, when the
+status is 4xx/5xx, a stable `error_code`: the `code` of the error body
+(`payload_too_large`, `document_not_found`, `rate_limited`...), the problem type
+of an auth failure (`token-missing`, `token-invalid`, `insufficient-scope`,
+`token-not-configured`), `validation_error` for a `422`, or `internal_error`.
+An unhandled exception is logged once with its traceback, and answered as a `500`
+`{"code": "internal_error"}` that still carries the correlation headers.
+
+**Correlation headers** (answered on every response, `/health` included):
+
+| Header | Incoming | Outgoing |
+| --- | --- | --- |
+| `X-Request-ID` | kept when 1 to 64 characters of `[A-Za-z0-9._:-]`, else replaced by a generated id | the id used in the logs |
+| `traceparent` | W3C Trace Context version `00`; its trace id is kept. An invalid, all-zero or missing one is replaced by a generated trace id | same trace id, a new span id for this service, the caller's flags |
+
+The two ids are independent: send the monolith's ACL `trace_id` as `X-Request-ID`
+and/or as a `traceparent` trace id, and search either in the logs.
+
+**Levels.** `SEARCH_SERVICE_LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING`, `ERROR`,
+`CRITICAL`; default `INFO`; an invalid value stops startup).
+
+| Level | Adds |
+| --- | --- |
+| `INFO` (default) | one `request completed` line per request (2xx/3xx `INFO`, 4xx `WARNING`, 5xx `ERROR`; a healthy `/health` is `DEBUG`), startup summary, auth and rate limit warnings |
+| `DEBUG` | `request received` with the query parameters (names and values cut to 64 characters, at most 20) and `query executed` with query length, term count, the filters used, `returned` and `total` |
+
+Even at `DEBUG` the service never logs headers (so no token), request or response
+bodies, or document fields. Query text appears only at `DEBUG`, truncated; at
+`INFO` and above the query string is never logged. The audit trail keeps its
+`INFO` level whatever this variable says, so raising it to `WARNING` cannot drop
+mutation evidence.
+
+**Startup.** One `search service starting` line records the effective
+configuration: version, log level, database path, whether auth is enabled and how
+many read, write and shared secrets are configured (counts, never values), the
+body, query string, bulk and field limits, and the rate limit and audit settings.
+
 ## Audit log
 
 Every request to `/api/v1/search/*` that changes the index, is refused, or fails
 validation writes **one JSON line** to stdout through the `search_service.audit`
 logger, so migration evidence and incident response can answer who changed what.
-Every response also carries `X-Request-ID`: a caller-supplied value of 1 to 64
-characters from `[A-Za-z0-9._:-]` is kept (so the monolith can correlate its own
-trace id), anything else is replaced by a random one.
+The `request_id` and `trace_id` are the correlation ids described under
+[Structured logging](#structured-logging-and-correlation).
 
 ```json
-{"ts": "2026-11-19T15:02:41.132+00:00", "event": "audit", "request_id": "demo-1",
+{"ts": "2026-11-19T15:02:41.132+00:00", "level": "INFO",
+ "logger": "search_service.audit", "message": "audit", "service": "search-service",
+ "event": "audit", "request_id": "demo-1", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
  "category": "mutation", "action": "index", "outcome": "success", "status": 200,
  "latency_ms": 18.83, "client_ip": "10.0.0.5", "token_fp": "091faaa08d4a",
  "authenticated": true, "document_ids": ["d1"], "document_count": 1,
