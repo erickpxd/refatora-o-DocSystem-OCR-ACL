@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Annotated
+from typing import Any
 from typing import Literal
 
 from fastapi import APIRouter
@@ -13,7 +14,9 @@ from fastapi import Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from pydantic import Field
+from pydantic import ValidationError
 
+from search_service.application.use_cases import BulkIndexDocumentsUseCase
 from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
 from search_service.auth import require_service_token
@@ -48,6 +51,23 @@ Results are ordered by `score` descending, then `document_id` ascending, so
 the order is stable and `offset`/`limit` pages never repeat or skip a row.
 `total` counts every match, independent of `limit` and `offset`; an `offset`
 at or beyond `total` returns an empty `results` list with the same `total`.
+"""
+
+
+BULK_DESCRIPTION = """
+Upserts up to `SEARCH_BULK_MAX_ITEMS` documents in one transaction and reports
+the outcome of each item, in request order. Every item behaves exactly like
+`POST /api/v1/search/index`, so re-sending a batch is idempotent.
+
+A single bad item never aborts the batch: it is reported with
+`status: "failed"` and a `reason`, and the remaining items are written. The
+response is `200` whenever the batch was processed, even if some items failed;
+inspect `failed` and `results`. If the same `document_id` appears more than
+once, the last occurrence wins.
+
+An empty `documents` list is rejected with `422`. A batch with more items than
+`SEARCH_BULK_MAX_ITEMS`, or a request body larger than `SEARCH_BULK_MAX_BYTES`,
+is rejected with `413` and nothing is written.
 """
 
 
@@ -117,6 +137,43 @@ class Highlights(BaseModel):
     snippet: list[HighlightRange] = Field(default_factory=list)
 
 
+class BulkIndexRequest(BaseModel):
+    """Batch of documents; each item is validated on its own."""
+
+    documents: list[Any] = Field(
+        min_length=1,
+        description=(
+            "Documents to upsert, each shaped like the single index payload. "
+            "Items are validated individually, so an invalid item is reported "
+            "as failed without rejecting the rest. The maximum batch size is "
+            "configured with SEARCH_BULK_MAX_ITEMS."
+        ),
+        json_schema_extra={"items": {"$ref": "#/components/schemas/IndexRequest"}},
+    )
+
+
+class BulkItemResult(BaseModel):
+    """Outcome of one batch item, in the same position it was sent."""
+
+    index: int = Field(description="Zero-based position of the item in the request.")
+    document_id: str | None = Field(
+        default=None,
+        description="Item document_id, or null when it could not be read.",
+    )
+    status: Literal["indexed", "failed"]
+    reason: str | None = Field(
+        default=None,
+        description="Why the item failed; null when it was indexed.",
+    )
+
+
+class BulkIndexResponse(BaseModel):
+    total: int = Field(description="Number of items received.")
+    indexed: int = Field(description="Items upserted successfully.")
+    failed: int = Field(description="Items rejected; see their reason.")
+    results: list[BulkItemResult]
+
+
 class SearchResult(BaseModel):
     """Result row with the metadata needed to render a monolith-like list."""
 
@@ -176,6 +233,79 @@ async def index_document(payload: IndexRequest) -> IndexResponse:
     doc = payload.to_document()
     await use_case.execute(doc)
     return IndexResponse(status="indexed", document_id=doc.document_id)
+
+
+def _describe_validation_error(error: ValidationError) -> str:
+    """Compact, value-free summary: ``title: String should have at least 1...``."""
+    problems = [
+        f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
+        for item in error.errors()
+    ]
+    return "; ".join(problems)[:500]
+
+
+@router.post(
+    "/api/v1/search/index/bulk",
+    response_model=BulkIndexResponse,
+    responses={413: {"model": ErrorResponse}},
+    description=BULK_DESCRIPTION,
+)
+async def bulk_index_documents(
+    payload: BulkIndexRequest,
+) -> BulkIndexResponse | JSONResponse:
+    limit = Settings.from_env().bulk_max_items
+    if len(payload.documents) > limit:
+        return JSONResponse(
+            status_code=413,
+            content={
+                "code": "batch_too_large",
+                "message": (
+                    f"O lote tem {len(payload.documents)} documentos; "
+                    f"o máximo é {limit}."
+                ),
+            },
+        )
+
+    results: list[BulkItemResult | None] = [None] * len(payload.documents)
+    accepted: list[tuple[int, SearchDocument]] = []
+    for position, raw in enumerate(payload.documents):
+        document_id = raw.get("document_id") if isinstance(raw, dict) else None
+        try:
+            if not isinstance(raw, dict):
+                raise ValueError("item must be a JSON object")
+            accepted.append((position, IndexRequest.model_validate(raw).to_document()))
+        except (ValidationError, ValueError) as error:
+            reason = (
+                _describe_validation_error(error)
+                if isinstance(error, ValidationError)
+                else str(error)
+            )
+            results[position] = BulkItemResult(
+                index=position,
+                document_id=document_id if isinstance(document_id, str) else None,
+                status="failed",
+                reason=reason,
+            )
+
+    outcomes = await BulkIndexDocumentsUseCase(repo).execute(
+        [document for _, document in accepted]
+    )
+    for (position, document), outcome in zip(accepted, outcomes, strict=True):
+        results[position] = BulkItemResult(
+            index=position,
+            document_id=document.document_id,
+            status="indexed" if outcome.indexed else "failed",
+            reason=outcome.error,
+        )
+
+    items = [result for result in results if result is not None]
+    indexed = sum(1 for item in items if item.status == "indexed")
+    return BulkIndexResponse(
+        total=len(items),
+        indexed=indexed,
+        failed=len(items) - indexed,
+        results=items,
+    )
 
 
 @router.delete(
