@@ -24,6 +24,19 @@ DEFAULT_RATE_LIMIT_IP_REQUESTS = 6000
 DEFAULT_AUDIT_READ_SAMPLE_RATE = 0.0
 DEFAULT_AUDIT_MAX_DOCUMENT_IDS = 100
 
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+DEFAULT_LOG_LEVEL = "INFO"
+
+
+def _log_level_from_env(name: str, default: str) -> str:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().upper()
+    if value not in LOG_LEVELS:
+        raise ValueError(f"{name} must be one of {', '.join(LOG_LEVELS)}, got {raw!r}")
+    return value
+
 
 def _rate_from_env(name: str, default: float) -> float:
     raw = os.getenv(name)
@@ -89,6 +102,7 @@ class Settings:
     # Body cap of every route except bulk, and the query string cap of all routes.
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
+    log_level: str = DEFAULT_LOG_LEVEL
     audit_enabled: bool = True
     audit_read_sample_rate: float = DEFAULT_AUDIT_READ_SAMPLE_RATE
     audit_max_document_ids: int = DEFAULT_AUDIT_MAX_DOCUMENT_IDS
@@ -117,6 +131,9 @@ class Settings:
             ),
             max_query_string_bytes=_positive_int_from_env(
                 "SEARCH_MAX_QUERY_STRING_BYTES", DEFAULT_MAX_QUERY_STRING_BYTES
+            ),
+            log_level=_log_level_from_env(
+                "SEARCH_SERVICE_LOG_LEVEL", DEFAULT_LOG_LEVEL
             ),
             audit_enabled=_bool_from_env("SEARCH_AUDIT_ENABLED", True),
             audit_read_sample_rate=_rate_from_env(

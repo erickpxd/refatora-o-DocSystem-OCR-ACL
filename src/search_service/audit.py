@@ -1,6 +1,7 @@
 """Structured audit log: who changed the index, and who was refused.
 
-One JSON line per audited request on the ``search_service.audit`` logger, so it
+One JSON line per audited request on the ``search_service.audit`` logger (its
+level stays INFO whatever ``SEARCH_SERVICE_LOG_LEVEL`` says), so it
 can be shipped and searched as evidence for a migration or an incident.
 
 What is recorded (and nothing else)
@@ -32,11 +33,8 @@ Redaction policy
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import random
-import re
-import sys
 import time
 import uuid
 from contextvars import ContextVar
@@ -53,14 +51,15 @@ from starlette.types import Scope
 from starlette.types import Send
 
 from search_service.config import Settings
+from search_service.observability import request_context
 
 logger = logging.getLogger("search_service.audit")
+# Independent of SEARCH_SERVICE_LOG_LEVEL: raising it must not drop the evidence.
+logger.setLevel(logging.INFO)
 internal_logger = logging.getLogger(__name__)
 
 AUDITED_PREFIX = "/api/v1/search/"
-REQUEST_ID_HEADER = "X-Request-ID"
 MAX_ID_CHARS = 128
-_REQUEST_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 _DELETE_PREFIX = "/api/v1/search/index/"
 
 # action -> category
@@ -80,6 +79,7 @@ sampler = random.random
 @dataclass
 class AuditContext:
     request_id: str
+    trace_id: str | None = None
     document_ids: list[str] = field(default_factory=list)
     document_count: int | None = None
     detail: dict[str, Any] = field(default_factory=dict)
@@ -157,13 +157,6 @@ def outcome_for(status: int) -> str:
     }.get(status, "rejected" if status < 500 else "error")
 
 
-def _resolve_request_id(headers: dict[bytes, bytes]) -> str:
-    supplied = headers.get(b"x-request-id", b"").decode("latin-1")
-    if _REQUEST_ID.fullmatch(supplied):
-        return supplied
-    return uuid.uuid4().hex
-
-
 class AuditMiddleware:
     """Assigns a request id and writes one audit event per search API request."""
 
@@ -176,7 +169,11 @@ class AuditMiddleware:
             return
 
         headers = dict(scope["headers"])
-        context = AuditContext(request_id=_resolve_request_id(headers))
+        correlation = request_context.get()
+        context = AuditContext(
+            request_id=correlation.request_id if correlation else uuid.uuid4().hex,
+            trace_id=correlation.trace_id if correlation else None,
+        )
         token = current.set(context)
         started = time.monotonic()
         status = 500
@@ -186,19 +183,14 @@ class AuditMiddleware:
         if action == "delete":
             context.document_ids = [path[len(_DELETE_PREFIX) :][:MAX_ID_CHARS]]
 
-        async def send_with_id(message: Message) -> None:
+        async def send_and_track(message: Message) -> None:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
-                message.setdefault("headers", [])
-                message["headers"] = [
-                    *message["headers"],
-                    (REQUEST_ID_HEADER.lower().encode(), context.request_id.encode()),
-                ]
             await send(message)
 
         try:
-            await self.app(scope, receive, send_with_id)
+            await self.app(scope, receive, send_and_track)
         finally:
             current.reset(token)
             if audited:
@@ -238,6 +230,7 @@ class AuditMiddleware:
                 "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
                 "event": "audit",
                 "request_id": context.request_id,
+                "trace_id": context.trace_id,
                 "category": category,
                 "action": action,
                 "outcome": outcome,
@@ -257,16 +250,6 @@ class AuditMiddleware:
                 level = logging.INFO
             else:
                 level = logging.WARNING
-            logger.log(level, json.dumps(event, ensure_ascii=True, default=str))
+            logger.log(level, "audit", extra={"fields": event})
         except Exception:  # an audit failure must never fail the request
             internal_logger.exception("could not write the audit event")
-
-
-def configure_logging() -> None:
-    """Makes the audit lines visible: uvicorn only configures its own loggers."""
-    if not any(getattr(h, "_audit", False) for h in logger.handlers):
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(logging.Formatter("%(message)s"))
-        handler._audit = True  # type: ignore[attr-defined]
-        logger.addHandler(handler)
-    logger.setLevel(logging.INFO)

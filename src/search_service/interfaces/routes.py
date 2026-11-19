@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 from typing import Annotated
 from typing import Any
@@ -45,6 +46,8 @@ from search_service.domain.models import TagRef
 from search_service.domain.versions import parse_version
 from search_service.infrastructure.repositories import SqliteSearchRepository
 from search_service.rate_limit import enforce_token_rate_limit
+
+logger = logging.getLogger(__name__)
 
 # Field limits shared by the models and, through them, by openapi.yaml.
 MAX_CONTENT_CHARS = 5_000_000
@@ -837,6 +840,31 @@ async def query_documents(
         title_only=title_only,
     )
     page = await use_case.execute(q, limit=limit, filters=filters, offset=offset)
+    logger.debug(
+        "query executed",
+        extra={
+            "fields": {
+                "q_chars": len(q),
+                "terms": len(query_terms(q)),
+                "title_only": title_only,
+                "filters": sorted(
+                    name
+                    for name, value in (
+                        ("tags", filters.tags),
+                        ("correspondent", correspondent),
+                        ("document_type", document_type),
+                        ("created_after", created_after),
+                        ("created_before", created_before),
+                    )
+                    if value
+                ),
+                "limit": limit,
+                "offset": offset,
+                "returned": len(page.hits),
+                "total": page.total,
+            }
+        },
+    )
     audit.note(
         q_chars=len(q),
         terms=len(query_terms(q)),
