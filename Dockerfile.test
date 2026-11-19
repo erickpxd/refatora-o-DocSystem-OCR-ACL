@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 COPY --chown=appuser:appuser tests /app/tests
 COPY openapi.yaml /app/openapi.yaml
 COPY docs/observability /app/docs/observability
-COPY docker-compose.yml docker-compose.debug.yml .env.example /app/
+COPY docker-compose.yml docker-compose.debug.yml .env.example Dockerfile .gitignore /app/
 
 USER appuser
 WORKDIR /tmp
