@@ -62,6 +62,35 @@ Not projected (out of scope, stay in Paperless only): `storage_path`,
 - To rebuild from scratch instead: `make search-backfill-rollback` (removes
   only the ids in the manifest) followed by `make search-backfill`.
 
+## Live sync mapping
+
+After the backfill, the monolith keeps the projection fresh with
+`POST /api/v1/search/events` (see the README, "Live sync"). The `document`
+payload of created/updated events is exactly the mapping above; only the
+envelope is new:
+
+| Paperless change | Event `type` | `version` | `document` |
+| --- | --- | --- | --- |
+| document consumed / created | `document.created` | `modified` | full payload |
+| document edited (title, content, tags, correspondent, type, owner...) | `document.updated` | `modified` | full payload |
+| document deleted | `document.deleted` | deletion time (must be later than the last `modified` sent) | omitted |
+
+Rules for the monolith side:
+
+- `version` must grow with every change to a document; Paperless `modified`
+  does. Resend with the same `version` and the event is ignored, not
+  duplicated.
+- Treat `applied` and `ignored` responses as success; retry only on network
+  errors and `5xx`. Order of delivery does not matter.
+- A tombstone left by a delete is lifted by a newer created/updated event, or by
+  the backfill (`POST /index`, `POST /index/bulk`).
+- Rollback (`DELETE /index/{id}`) stays a hard delete without tombstone: the
+  manifest-scoped rollback keeps working, and a rolled-back document can be
+  backfilled or re-sent afterwards.
+- To catch up after downtime, walk `GET /api/v1/search/reconcile`, diff it
+  against Paperless, and send created/updated/deleted events (or run the
+  backfill) for the differences.
+
 ## Coordination with the monolith
 
 `scripts/search_backfill.py` in `capstone-paperless-ngx` must send the payload
