@@ -108,7 +108,14 @@ def test_missing_token_is_401_before_any_validation(
     response = call(client, (method, path), headers=None, **request_for((method, path)))
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Token ausente ou inválido."}
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.headers["www-authenticate"] == 'Bearer realm="search-service"'
+    assert response.json() == {
+        "type": "urn:paperless-search:problem:token-missing",
+        "title": "Authentication required",
+        "status": 401,
+        "detail": "Token ausente ou inválido.",
+    }
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
@@ -132,7 +139,11 @@ def test_unconfigured_token_is_503_even_with_a_header(
     response = call(client, (method, path), **request_for((method, path)))
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Search Service sem token configurado."}
+    assert response.headers["content-type"] == "application/problem+json"
+    assert "www-authenticate" not in response.headers
+    body = response.json()
+    assert body["status"] == 503
+    assert body["type"] == "urn:paperless-search:problem:token-not-configured"
 
 
 def test_health_needs_no_token(client: TestClient) -> None:
@@ -431,6 +442,25 @@ def auth(mode: str, operation: tuple[str, str]) -> Callable[..., Any]:
     return run
 
 
+def wrong_scope(operation: tuple[str, str]) -> Callable[..., Any]:
+    """A valid token that only holds the other scope."""
+    wanted = SPEC["paths"][operation[1]][operation[0]]["security"][0]["bearerAuth"][0]
+
+    def run(client: TestClient, monkeypatch, **_: Any):
+        monkeypatch.setenv("SEARCH_SERVICE_TOKEN", "")
+        monkeypatch.setenv("SEARCH_SERVICE_READ_TOKEN", "read-secret")
+        monkeypatch.setenv("SEARCH_SERVICE_WRITE_TOKEN", "write-secret")
+        other = "read-secret" if wanted == "search:write" else "write-secret"
+        return call(
+            client,
+            operation,
+            headers={"Authorization": f"Bearer {other}"},
+            **request_for(operation),
+        )
+
+    return run
+
+
 def small_cap(client: TestClient, monkeypatch, **_: Any):
     monkeypatch.setenv("SEARCH_BULK_MAX_ITEMS", "1")
     return call(client, BULK, json=batch(2))
@@ -478,6 +508,7 @@ TRIGGERS: dict[tuple[str, str, str], Callable[..., Any]] = {
 }
 for _operation in PROTECTED:
     TRIGGERS[(*_operation, "401")] = auth("401", _operation)
+    TRIGGERS[(*_operation, "403")] = wrong_scope(_operation)
     TRIGGERS[(*_operation, "503")] = auth("503", _operation)
 
 DOCUMENTED = [

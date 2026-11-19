@@ -40,12 +40,12 @@ QUERY = ("get", "/api/v1/search/query")
 # Every operation and the exact set of status codes it documents.
 EXPECTED_OPERATIONS: dict[tuple[str, str], set[str]] = {
     HEALTH: {"200", "503"},
-    INDEX: {"200", "401", "422", "503"},
-    BULK: {"200", "401", "413", "422", "503"},
-    EVENTS: {"200", "401", "422", "503"},
-    RECONCILE: {"200", "401", "422", "503"},
-    DELETE: {"204", "401", "404", "422", "503"},
-    QUERY: {"200", "401", "422", "503"},
+    INDEX: {"200", "401", "403", "422", "503"},
+    BULK: {"200", "401", "403", "413", "422", "503"},
+    EVENTS: {"200", "401", "403", "422", "503"},
+    RECONCILE: {"200", "401", "403", "422", "503"},
+    DELETE: {"204", "401", "403", "404", "422", "503"},
+    QUERY: {"200", "401", "403", "422", "503"},
 }
 PUBLIC_OPERATIONS = {HEALTH}
 
@@ -158,19 +158,54 @@ def test_security_scheme_is_a_named_bearer_token() -> None:
     assert schemes["bearerAuth"]["scheme"] == "bearer"
 
 
+# The scope each protected operation needs: reads vs everything that writes.
+REQUIRED_SCOPE = {
+    INDEX: "search:write",
+    BULK: "search:write",
+    EVENTS: "search:write",
+    RECONCILE: "search:write",
+    DELETE: "search:write",
+    QUERY: "search:read",
+}
+
+
 @pytest.mark.parametrize(
     ("method", "path"), sorted(set(EXPECTED_OPERATIONS) - PUBLIC_OPERATIONS)
 )
-def test_protected_operations_require_the_token_and_document_401_and_503(
+def test_protected_operations_require_a_scope_and_document_401_403_503(
     method: str, path: str
 ) -> None:
     operation = _operation(method, path)
 
-    assert operation["security"] == [{"bearerAuth": []}]
-    for status in ("401", "503"):
-        schema = operation["responses"][status]["content"]["application/json"]["schema"]
-        assert schema == {"$ref": "#/components/schemas/AuthErrorResponse"}
-    assert _schema("AuthErrorResponse")["required"] == ["detail"]
+    assert operation["security"] == [{"bearerAuth": [REQUIRED_SCOPE[(method, path)]]}]
+    for status in ("401", "403", "503"):
+        content = operation["responses"][status]["content"]
+        # Problem details only: the service never answers these as plain JSON.
+        assert content == {
+            "application/problem+json": {
+                "schema": {"$ref": "#/components/schemas/ProblemDetails"}
+            }
+        }
+    for status in ("401", "403"):
+        header = operation["responses"][status]["headers"]["WWW-Authenticate"]
+        assert header["schema"] == {"type": "string"}
+    assert "headers" not in operation["responses"]["503"]
+
+
+def test_every_protected_operation_has_a_pinned_scope() -> None:
+    assert set(REQUIRED_SCOPE) == set(EXPECTED_OPERATIONS) - PUBLIC_OPERATIONS
+
+
+def test_problem_details_schema_is_rfc_9457_shaped() -> None:
+    schema = _schema("ProblemDetails")
+
+    assert schema["required"] == ["type", "title", "status", "detail"]
+    assert {name: value["type"] for name, value in schema["properties"].items()} == {
+        "type": "string",
+        "title": "string",
+        "status": "integer",
+        "detail": "string",
+    }
 
 
 def test_health_is_public_and_documents_the_degraded_answer() -> None:

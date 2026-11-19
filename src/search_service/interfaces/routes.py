@@ -8,10 +8,10 @@ from typing import Any
 from typing import Literal
 
 from fastapi import APIRouter
-from fastapi import Depends
 from fastapi import Path
 from fastapi import Query
 from fastapi import Response
+from fastapi import Security
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from pydantic import Field
@@ -24,6 +24,9 @@ from search_service.application.use_cases import BulkIndexDocumentsUseCase
 from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
 from search_service.application.use_cases import ReconcileUseCase
+from search_service.auth import PROBLEM_MEDIA_TYPE
+from search_service.auth import READ_SCOPE
+from search_service.auth import WRITE_SCOPE
 from search_service.auth import require_service_token
 from search_service.config import DEFAULT_BULK_MAX_BYTES
 from search_service.config import DEFAULT_BULK_MAX_ITEMS
@@ -44,25 +47,50 @@ MAX_TAG_FILTER_CHARS = 128
 MAX_DOCUMENT_ID_CHARS = 128
 
 
-class AuthErrorResponse(BaseModel):
-    """Body of the 401/503 answers of the service token check."""
+class ProblemDetails(BaseModel):
+    """RFC 9457 body of the 401/403/503 answers of the service token check."""
 
+    type: str = Field(description="Stable URN identifying the problem.")
+    title: str
+    status: int
     detail: str
 
 
+def _problem(description: str, challenge: bool = False) -> dict[str, Any]:
+    response: dict[str, Any] = {
+        "model": ProblemDetails,
+        "description": description,
+        "content": {PROBLEM_MEDIA_TYPE: {"schema": {"$ref": PROBLEM_REF}}},
+    }
+    if challenge:
+        response["headers"] = {
+            "WWW-Authenticate": {
+                "description": (
+                    'Bearer challenge: `Bearer realm="search-service"`, plus '
+                    '`error="invalid_token"` for a wrong token or '
+                    '`error="insufficient_scope", scope="..."` on a 403.'
+                ),
+                "schema": {"type": "string"},
+            }
+        }
+    return response
+
+
+PROBLEM_REF = "#/components/schemas/ProblemDetails"
+
+# Router-level so every protected route documents the same auth outcomes; the
+# scope each route needs is declared on the route itself.
 router = APIRouter(
-    dependencies=[Depends(require_service_token)],
     responses={
-        401: {
-            "model": AuthErrorResponse,
-            "description": "Token ausente ou inválido.",
-        },
-        503: {
-            "model": AuthErrorResponse,
-            "description": (
-                "Search Service sem token configurado (SEARCH_SERVICE_TOKEN)."
-            ),
-        },
+        401: _problem("Token ausente ou inválido.", challenge=True),
+        403: _problem(
+            "Token válido, mas sem o escopo exigido pela operação.", challenge=True
+        ),
+        503: _problem(
+            "Nenhum token configurado para o escopo exigido "
+            "(SEARCH_SERVICE_READ_TOKEN, SEARCH_SERVICE_WRITE_TOKEN "
+            "ou SEARCH_SERVICE_TOKEN)."
+        ),
     },
 )
 repo = SqliteSearchRepository(Settings.from_env().database_path)
@@ -413,6 +441,7 @@ class ErrorResponse(BaseModel):
 
 @router.post(
     "/api/v1/search/index",
+    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
     response_model=IndexResponse,
     summary="Indexa um documento para busca textual",
 )
@@ -434,6 +463,7 @@ def _describe_validation_error(error: ValidationError) -> str:
 
 @router.post(
     "/api/v1/search/events",
+    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
     response_model=ChangeEventResponse,
     summary="Recebe um evento de mudança de documento do monólito",
     description=EVENTS_DESCRIPTION,
@@ -451,6 +481,7 @@ async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventRespon
 
 @router.get(
     "/api/v1/search/reconcile",
+    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
     response_model=ReconcileResponse,
     summary="Lista o que o serviço conhece para o monólito reconciliar",
     description=RECONCILE_DESCRIPTION,
@@ -489,6 +520,7 @@ async def reconcile_projections(
 
 @router.post(
     "/api/v1/search/index/bulk",
+    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
     response_model=BulkIndexResponse,
     responses={
         413: {
@@ -562,6 +594,7 @@ async def bulk_index_documents(
 
 @router.delete(
     "/api/v1/search/index/{document_id}",
+    dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
     status_code=204,
     responses={404: {"model": ErrorResponse, "description": "Documento não indexado."}},
     summary="Remove uma projeção do índice para rollback",
@@ -593,6 +626,7 @@ def _split_tag_values(values: list[str] | None) -> list[str]:
 
 @router.get(
     "/api/v1/search/query",
+    dependencies=[Security(require_service_token, scopes=[READ_SCOPE])],
     response_model=SearchResponse,
     summary="Executa busca textual nos documentos indexados",
     description=QUERY_DESCRIPTION,
