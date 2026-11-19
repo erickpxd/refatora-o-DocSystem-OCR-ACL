@@ -24,6 +24,39 @@ The schema is versioned: pending migrations run on startup and are recorded in
 existing rows without data loss. The field-by-field backfill mapping lives in
 [`docs/backfill-mapping.md`](docs/backfill-mapping.md).
 
+## Query contract
+
+`GET /api/v1/search/query` accepts the free-text `q` plus optional filters.
+Every parameter, default and enum is declared in `openapi.yaml` and pinned by
+the contract tests in `tests/test_openapi_contract.py`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `q` (required) | — | free-text terms; case-insensitive substrings over title, content, tag names, correspondent and document type (title only when `title_only=true`) |
+| `limit` | `10` | maximum number of results, `1..100` |
+| `tags` | none | repeatable and/or comma-separated; each value matches a tag by id (numeric) or by name (case-insensitive) |
+| `tags_match` | `all` | enum `all` \| `any`: how several tag values combine (monolith `tags__id__all` / `tags__id__in`) |
+| `correspondent` | none | case-insensitive exact match on the indexed correspondent name |
+| `document_type` | none | case-insensitive exact match on the indexed document type name |
+| `created_after` | none | inclusive lower bound `YYYY-MM-DD`, like the monolith `created__date__gte` |
+| `created_before` | none | inclusive upper bound `YYYY-MM-DD`, like the monolith `created__date__lte` |
+| `title_only` | `false` | restricts the free-text match to the title (monolith title search mode) |
+
+**AND semantics**: a document is returned only when the text query matches it
+*and* every supplied filter accepts it — filters narrow the text result set,
+they never widen it. A `NULL` metadata field never satisfies a filter on that
+field, and any date filter excludes documents without a `created` date.
+
+Each result echoes the filterable metadata (`tags` as id + name,
+`correspondent`, `document_type`, `created`, `added`, `modified`, `owner_id`)
+beside `document_id`, `title`, `score` and `snippet`, so a monolith-like list
+can be rendered from a single response.
+
+```bash
+curl -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
+  "http://localhost:8002/api/v1/search/query?q=contrato&tags=fiscal&tags_match=all&correspondent=Globex&created_after=2026-01-01&created_before=2026-12-31&title_only=false&limit=10"
+```
+
 ## Execução independente
 
 ```bash

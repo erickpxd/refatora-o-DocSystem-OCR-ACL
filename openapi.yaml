@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Search Service API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     Microsserviço persistente de Indexação e Busca desacoplado do monólito
     Paperless-ngx (fundação da Fase 2 do Strangler Fig).
@@ -75,27 +75,120 @@ paths:
   /api/v1/search/query:
     get:
       summary: Executa busca textual nos documentos indexados
+      description: |
+        Free-text terms plus optional filters, combined with **AND semantics**:
+        a document is returned only when every supplied filter accepts it *and* the
+        text query matches it. Text terms are case-insensitive substrings over the
+        searchable text (title, content, tag names, correspondent and document type),
+        or over the title alone when `title_only=true`.
+
+        Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
+        (`?tags=a,b`), matching the monolith `ObjectFilter` style; each value matches
+        a tag by id (numeric) or by name (case-insensitive). Date bounds are inclusive
+        and mirror the monolith `created__date__gte` / `created__date__lte`; documents
+        without a `created` date are excluded by any date filter.
       security:
         - bearerAuth: []
       parameters:
         - name: q
           in: query
           required: true
+          description: >-
+            Free-text terms; case-insensitive substrings matched over the
+            searchable text (title, content, tag names, correspondent and
+            document type) or over the title alone when title_only=true.
           schema:
             type: string
+            minLength: 1
         - name: limit
           in: query
           required: false
+          description: Maximum number of results (1..100).
           schema:
             type: integer
+            minimum: 1
+            maximum: 100
             default: 10
+        - name: tags
+          in: query
+          required: false
+          description: >-
+            Tag filter, repeatable and/or comma-separated. Each value matches
+            a tag by id (numeric) or by name (case-insensitive).
+          schema:
+            type: array
+            items:
+              type: string
+            nullable: true
+        - name: tags_match
+          in: query
+          required: false
+          description: >-
+            How several tag values combine: 'all' requires every value
+            (monolith tags__id__all), 'any' requires at least one
+            (monolith tags__id__in).
+          schema:
+            type: string
+            enum: [all, any]
+            default: all
+        - name: correspondent
+          in: query
+          required: false
+          description: >-
+            Correspondent filter: case-insensitive exact match on the
+            indexed correspondent name.
+          schema:
+            type: string
+            maxLength: 256
+            nullable: true
+        - name: document_type
+          in: query
+          required: false
+          description: >-
+            Document type filter: case-insensitive exact match on the
+            indexed document type name.
+          schema:
+            type: string
+            maxLength: 256
+            nullable: true
+        - name: created_after
+          in: query
+          required: false
+          description: >-
+            Inclusive lower bound for the document created date (YYYY-MM-DD),
+            like the monolith created__date__gte. Documents without a created
+            date are excluded.
+          schema:
+            type: string
+            format: date
+            nullable: true
+        - name: created_before
+          in: query
+          required: false
+          description: >-
+            Inclusive upper bound for the document created date (YYYY-MM-DD),
+            like the monolith created__date__lte. Documents without a created
+            date are excluded.
+          schema:
+            type: string
+            format: date
+            nullable: true
+        - name: title_only
+          in: query
+          required: false
+          description: >-
+            Restricts the free-text match to the title (monolith title
+            search mode); filters still apply.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Resultados da busca
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchQueryResponse"
+                $ref: "#/components/schemas/SearchResponse"
 components:
   securitySchemes:
     bearerAuth:
@@ -169,8 +262,19 @@ components:
           type: string
         message:
           type: string
-    SearchItem:
+    SearchResponse:
       type: object
+      required: [total, results]
+      properties:
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchResult"
+    SearchResult:
+      type: object
+      description: Result row with the metadata needed to render a monolith-like list.
       required: [document_id, title, score, snippet]
       properties:
         document_id:
@@ -181,13 +285,35 @@ components:
           type: number
         snippet:
           type: string
-    SearchQueryResponse:
-      type: object
-      required: [total, results]
-      properties:
-        total:
-          type: integer
-        results:
+        tags:
           type: array
           items:
-            $ref: "#/components/schemas/SearchItem"
+            $ref: "#/components/schemas/TagReference"
+        correspondent:
+          type: string
+          nullable: true
+        document_type:
+          type: string
+          nullable: true
+        created:
+          type: string
+          nullable: true
+        added:
+          type: string
+          nullable: true
+        modified:
+          type: string
+          nullable: true
+        owner_id:
+          type: integer
+          nullable: true
+    TagReference:
+      type: object
+      description: Structured tag echoed back in query results.
+      properties:
+        id:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          default: ""

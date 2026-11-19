@@ -7,6 +7,7 @@ import re
 import sqlite3
 from pathlib import Path
 from search_service.domain.models import SearchDocument
+from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
 from search_service.domain.models import TagRef
@@ -51,6 +52,95 @@ def _row_to_document(row: sqlite3.Row) -> SearchDocument:
         added=row["added"],
         modified=row["modified"],
         owner_id=row["owner_id"],
+    )
+
+
+def _searchable_text(doc: SearchDocument, title_only: bool) -> str:
+    """Text considered by the free-text query (title scoping when asked)."""
+    if title_only:
+        return doc.title.lower()
+    return " ".join(
+        [
+            doc.title,
+            doc.content,
+            *doc.tag_names,
+            doc.correspondent or "",
+            doc.document_type or "",
+        ]
+    ).lower()
+
+
+def _snippet(doc: SearchDocument, terms: list[str], title_only: bool) -> str:
+    """Window around the first term found in content, or the title itself."""
+    if title_only:
+        return doc.title
+    content_lower = doc.content.lower()
+    positions = [content_lower.find(term) for term in terms]
+    positions = [position for position in positions if position >= 0]
+    position = min(positions) if positions else 0
+    start = max(0, position - 30)
+    end = min(len(doc.content), position + 100)
+    return doc.content[start:end].replace("\n", " ")
+
+
+def _tag_matches(doc: SearchDocument, value: str) -> bool:
+    """A tag value matches by id (numeric) or by name, case-insensitive."""
+    needle = value.strip()
+    if not needle:
+        return False
+    if needle.isdigit():
+        identifier = int(needle)
+        if any(tag.id == identifier for tag in doc.tags):
+            return True
+    return any(tag.name.casefold() == needle.casefold() for tag in doc.tags)
+
+
+def _matches_filters(doc: SearchDocument, filters: SearchFilters) -> bool:
+    """AND semantics: every present filter must accept the document."""
+    if filters.tags:
+        if filters.tags_match == "any":
+            if not any(_tag_matches(doc, tag) for tag in filters.tags):
+                return False
+        elif not all(_tag_matches(doc, tag) for tag in filters.tags):
+            return False
+    if filters.correspondent is not None:
+        stored = (doc.correspondent or "").casefold()
+        if stored != filters.correspondent.casefold():
+            return False
+    if filters.document_type is not None:
+        stored = (doc.document_type or "").casefold()
+        if stored != filters.document_type.casefold():
+            return False
+    if filters.created_after is not None or filters.created_before is not None:
+        created = (doc.created or "")[:10]
+        if not created:
+            return False
+        if (
+            filters.created_after is not None
+            and created < filters.created_after.isoformat()
+        ):
+            return False
+        if (
+            filters.created_before is not None
+            and created > filters.created_before.isoformat()
+        ):
+            return False
+    return True
+
+
+def _to_hit(doc: SearchDocument, score: float, snippet: str) -> SearchHit:
+    return SearchHit(
+        document_id=doc.document_id,
+        title=doc.title,
+        score=score,
+        snippet=snippet,
+        tags=list(doc.tags),
+        correspondent=doc.correspondent,
+        document_type=doc.document_type,
+        created=doc.created,
+        added=doc.added,
+        modified=doc.modified,
+        owner_id=doc.owner_id,
     )
 
 
@@ -123,10 +213,16 @@ class SqliteSearchRepository(SearchIndexRepository):
             ).fetchone()
         return _row_to_document(row) if row is not None else None
 
-    async def search(self, query: str, limit: int = 10) -> list[SearchHit]:
+    async def search(
+        self,
+        query: str,
+        limit: int = 10,
+        filters: SearchFilters | None = None,
+    ) -> list[SearchHit]:
         terms = [t.lower() for t in re.findall(r"\w+", query)]
         if not terms:
             return []
+        active_filters = filters or SearchFilters()
 
         with self._connect() as connection:
             rows = connection.execute(
@@ -136,30 +232,16 @@ class SqliteSearchRepository(SearchIndexRepository):
         hits: list[SearchHit] = []
         for row in rows:
             doc = _row_to_document(row)
-            full = " ".join(
-                [
-                    doc.title,
-                    doc.content,
-                    *doc.tag_names,
-                    doc.correspondent or "",
-                    doc.document_type or "",
-                ]
-            ).lower()
-            matches = sum(full.count(t) for t in terms)
+            if not _matches_filters(doc, active_filters):
+                continue
+            haystack = _searchable_text(doc, active_filters.title_only)
+            matches = sum(haystack.count(t) for t in terms)
             if matches > 0:
-                content_lower = doc.content.lower()
-                positions = [content_lower.find(term) for term in terms]
-                positions = [position for position in positions if position >= 0]
-                position = min(positions) if positions else 0
-                start = max(0, position - 30)
-                end = min(len(doc.content), position + 100)
-                snippet = doc.content[start:end].replace("\n", " ")
                 hits.append(
-                    SearchHit(
-                        document_id=doc.document_id,
-                        title=doc.title,
-                        score=float(matches),
-                        snippet=snippet,
+                    _to_hit(
+                        doc,
+                        float(matches),
+                        _snippet(doc, terms, active_filters.title_only),
                     )
                 )
 
