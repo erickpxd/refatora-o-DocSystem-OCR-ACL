@@ -34,8 +34,8 @@ def _migrate(path) -> list[int]:
 def test_fresh_database_applies_every_migration(tmp_path) -> None:
     database = tmp_path / "fresh.db"
 
-    assert _migrate(database) == [1, 2]
-    assert applied_versions(database) == [1, 2]
+    assert _migrate(database) == [1, 2, 3]
+    assert applied_versions(database) == [1, 2, 3]
     assert EXPANDED_COLUMNS <= column_names(database)
 
 
@@ -48,7 +48,7 @@ def test_legacy_database_is_upgraded_without_data_loss(tmp_path) -> None:
         ],
     )
 
-    assert _migrate(database) == [1, 2]
+    assert _migrate(database) == [1, 2, 3]
     assert EXPANDED_COLUMNS <= column_names(database)
 
     row = fetch_row(database, "legacy-42")
@@ -68,7 +68,7 @@ def test_migrations_are_idempotent_and_safe_to_rerun(tmp_path) -> None:
     _migrate(database)
 
     assert _migrate(database) == []
-    assert applied_versions(database) == [1, 2]
+    assert applied_versions(database) == [1, 2, 3]
 
     row = fetch_row(database, "legacy-42")
     assert row is not None
@@ -93,7 +93,7 @@ def test_unrecorded_migration_is_reapplied_without_data_loss(tmp_path) -> None:
     finally:
         connection.close()
 
-    assert _migrate(database) == [1, 2]
+    assert _migrate(database) == [1, 2, 3]
     row = fetch_row(database, "legacy-42")
     assert row is not None
     assert row["content"] == "conteúdo"
@@ -121,7 +121,7 @@ def test_repository_migrates_on_startup_and_reads_back_fields(tmp_path) -> None:
 
     asyncio.run(repo.index(_expanded_document()))
 
-    assert applied_versions(database) == [1, 2]
+    assert applied_versions(database) == [1, 2, 3]
     stored = asyncio.run(repo.get("doc-9"))
     assert stored is not None
     assert stored.correspondent == "Globex Indústria"
@@ -147,7 +147,7 @@ def test_reindex_after_migration_persists_expanded_fields(tmp_path) -> None:
 
     asyncio.run(repo.index(_expanded_document()))
 
-    assert applied_versions(database) == [1, 2]
+    assert applied_versions(database) == [1, 2, 3]
     stored = asyncio.run(repo.get("doc-9"))
     assert stored is not None
     assert stored.title == "Nota fiscal"
@@ -171,3 +171,73 @@ def test_search_matches_correspondent_and_document_type(tmp_path) -> None:
 
     assert [hit.document_id for hit in by_correspondent.hits] == ["doc-9"]
     assert [hit.document_id for hit in by_document_type.hits] == ["doc-9"]
+
+
+def _fts_rows(path) -> dict[int, tuple]:
+    connection = sqlite3.connect(path)
+    try:
+        return {
+            row[0]: row[1:]
+            for row in connection.execute(
+                "SELECT rowid, title, content, tags, correspondent, document_type "
+                "FROM search_fts"
+            )
+        }
+    finally:
+        connection.close()
+
+
+def test_fts_migration_backfills_existing_rows(tmp_path) -> None:
+    database = tmp_path / "legacy.db"
+    create_legacy_database(
+        database,
+        rows=[("legacy-42", "Contrato antigo", "conteúdo", ["fiscal", "rh"])],
+    )
+
+    _migrate(database)
+
+    assert list(_fts_rows(database).values()) == [
+        ("Contrato antigo", "conteúdo", "fiscal rh", "", "")
+    ]
+
+
+def test_fts_migration_rebuild_does_not_duplicate_rows(tmp_path) -> None:
+    database = tmp_path / "legacy.db"
+    create_legacy_database(database, rows=[("a", "Titulo", "corpo", [])])
+    _migrate(database)
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("DELETE FROM schema_migrations WHERE version = 3")
+        connection.commit()
+    finally:
+        connection.close()
+
+    assert _migrate(database) == [3]
+    assert len(_fts_rows(database)) == 1
+
+
+def test_index_and_delete_keep_the_fts_table_in_sync(tmp_path) -> None:
+    database = tmp_path / "search.db"
+    repo = SqliteSearchRepository(str(database))
+
+    asyncio.run(repo.index(_expanded_document()))
+    assert list(_fts_rows(database).values()) == [
+        (
+            "Nota fiscal",
+            "Compra de equipamento",
+            "financeiro",
+            "Globex Indústria",
+            "Fatura",
+        )
+    ]
+
+    updated = _expanded_document()
+    updated.title = "Nota revisada"
+    asyncio.run(repo.index(updated))
+    rows = list(_fts_rows(database).values())
+    assert len(rows) == 1
+    assert rows[0][0] == "Nota revisada"
+
+    assert asyncio.run(repo.delete("doc-9")) is True
+    assert _fts_rows(database) == {}
+    assert asyncio.run(repo.delete("doc-9")) is False

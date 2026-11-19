@@ -12,6 +12,7 @@ from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
 from search_service.domain.models import SearchPage
 from search_service.domain.models import TagRef
+from search_service.infrastructure.migrations import FTS_TABLE
 from search_service.infrastructure.migrations import run_migrations
 
 INDEX_COLUMNS = (
@@ -205,6 +206,24 @@ class SqliteSearchRepository(SearchIndexRepository):
                 """,
                 values,
             )
+            rowid = connection.execute(
+                "SELECT rowid FROM search_documents WHERE document_id = ?",
+                (doc.document_id,),
+            ).fetchone()[0]
+            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (rowid,))
+            connection.execute(
+                f"INSERT INTO {FTS_TABLE} "
+                "(rowid, title, content, tags, correspondent, document_type) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    rowid,
+                    doc.title,
+                    doc.content,
+                    " ".join(doc.tag_names),
+                    doc.correspondent or "",
+                    doc.document_type or "",
+                ),
+            )
 
     async def get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:
@@ -254,11 +273,18 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:
-            cursor = connection.execute(
+            row = connection.execute(
+                "SELECT rowid FROM search_documents WHERE document_id = ?",
+                (document_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (row[0],))
+            connection.execute(
                 "DELETE FROM search_documents WHERE document_id = ?",
                 (document_id,),
             )
-            return cursor.rowcount == 1
+            return True
 
     async def ping(self) -> bool:
         try:

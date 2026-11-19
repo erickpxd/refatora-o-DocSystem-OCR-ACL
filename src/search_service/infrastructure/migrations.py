@@ -90,9 +90,61 @@ def _expand_document_fields(connection: sqlite3.Connection) -> None:
     _normalize_tags(connection)
 
 
+FTS_TABLE = "search_fts"
+
+
+def _create_fts_index(connection: sqlite3.Connection) -> None:
+    """Migration 3: FTS5 index over the searchable fields, backfilled.
+
+    The table is derived data keyed by the ``rowid`` of ``search_documents``;
+    it is rebuilt from scratch here so the step is safe to re-run.
+    """
+    try:
+        connection.execute(
+            f"""
+            CREATE VIRTUAL TABLE IF NOT EXISTS {FTS_TABLE} USING fts5(
+                title, content, tags, correspondent, document_type,
+                tokenize = 'unicode61 remove_diacritics 2'
+            )
+            """
+        )
+    except sqlite3.OperationalError as error:
+        raise RuntimeError(
+            "SQLite was built without FTS5, which the search index requires"
+        ) from error
+    connection.execute(f"DELETE FROM {FTS_TABLE}")
+    rows = connection.execute(
+        "SELECT rowid, title, content, tags_json, correspondent, document_type "
+        "FROM search_documents"
+    ).fetchall()
+    for rowid, title, content, tags_json, correspondent, document_type in rows:
+        try:
+            stored = json.loads(tags_json)
+        except (TypeError, json.JSONDecodeError):
+            stored = []
+        names = [
+            _normalize_tag(tag)["name"]
+            for tag in (stored if isinstance(stored, list) else [])
+        ]
+        connection.execute(
+            f"INSERT INTO {FTS_TABLE} "
+            "(rowid, title, content, tags, correspondent, document_type) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                rowid,
+                title,
+                content,
+                " ".join(name for name in names if name),
+                correspondent or "",
+                document_type or "",
+            ),
+        )
+
+
 MIGRATIONS: tuple[tuple[int, Callable[[sqlite3.Connection], None]], ...] = (
     (1, _create_baseline_table),
     (2, _expand_document_fields),
+    (3, _create_fts_index),
 )
 
 
