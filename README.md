@@ -17,6 +17,76 @@ O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 - OpenAPI: `/openapi.json`
 - Saúde e storage: `/health`
 
+## API contract (OpenAPI)
+
+**The application is the single source of truth.** Routes, Pydantic models and
+their constraints define the contract; FastAPI serves it live at
+`/openapi.json` (and `/docs`), and [`openapi.yaml`](openapi.yaml) is that same
+document committed as a file for people and tools that prefer one. The file is
+**generated, never edited by hand**:
+
+```bash
+# change a route or model, then:
+make openapi          # regenerate openapi.yaml from the app
+make openapi-check    # fail if the committed file is stale (also part of `make check`)
+```
+
+What keeps the two from drifting (all run by the `pytest` CI job, so a red
+check blocks the merge):
+
+- `tests/test_openapi_contract.py`: the committed file must equal the app's
+  document exactly (any new, removed or changed path, method, security scheme,
+  status code or schema constraint fails with the path that differs), and the
+  intended contract is pinned as literals: the operation list with each
+  operation's status codes, the `bearerAuth` scheme, 401/503 on every protected
+  route, and every field limit. Regenerating the file therefore cannot silently
+  weaken a limit; that needs a deliberate test change.
+- `tests/test_openapi_behavior.py`: the running app is probed with the spec as
+  the script: every min/max (strings, arrays, numbers) at the limit and just
+  past it on every write path, every protected route with a missing, wrong and
+  unconfigured token, and every documented status must be reachable while no
+  undocumented status may be returned.
+
+### Responses and errors
+
+| Status | Where | Body |
+| --- | --- | --- |
+| `401` | every protected route: missing or wrong token | `{"detail": "..."}` |
+| `503` | every protected route: `SEARCH_SERVICE_TOKEN` not configured; `/health`: storage unavailable | `{"detail": "..."}`; the health body for `/health` |
+| `404` | `DELETE /index/{id}`: not indexed | `{"code": "document_not_found", "message": "..."}` |
+| `413` | `POST /index/bulk`: too many items (`batch_too_large`) or body too large (`payload_too_large`) | `{"code", "message"}` |
+| `422` | any request with an invalid parameter or body (FastAPI validation) | `{"detail": [{"loc", "msg", "type"}, ...]}` |
+
+Authentication is decided before validation, so a request without a valid token
+gets `401`/`503` even when it is also malformed. In a bulk request an invalid
+*item* is not a `422`: it comes back `failed` with a `reason` inside the `200`
+response.
+
+### Field limits
+
+Enforced by the app and published in `openapi.yaml`:
+
+| Field | Limit |
+| --- | --- |
+| `document_id` (body, path) | 1 to 128 characters |
+| `title` | 1 to 512 characters |
+| `content` | at most 5,000,000 characters (was unbounded) |
+| `tags` (body) | at most 100; a structured tag `name` is 1 to 128 characters |
+| `correspondent`, `document_type` | at most 256 characters |
+| `created` | at most 32 characters |
+| `added`, `modified` | at most 64 characters |
+| event `version` / `event_id` | 1 to 64 / at most 128 characters |
+| query `q` | 1 to 512 characters (was unbounded above) |
+| query `tags` filter | at most 50 values of at most 128 characters (was unbounded) |
+| query `limit` / `offset` | `1..100` (default 10) / `>= 0` (default 0) |
+| reconcile `limit` / `after` | `1..1000` (default 500) / at most 128 characters |
+| bulk `documents` | at least 1; at most `SEARCH_BULK_MAX_ITEMS` (default 500) |
+| bulk request body | at most `SEARCH_BULK_MAX_BYTES` (default 10 MiB) |
+
+The two bulk caps are runtime settings, so the spec states their variable names
+and defaults (`x-max-items-env`, `x-max-items-default`, and the operation
+description) instead of a fixed `maxItems`; the tests check the defaults.
+
 ## Index schema
 
 `POST /api/v1/search/index` stores the Paperless fields the monolith needs for
@@ -184,8 +254,9 @@ socket (`tests/test_live_sync_scenario.py`).
 ## Query contract
 
 `GET /api/v1/search/query` accepts the free-text `q` plus optional filters.
-Every parameter, default and enum is declared in `openapi.yaml` and pinned by
-the contract tests in `tests/test_openapi_contract.py`.
+Every parameter, default and enum is declared in `openapi.yaml` (generated from
+the app, see [API contract](#api-contract-openapi)) and pinned by the contract
+tests in `tests/test_openapi_contract.py`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |

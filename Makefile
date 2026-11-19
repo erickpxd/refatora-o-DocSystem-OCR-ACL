@@ -1,4 +1,4 @@
-.PHONY: build test lint typecheck unit check
+.PHONY: build test lint typecheck unit check openapi openapi-check
 
 IMAGE := paperless-search-service:local
 TEST_IMAGE := paperless-search-service-test:local
@@ -22,4 +22,11 @@ typecheck:
 unit:
 	python -m pytest -q
 
-check: lint typecheck unit
+check: lint typecheck openapi-check unit
+
+# openapi.yaml is generated from the FastAPI app (never edit it by hand).
+openapi:
+	PYTHONPATH=src python scripts/export_openapi.py
+
+openapi-check:
+	PYTHONPATH=src python scripts/export_openapi.py --check

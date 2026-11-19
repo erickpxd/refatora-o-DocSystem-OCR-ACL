@@ -24,7 +24,7 @@ lint            test            build
 | --- | --- | --- | --- |
 | lint | `ruff` | `ruff check .` (pycodestyle, pyflakes, isort, pyupgrade, bugbear) and `ruff format --check .` | a lint finding, or a file that `ruff format` would change |
 | lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
-| test | `pytest` | the whole suite, including the OpenAPI contract tests, on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
+| test | `pytest` | the whole suite, including the OpenAPI contract and behaviour tests (they fail when `openapi.yaml` is stale or a limit/status/auth outcome drifts), on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
 | build | `compose-config` | `docker compose config` | an invalid compose file. This repository has no compose file today, so the job is skipped until one is added |
 | build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
@@ -44,7 +44,8 @@ pip install -r requirements.txt -r requirements-test.txt -r requirements-lint.tx
 make lint        # ruff check + ruff format --check
 make typecheck   # mypy --strict on src/
 make unit        # pytest
-make check       # all three
+make openapi-check  # openapi.yaml matches the app (`make openapi` regenerates it)
+make check       # lint + typecheck + openapi-check + unit
 make test        # Docker: production image + the suite inside it
 ```
 

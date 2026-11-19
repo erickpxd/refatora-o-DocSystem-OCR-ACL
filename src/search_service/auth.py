@@ -12,7 +12,15 @@ from fastapi.security import HTTPBearer
 
 from search_service.config import Settings
 
-bearer = HTTPBearer(auto_error=False)
+# The scheme name appears in the OpenAPI document (components.securitySchemes).
+bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="bearerAuth",
+    description=(
+        "Service token shared with the monolith (SEARCH_SERVICE_TOKEN), sent as "
+        "`Authorization: Bearer <token>`."
+    ),
+)
 
 
 def require_service_token(

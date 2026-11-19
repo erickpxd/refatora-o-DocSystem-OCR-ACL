@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from search_service.config import Settings
 from search_service.interfaces.limits import BodySizeLimitMiddleware
@@ -12,12 +13,28 @@ from search_service.interfaces.routes import router
 
 app = FastAPI(
     title="Search Service",
-    version="1.6.0",
+    version="1.7.0",
     description="Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).",
+    servers=[{"url": "http://search-service:8002"}],
 )
 
 
-@app.get("/health", response_model=None)
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+    storage: str
+
+
+@app.get(
+    "/health",
+    response_model=None,
+    summary="Healthcheck do serviço",
+    description="Unauthenticated liveness and storage check used by the container.",
+    responses={
+        200: {"model": HealthResponse, "description": "Serviço operacional"},
+        503: {"model": HealthResponse, "description": "Storage indisponível"},
+    },
+)
 async def health() -> dict[str, str] | JSONResponse:
     if not await repo.ping():
         return JSONResponse(
