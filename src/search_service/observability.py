@@ -39,6 +39,7 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qsl
 
+from opentelemetry import trace
 from starlette.types import ASGIApp
 from starlette.types import Message
 from starlette.types import Receive
@@ -193,10 +194,29 @@ class RequestLoggingMiddleware:
             return
 
         context = build_context(dict(scope["headers"]))
+        # With tracing on, the server span (started by the tracing middleware just
+        # outside this one) is the source of truth: logs, the audit event and the
+        # response header then name the span the collector will show.
+        span = trace.get_current_span()
+        span_context = span.get_span_context()
+        recording = span.is_recording() and span_context.is_valid
+        if recording:
+            context = RequestContext(
+                context.request_id,
+                trace.format_trace_id(span_context.trace_id),
+                "01" if span_context.trace_flags.sampled else "00",
+                context.parent_span_id,
+            )
         token = request_context.set(context)
         started = time.monotonic()
         state: dict[str, Any] = {"status": 500, "started": False, "body": b""}
-        span_id = secrets.token_hex(8)
+        span_id = (
+            trace.format_span_id(span_context.span_id)
+            if recording
+            else secrets.token_hex(8)
+        )
+        if recording:
+            span.set_attribute("search.request_id", context.request_id)
 
         async def send_correlated(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -232,7 +252,9 @@ class RequestLoggingMiddleware:
                 )
             try:
                 await self.app(scope, receive, send_correlated)
-            except Exception:
+            except Exception as error:
+                if recording:
+                    span.record_exception(error)
                 logger.exception(
                     "unhandled error while serving the request",
                     extra={"fields": {"error_code": "internal_error"}},

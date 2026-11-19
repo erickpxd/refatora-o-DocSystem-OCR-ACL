@@ -82,8 +82,8 @@ hadolint:
   script:
     - hadolint Dockerfile Dockerfile.test
 
-# Both Compose files must resolve with the documented defaults: the required
-# secrets come from .env.example, and the debug override is layered on top.
+# The Compose files must resolve with the documented defaults: the required
+# secrets come from .env.example, and each override is layered on top.
 compose-config:
   stage: build
   image:
@@ -92,6 +92,7 @@ compose-config:
   script:
     - docker compose --env-file .env.example config --quiet
     - docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.debug.yml config --quiet
+    - docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.tracing.yml config --quiet
 
 build-image:
   stage: build

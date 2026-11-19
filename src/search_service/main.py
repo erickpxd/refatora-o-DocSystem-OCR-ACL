@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
+from search_service import tracing
 from search_service.audit import AuditMiddleware
 from search_service.auth import PROBLEM_MEDIA_TYPE
 from search_service.auth import ServiceAuthError
@@ -70,6 +71,7 @@ def startup_summary(settings: Settings) -> dict[str, Any]:
             "token_requests": settings.rate_limit_token_requests,
             "ip_requests": settings.rate_limit_ip_requests,
         },
+        "tracing": tracing.summary(),
         "audit": {
             "enabled": settings.audit_enabled,
             "read_sample_rate": settings.audit_read_sample_rate,
@@ -89,13 +91,18 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "write; set SEARCH_SERVICE_READ_TOKEN and SEARCH_SERVICE_WRITE_TOKEN "
             "to separate them"
         )
-    yield
+    try:
+        yield
+    finally:
+        tracing.flush()
 
 
+VERSION = "1.8.0"
+tracing.configure(VERSION)
 app = FastAPI(
     lifespan=lifespan,
     title="Search Service",
-    version="1.8.0",
+    version=VERSION,
     description="Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).",
     servers=[{"url": "http://search-service:8002"}],
 )
@@ -244,6 +251,8 @@ app.add_middleware(IPRateLimitMiddleware)
 app.add_middleware(AuditMiddleware)
 # Outermost: correlation ids, response headers and the access line.
 app.add_middleware(RequestLoggingMiddleware)
+# Outside the logging layer: starts the server span the logging layer reads.
+app.add_middleware(tracing.TracingMiddleware)
 # Outermost of all: it counts what every layer below answered, 500s included.
 app.add_middleware(MetricsMiddleware)
 app.include_router(router)

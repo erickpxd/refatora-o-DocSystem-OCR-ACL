@@ -49,6 +49,12 @@ services:
       SEARCH_AUDIT_READ_SAMPLE_RATE: ${SEARCH_AUDIT_READ_SAMPLE_RATE:-}
       SEARCH_AUDIT_MAX_DOCUMENT_IDS: ${SEARCH_AUDIT_MAX_DOCUMENT_IDS:-}
       SEARCH_METRICS_ENABLED: ${SEARCH_METRICS_ENABLED:-}
+      # OpenTelemetry tracing is off until an endpoint is set (see
+      # docker-compose.tracing.yml for a Jaeger setup).
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-}
 
     volumes:
       - searchdata:/data

@@ -44,6 +44,7 @@ from datetime import UTC
 from datetime import datetime
 from typing import Any
 
+from opentelemetry import trace
 from starlette.types import ASGIApp
 from starlette.types import Message
 from starlette.types import Receive
@@ -194,7 +195,26 @@ class AuditMiddleware:
         finally:
             current.reset(token)
             if audited:
+                self._annotate_span(action, status, context)
                 self._emit(scope, headers, context, action, status, started)
+
+    @staticmethod
+    def _annotate_span(action: str, status: int, context: AuditContext) -> None:
+        """Identifiers and counts on the request span (never content or secrets)."""
+        span = trace.get_current_span()
+        if not span.is_recording():
+            return
+        span.set_attribute("search.action", action)
+        span.set_attribute("search.outcome", outcome_for(status))
+        count = (
+            context.document_count
+            if context.document_count is not None
+            else len(context.document_ids)
+        )
+        if count:
+            span.set_attribute("search.document_count", count)
+        if len(context.document_ids) == 1:
+            span.set_attribute("search.document_id", context.document_ids[0])
 
     @staticmethod
     def _emit(

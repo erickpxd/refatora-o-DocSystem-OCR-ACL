@@ -35,3 +35,4 @@ openapi-check:
 compose-check:
 	docker compose --env-file .env.example config --quiet
 	docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.debug.yml config --quiet
+	docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.tracing.yml config --quiet
