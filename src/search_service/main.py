@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
@@ -27,6 +28,9 @@ from search_service.interfaces.routes import MAX_QUERY_CHARS
 from search_service.interfaces.routes import MAX_QUERY_TERMS
 from search_service.interfaces.routes import repo
 from search_service.interfaces.routes import router
+from search_service.metrics import CONTENT_TYPE as METRICS_CONTENT_TYPE
+from search_service.metrics import MetricsMiddleware
+from search_service.metrics import render as render_metrics
 from search_service.observability import RequestLoggingMiddleware
 from search_service.observability import configure_logging
 from search_service.rate_limit import IPRateLimitMiddleware
@@ -175,6 +179,41 @@ def openapi() -> dict[str, Any]:
 
 app.openapi = openapi  # type: ignore[method-assign]
 
+
+@app.get(
+    "/metrics",
+    response_model=None,
+    response_class=Response,
+    summary="Métricas Prometheus",
+    description=(
+        "Prometheus text exposition format: request counts and durations by route "
+        "template, index operations by outcome, matches per query, the storage "
+        "ping and process metrics. Unauthenticated, like /health: keep it on the "
+        "internal network. SEARCH_METRICS_ENABLED=false turns it into a 404."
+    ),
+    responses={
+        200: {
+            "description": "Prometheus text format (version 0.0.4).",
+            "content": {METRICS_CONTENT_TYPE: {"schema": {"type": "string"}}},
+        },
+        404: {
+            "description": "Metrics are disabled (SEARCH_METRICS_ENABLED=false).",
+            "content": {"application/json": {"schema": {"type": "object"}}},
+        },
+    },
+)
+async def metrics_endpoint() -> Response:
+    if not Settings.from_env().metrics_enabled:
+        return JSONResponse(
+            status_code=404,
+            content={"code": "metrics_disabled", "message": "Métricas desativadas."},
+        )
+    return Response(
+        render_metrics(await repo.ping(), app.version),
+        media_type=METRICS_CONTENT_TYPE,
+    )
+
+
 # Fail fast on invalid limit settings instead of on the first bulk request.
 Settings.from_env()
 
@@ -205,4 +244,6 @@ app.add_middleware(IPRateLimitMiddleware)
 app.add_middleware(AuditMiddleware)
 # Outermost: correlation ids, response headers and the access line.
 app.add_middleware(RequestLoggingMiddleware)
+# Outermost of all: it counts what every layer below answered, 500s included.
+app.add_middleware(MetricsMiddleware)
 app.include_router(router)

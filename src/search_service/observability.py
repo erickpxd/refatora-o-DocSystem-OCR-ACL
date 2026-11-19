@@ -178,7 +178,7 @@ def _level_for(status: int, path: str) -> int:
         return logging.ERROR
     if status >= 400:
         return logging.WARNING
-    return logging.DEBUG if path == "/health" else logging.INFO
+    return logging.DEBUG if path in ("/health", "/metrics") else logging.INFO
 
 
 class RequestLoggingMiddleware:

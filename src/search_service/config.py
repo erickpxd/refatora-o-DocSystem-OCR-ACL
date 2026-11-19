@@ -103,6 +103,7 @@ class Settings:
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
     log_level: str = DEFAULT_LOG_LEVEL
+    metrics_enabled: bool = True
     audit_enabled: bool = True
     audit_read_sample_rate: float = DEFAULT_AUDIT_READ_SAMPLE_RATE
     audit_max_document_ids: int = DEFAULT_AUDIT_MAX_DOCUMENT_IDS
@@ -135,6 +136,7 @@ class Settings:
             log_level=_log_level_from_env(
                 "SEARCH_SERVICE_LOG_LEVEL", DEFAULT_LOG_LEVEL
             ),
+            metrics_enabled=_bool_from_env("SEARCH_METRICS_ENABLED", True),
             audit_enabled=_bool_from_env("SEARCH_AUDIT_ENABLED", True),
             audit_read_sample_rate=_rate_from_env(
                 "SEARCH_AUDIT_READ_SAMPLE_RATE", DEFAULT_AUDIT_READ_SAMPLE_RATE
