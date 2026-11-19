@@ -12,6 +12,7 @@ from fastapi import Path
 from fastapi import Query
 from fastapi import Response
 from fastapi import Security
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from pydantic import Field
@@ -30,7 +31,10 @@ from search_service.auth import WRITE_SCOPE
 from search_service.auth import require_service_token
 from search_service.config import DEFAULT_BULK_MAX_BYTES
 from search_service.config import DEFAULT_BULK_MAX_ITEMS
+from search_service.config import DEFAULT_MAX_BODY_BYTES
+from search_service.config import DEFAULT_MAX_QUERY_STRING_BYTES
 from search_service.config import Settings
+from search_service.domain.highlight import query_terms
 from search_service.domain.highlight import render_html
 from search_service.domain.models import ChangeEvent
 from search_service.domain.models import SearchDocument
@@ -45,6 +49,7 @@ MAX_QUERY_CHARS = 512
 MAX_TAG_FILTER_VALUES = 50
 MAX_TAG_FILTER_CHARS = 128
 MAX_DOCUMENT_ID_CHARS = 128
+MAX_QUERY_TERMS = 32
 
 
 class ProblemDetails(BaseModel):
@@ -111,6 +116,11 @@ Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
 a tag by id (numeric) or by name (case-insensitive). Date bounds are inclusive
 and mirror the monolith `created__date__gte` / `created__date__lte`; documents
 without a `created` date are excluded by any date filter.
+
+The text `q` is limited to 512 characters and 32 distinct terms (a longer one
+is a `422`), and the whole query string to `SEARCH_MAX_QUERY_STRING_BYTES`
+(`414`), so a single request cannot make the engine evaluate an arbitrarily
+large expression.
 
 Results are ordered by `score` descending, then `document_id` ascending, so
 the order is stable and `offset`/`limit` pages never repeat or skip a row.
@@ -439,9 +449,32 @@ class ErrorResponse(BaseModel):
     message: str
 
 
+# Raised by middleware before routing, so every protected route can answer it.
+router.responses[414] = {
+    "model": ErrorResponse,
+    "description": (
+        "The query string is longer than SEARCH_MAX_QUERY_STRING_BYTES "
+        f"(default {DEFAULT_MAX_QUERY_STRING_BYTES} bytes); code "
+        "query_string_too_long."
+    ),
+}
+
+BODY_TOO_LARGE: dict[int | str, dict[str, Any]] = {
+    413: {
+        "model": ErrorResponse,
+        "description": (
+            "The request body is larger than SEARCH_MAX_BODY_BYTES "
+            f"(default {DEFAULT_MAX_BODY_BYTES} bytes); code payload_too_large. "
+            "Nothing is read past the limit and nothing is written."
+        ),
+    }
+}
+
+
 @router.post(
     "/api/v1/search/index",
     dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    responses=BODY_TOO_LARGE,
     response_model=IndexResponse,
     summary="Indexa um documento para busca textual",
 )
@@ -464,6 +497,7 @@ def _describe_validation_error(error: ValidationError) -> str:
 @router.post(
     "/api/v1/search/events",
     dependencies=[Security(require_service_token, scopes=[WRITE_SCOPE])],
+    responses=BODY_TOO_LARGE,
     response_model=ChangeEventResponse,
     summary="Recebe um evento de mudança de documento do monólito",
     description=EVENTS_DESCRIPTION,
@@ -729,6 +763,17 @@ async def query_documents(
         ),
     ] = False,
 ) -> SearchResponse:
+    if len(query_terms(q)) > MAX_QUERY_TERMS:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "too_long",
+                    "loc": ("query", "q"),
+                    "msg": f"q has more than {MAX_QUERY_TERMS} distinct terms",
+                    "input": q,
+                }
+            ]
+        )
     use_case = QueryDocumentsUseCase(repo)
     filters = SearchFilters(
         tags=_split_tag_values(tags),

@@ -20,26 +20,30 @@ class BodySizeLimitMiddleware:
     ``Content-Length`` over the limit is rejected before reading anything; for
     chunked bodies the bytes are counted as they arrive and the request is cut
     off as soon as the limit is crossed. The limit is read per request so it
-    follows the environment.
+    follows the environment. ``path=None`` guards every path (minus ``exclude``)
+    and ``method=None`` every method.
     """
 
     def __init__(
         self,
         app: ASGIApp,
-        path: str,
+        path: str | None,
         max_bytes: Callable[[], int],
-        method: str = "POST",
+        method: str | None = "POST",
+        exclude: tuple[str, ...] = (),
     ) -> None:
         self.app = app
         self.path = path
         self.max_bytes = max_bytes
         self.method = method
+        self.exclude = exclude
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
-            or scope["path"] != self.path
-            or scope["method"] != self.method
+            or (self.path is not None and scope["path"] != self.path)
+            or scope["path"] in self.exclude
+            or (self.method is not None and scope["method"] != self.method)
         ):
             await self.app(scope, receive, send)
             return
@@ -89,3 +93,30 @@ class BodySizeLimitMiddleware:
             },
         )
         await response(scope, receive, send)
+
+
+class QueryStringLimitMiddleware:
+    """Answers 414 when the query string is longer than the byte limit.
+
+    The raw query string is what a client controls on a GET, so it is cut off
+    before routing, authentication and validation spend any time on it.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: Callable[[], int]) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            limit = self.max_bytes()
+            if len(scope.get("query_string", b"")) > limit:
+                response = JSONResponse(
+                    status_code=414,
+                    content={
+                        "code": "query_string_too_long",
+                        "message": f"A query string excede {limit} bytes.",
+                    },
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

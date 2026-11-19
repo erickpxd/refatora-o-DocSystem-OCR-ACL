@@ -7,6 +7,11 @@ from dataclasses import dataclass
 
 DEFAULT_BULK_MAX_ITEMS = 500
 DEFAULT_BULK_MAX_BYTES = 10 * 1024 * 1024
+# Every other request body: one document of up to 5,000,000 characters fits, and
+# it matches the 10 MiB upload cap of the monolith's OCR ACL.
+DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024
+# Request line target (path + query string) of any request.
+DEFAULT_MAX_QUERY_STRING_BYTES = 16 * 1024
 
 
 def _positive_int_from_env(name: str, default: int) -> int:
@@ -45,6 +50,9 @@ class Settings:
     # request body size in bytes.
     bulk_max_items: int = DEFAULT_BULK_MAX_ITEMS
     bulk_max_bytes: int = DEFAULT_BULK_MAX_BYTES
+    # Body cap of every route except bulk, and the query string cap of all routes.
+    max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
+    max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -60,5 +68,11 @@ class Settings:
             ),
             bulk_max_bytes=_positive_int_from_env(
                 "SEARCH_BULK_MAX_BYTES", DEFAULT_BULK_MAX_BYTES
+            ),
+            max_body_bytes=_positive_int_from_env(
+                "SEARCH_MAX_BODY_BYTES", DEFAULT_MAX_BODY_BYTES
+            ),
+            max_query_string_bytes=_positive_int_from_env(
+                "SEARCH_MAX_QUERY_STRING_BYTES", DEFAULT_MAX_QUERY_STRING_BYTES
             ),
         )
