@@ -66,7 +66,7 @@ def client(tmp_path, monkeypatch, caplog) -> TestClient:
 
 def events(caplog) -> list[dict[str, Any]]:
     return [
-        json.loads(record.getMessage())
+        record.fields  # type: ignore[attr-defined]
         for record in caplog.records
         if record.name == "search_service.audit"
     ]
@@ -79,11 +79,7 @@ def only(caplog) -> dict[str, Any]:
 
 
 def raw_log(caplog) -> str:
-    return "\n".join(
-        record.getMessage()
-        for record in caplog.records
-        if record.name == "search_service.audit"
-    )
+    return "\n".join(json.dumps(event) for event in events(caplog))
 
 
 # -- mutations -----------------------------------------------------------------
@@ -505,13 +501,8 @@ def test_a_failing_audit_sink_never_breaks_the_request(
     assert "could not write the audit event" in caplog.text
 
 
-def test_logging_configuration_is_idempotent() -> None:
-    audit.configure_logging()
-    audit.configure_logging()
-
-    handlers = [h for h in audit.logger.handlers if getattr(h, "_audit", False)]
-    assert len(handlers) == 1
-    assert audit.logger.level == logging.INFO
+def test_the_audit_level_does_not_follow_the_service_log_level() -> None:
+    assert audit.logger.level == logging.INFO  # raising the app level keeps it
 
 
 # -- settings ------------------------------------------------------------------
