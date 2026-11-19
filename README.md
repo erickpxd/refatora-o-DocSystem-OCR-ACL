@@ -1,5 +1,8 @@
 # Search Service
 
+[![pipeline main](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/badges/main/pipeline.svg?key_text=main)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/-/pipelines?ref=main)
+[![pipeline develop](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/badges/develop/pipeline.svg?key_text=develop)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/-/pipelines?ref=develop)
+
 Fundação independente da fase 2. A API autentica indexação e consulta com
 Bearer token e persiste documentos em um banco SQLite pertencente ao serviço.
 O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
@@ -171,6 +174,15 @@ curl -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
   "http://localhost:8002/api/v1/search/query?q=contrato&tags=fiscal&tags_match=all&correspondent=Globex&created_after=2026-01-01&created_before=2026-12-31&title_only=false&limit=10&offset=0"
 ```
 
+## Continuous integration
+
+Every push and merge request runs the GitLab pipeline in
+[`.gitlab-ci.yml`](.gitlab-ci.yml): lint (`ruff`), strict type-check (`mypy`),
+the test suite (`pytest`), and the Docker build with a health smoke test.
+Merge requests are merged only with a green pipeline. The stages, the merge
+rule and how to reproduce each job locally (`make check`, `make test`) are in
+[`docs/ci.md`](docs/ci.md).
+
 ## Execução independente
 
 ```bash
@@ -182,7 +194,7 @@ docker run --rm -p 8002:8002 \
 ```
 
 Execute `make test` para validar autenticação, OpenAPI e persistência no Python
-3.12. A integração da SPA/Gateway do Paperless com esses endpoints ainda
+3.12 (a mesma verificação roda na pipeline; veja [`docs/ci.md`](docs/ci.md)). A integração da SPA/Gateway do Paperless com esses endpoints ainda
 pertence à fase 2 e fica no repositório `capstone-paperless-ngx`.
 
 ## Laboratório 7 — idempotência e rollback

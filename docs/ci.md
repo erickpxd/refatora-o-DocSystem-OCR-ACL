@@ -1,0 +1,93 @@
+# Continuous integration
+
+The pipeline lives in [`.gitlab-ci.yml`](../.gitlab-ci.yml) and has three
+stages. A stage starts only when the previous one passed, so a lint failure
+stops the pipeline before any Docker work is done.
+
+```
+lint            test            build
+ ├─ ruff         └─ pytest        ├─ hadolint
+ └─ mypy                          ├─ compose-config   (only if a compose file exists)
+                                  └─ image
+```
+
+## When it runs
+
+- on every push to a branch;
+- on merge requests (a branch with an open merge request gets only the merge
+  request pipeline, so the same commit is not tested twice);
+- on tags.
+
+## Jobs
+
+| Stage | Job | What it checks | Fails when |
+| --- | --- | --- | --- |
+| lint | `ruff` | `ruff check .` (pycodestyle, pyflakes, isort, pyupgrade, bugbear) and `ruff format --check .` | a lint finding, or a file that `ruff format` would change |
+| lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
+| test | `pytest` | the whole suite, including the OpenAPI contract tests, on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
+| build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
+| build | `compose-config` | `docker compose config` | an invalid compose file. This repository has no compose file today, so the job is skipped until one is added |
+| build | `image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
+
+Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and
+`hadolint:v2.12.0` images) so a new release cannot turn the pipeline red on its
+own. Bump them in a normal merge request.
+
+The `image` job uses Docker-in-Docker, so the GitLab runner must allow it
+(privileged executor; the shared GitLab.com runners do).
+
+## Reproduce it locally
+
+```bash
+pip install -r requirements.txt -r requirements-test.txt -r requirements-lint.txt
+
+make lint        # ruff check + ruff format --check
+make typecheck   # mypy --strict on src/
+make unit        # pytest
+make check       # all three
+make test        # Docker: production image + the suite inside it
+```
+
+To fix lint findings automatically: `ruff check --fix . && ruff format .`.
+
+## Merge rule: red pipelines do not merge
+
+A job file cannot enforce this, so it is a project setting plus a team rule.
+Maintainers configure it once under the GitLab project:
+
+1. **Settings → Merge requests → Merge checks**: enable **Pipelines must
+   succeed**. A failing `ruff`, `mypy`, `pytest`, `hadolint` or `image` job
+   then disables the Merge button.
+2. **Settings → Repository → Protected branches**: protect `main` and
+   `develop`, with *Allowed to push and merge* set to **No one** for pushes
+   and **Developers + Maintainers** for merges, so changes only enter through a
+   merge request.
+
+Team rule: a merge request is merged only with a green pipeline. Fix the
+cause of a red job instead of re-running it until it passes. For an
+infrastructure failure (runner or registry outage), retry the job and say so in
+the merge request.
+
+## Pipeline status
+
+The badges in the [README](../README.md) show the latest pipeline of `main` and
+`develop`; the full history is under **Build → Pipelines** in GitLab.
+
+## Runtime
+
+Replayed locally with the exact job scripts (Python 3.12 container, warm Docker
+cache): `ruff` + `mypy` + `pytest` took about 35 s including `pip install`, and
+the `image` job about 30 s. A cold runner also pays for pulling base images and
+installing dependencies, so the expected total is **3 to 5 minutes**. Every job
+has a 10 minute `timeout`, and there are no load tests in the pipeline, which
+keeps it well inside the budget for a sprint demo. The pip cache is keyed on the
+requirements files to keep repeat runs short.
+
+These timings were measured outside GitLab; the first pipeline on a real runner
+will show the actual figures.
+
+## Not in the pipeline (yet)
+
+- Pushing the image to the GitLab Container Registry on `main`/`develop`.
+- Coverage reporting (needs `pytest-cov` and a coverage regex).
+- Load or latency checks: `benchmarks/bench_query.py` is run by hand.
