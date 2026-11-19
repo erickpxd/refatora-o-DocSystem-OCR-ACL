@@ -20,7 +20,9 @@ def require_service_token(
 ) -> None:
     configured_token = Settings.from_env().api_token
     if not configured_token:
-        raise HTTPException(status_code=503, detail="Search Service sem token configurado.")
+        raise HTTPException(
+            status_code=503, detail="Search Service sem token configurado."
+        )
     supplied_token = credentials.credentials if credentials else ""
     if not hmac.compare_digest(supplied_token, configured_token):
         raise HTTPException(status_code=401, detail="Token ausente ou inválido.")

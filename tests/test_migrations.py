@@ -7,7 +7,6 @@ from legacy_db import applied_versions
 from legacy_db import column_names
 from legacy_db import create_legacy_database
 from legacy_db import fetch_row
-
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import TagRef
 from search_service.infrastructure.migrations import run_migrations

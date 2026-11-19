@@ -151,8 +151,7 @@ MIGRATIONS: tuple[tuple[int, Callable[[sqlite3.Connection], None]], ...] = (
 def applied_versions(connection: sqlite3.Connection) -> set[int]:
     """Versions already recorded as applied (empty before the first run)."""
     return {
-        row[0]
-        for row in connection.execute("SELECT version FROM schema_migrations")
+        row[0] for row in connection.execute("SELECT version FROM schema_migrations")
     }
 
 

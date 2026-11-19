@@ -33,10 +33,12 @@ class Settings:
     bulk_max_bytes: int = DEFAULT_BULK_MAX_BYTES
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         return cls(
             api_token=os.getenv("SEARCH_SERVICE_TOKEN", ""),
-            database_path=os.getenv("SEARCH_SERVICE_DB_PATH", "/tmp/paperless-search/search.db"),
+            database_path=os.getenv(
+                "SEARCH_SERVICE_DB_PATH", "/tmp/paperless-search/search.db"
+            ),
             bulk_max_items=_positive_int_from_env(
                 "SEARCH_BULK_MAX_ITEMS", DEFAULT_BULK_MAX_ITEMS
             ),

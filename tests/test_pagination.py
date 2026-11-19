@@ -122,11 +122,12 @@ def test_page_boundaries(client: TestClient) -> None:
         "doc-01",
     ]
     # Last full page and the partial page that follows it.
-    assert ids(search(client, q="paginado", limit=10, offset=10)) == (
-        EXPECTED_ORDER[10:20]
+    assert (
+        ids(search(client, q="paginado", limit=10, offset=10))
+        == (EXPECTED_ORDER[10:20])
     )
-    assert ids(search(client, q="paginado", limit=10, offset=20)) == (
-        EXPECTED_ORDER[20:]
+    assert (
+        ids(search(client, q="paginado", limit=10, offset=20)) == (EXPECTED_ORDER[20:])
     )
     # The very last row on its own.
     assert ids(search(client, q="paginado", limit=1, offset=total - 1)) == [

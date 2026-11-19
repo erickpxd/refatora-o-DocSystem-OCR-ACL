@@ -1,0 +1,27 @@
+# Tooling configuration only; the service is deployed from the Dockerfile and is
+# not published as a package.
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear.
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.ruff.lint.isort]
+# The codebase imports one name per line.
+force-single-line = true
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+packages = ["search_service"]
+
+[tool.pytest.ini_options]
+# Lets a bare `pytest` run from the repository root, like the CI job does.
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]

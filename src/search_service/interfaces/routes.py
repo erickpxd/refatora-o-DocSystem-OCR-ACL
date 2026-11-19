@@ -318,7 +318,10 @@ async def delete_document(document_id: str) -> Response:
     if not await repo.delete(document_id):
         return JSONResponse(
             status_code=404,
-            content={"code": "document_not_found", "message": "Documento não indexado."},
+            content={
+                "code": "document_not_found",
+                "message": "Documento não indexado.",
+            },
         )
     return Response(status_code=204)
 
@@ -444,9 +447,7 @@ async def query_documents(
         created_before=created_before,
         title_only=title_only,
     )
-    page = await use_case.execute(
-        q, limit=limit, filters=filters, offset=offset
-    )
+    page = await use_case.execute(q, limit=limit, filters=filters, offset=offset)
     results = [
         SearchResult(
             document_id=hit.document_id,
@@ -455,9 +456,7 @@ async def query_documents(
             snippet=hit.snippet,
             highlights=Highlights(
                 title=[HighlightRange(start=s, end=e) for s, e in hit.title_ranges],
-                snippet=[
-                    HighlightRange(start=s, end=e) for s, e in hit.snippet_ranges
-                ],
+                snippet=[HighlightRange(start=s, end=e) for s, e in hit.snippet_ranges],
             ),
             title_html=render_html(hit.title, hit.title_ranges),
             snippet_html=render_html(hit.snippet, hit.snippet_ranges),
