@@ -4,8 +4,8 @@
 #
 # lint   ruff (lint rules + formatting) and mypy --strict on src/
 # test   pytest on Python 3.12, the same runtime as the production image
-# build  Dockerfile lint, compose validation (when a compose file exists) and
-#        the production image build with a health smoke test and `make test`
+# build  Dockerfile lint, Compose validation (`make compose-check`) and the
+#        production image build with a health smoke test and `make test`
 #
 # Typical runtime is 3-5 minutes, dominated by the Docker builds. See
 # docs/ci.md for the stage reference and the merge rules.
@@ -82,20 +82,16 @@ hadolint:
   script:
     - hadolint Dockerfile Dockerfile.test
 
-# Only runs once the repository has a compose file.
+# Both Compose files must resolve with the documented defaults: the required
+# secrets come from .env.example, and the debug override is layered on top.
 compose-config:
   stage: build
   image:
     name: docker:27.5.1
     entrypoint: [""]
-  rules:
-    - exists:
-        - compose.yaml
-        - compose.yml
-        - docker-compose.yaml
-        - docker-compose.yml
   script:
-    - docker compose config --quiet
+    - docker compose --env-file .env.example config --quiet
+    - docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.debug.yml config --quiet
 
 build-image:
   stage: build

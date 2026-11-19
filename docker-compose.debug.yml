@@ -1,0 +1,19 @@
+# Optional override for debugging from the host:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+#   curl http://127.0.0.1:8002/health
+#
+# It publishes the service on the loopback interface only, through a second,
+# non-internal network (an internal network cannot publish ports). Do not use it
+# in production and never bind it to 0.0.0.0.
+
+services:
+  search-service:
+    ports:
+      - "127.0.0.1:${SEARCH_SERVICE_DEBUG_PORT:-8002}:8002"
+    networks:
+      - backend
+      - debug
+
+networks:
+  debug: {}
