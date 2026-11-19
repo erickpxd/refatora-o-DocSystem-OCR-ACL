@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Search Service API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     Microsserviço persistente de Indexação e Busca desacoplado do monólito
     Paperless-ngx (fundação da Fase 2 do Strangler Fig).
@@ -50,6 +50,48 @@ paths:
           description: Payload inválido
         "401":
           description: Não autorizado
+  /api/v1/search/index/bulk:
+    post:
+      summary: Indexa vários documentos em um único lote
+      description: |
+        Upserts up to `SEARCH_BULK_MAX_ITEMS` documents in one transaction and reports
+        the outcome of each item, in request order. Every item behaves exactly like
+        `POST /api/v1/search/index`, so re-sending a batch is idempotent.
+
+        A single bad item never aborts the batch: it is reported with
+        `status: "failed"` and a `reason`, and the remaining items are written. The
+        response is `200` whenever the batch was processed, even if some items failed;
+        inspect `failed` and `results`. If the same `document_id` appears more than
+        once, the last occurrence wins.
+
+        An empty `documents` list is rejected with `422`. A batch with more items than
+        `SEARCH_BULK_MAX_ITEMS`, or a request body larger than `SEARCH_BULK_MAX_BYTES`,
+        is rejected with `413` and nothing is written.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkIndexRequest"
+      responses:
+        "200":
+          description: Lote processado; veja o resultado de cada item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkIndexResponse"
+        "401":
+          description: Não autorizado
+        "413":
+          description: Lote com itens demais ou corpo maior que o limite; nada é gravado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Corpo inválido, por exemplo lista de documentos vazia
   /api/v1/search/index/{document_id}:
     delete:
       summary: Remove uma projeção do índice para rollback
@@ -256,6 +298,57 @@ components:
         owner_id:
           type: integer
           nullable: true
+    BulkIndexRequest:
+      type: object
+      description: Batch of documents; each item is validated on its own.
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          minItems: 1
+          description: >-
+            Documents to upsert, each shaped like the single index payload.
+            Items are validated individually, so an invalid item is reported
+            as failed without rejecting the rest. The maximum batch size is
+            configured with SEARCH_BULK_MAX_ITEMS.
+          items:
+            $ref: "#/components/schemas/IndexDocumentRequest"
+    BulkItemResult:
+      type: object
+      description: Outcome of one batch item, in the same position it was sent.
+      required: [index, status]
+      properties:
+        index:
+          type: integer
+          description: Zero-based position of the item in the request.
+        document_id:
+          type: string
+          nullable: true
+          description: Item document_id, or null when it could not be read.
+        status:
+          type: string
+          enum: [indexed, failed]
+        reason:
+          type: string
+          nullable: true
+          description: Why the item failed; null when it was indexed.
+    BulkIndexResponse:
+      type: object
+      required: [total, indexed, failed, results]
+      properties:
+        total:
+          type: integer
+          description: Number of items received.
+        indexed:
+          type: integer
+          description: Items upserted successfully.
+        failed:
+          type: integer
+          description: Items rejected; see their reason.
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkItemResult"
     TagReference:
       type: object
       required: [name]

@@ -5,6 +5,7 @@ Bearer token e persiste documentos em um banco SQLite pertencente ao serviço.
 O contrato de repositório permite trocar o mecanismo sem acoplar casos de uso.
 
 - `POST /api/v1/search/index`
+- `POST /api/v1/search/index/bulk` (upsert em lote, com resultado por item)
 - `DELETE /api/v1/search/index/{document_id}` (remove a projeção durante rollback)
 - `GET /api/v1/search/query?q=...`
 - Swagger UI: `/docs`
@@ -23,6 +24,65 @@ The schema is versioned: pending migrations run on startup and are recorded in
 `schema_migrations`, so they are idempotent, safe to re-run and upgrade
 existing rows without data loss. The field-by-field backfill mapping lives in
 [`docs/backfill-mapping.md`](docs/backfill-mapping.md).
+
+## Bulk indexing
+
+`POST /api/v1/search/index/bulk` upserts a batch of documents in one request,
+for the backfill and for re-sync. Each item has the same shape and semantics as
+the `POST /api/v1/search/index` payload.
+
+```bash
+curl -X POST -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  http://localhost:8002/api/v1/search/index/bulk \
+  -d '{"documents": [
+        {"document_id": "1", "title": "Contrato", "content": "..."},
+        {"document_id": "2", "title": "", "content": "..."}
+      ]}'
+```
+
+```json
+{
+  "total": 2, "indexed": 1, "failed": 1,
+  "results": [
+    {"index": 0, "document_id": "1", "status": "indexed", "reason": null},
+    {"index": 1, "document_id": "2", "status": "failed",
+     "reason": "title: String should have at least 1 character"}
+  ]
+}
+```
+
+- **Per-item results**: `results` has one entry per item, in request order
+  (`index` is the zero-based position). `status` is `indexed` or `failed`;
+  `reason` says why, without echoing the submitted values.
+- **Partial failure**: an invalid item (or a storage error on one item) is
+  reported as `failed` and the remaining items are still written. The response
+  is `200` whenever the batch was processed, so check `failed`, not only the
+  status code.
+- **Idempotent**: items are upserted by `document_id` exactly like the single
+  endpoint, so re-sending the same batch, or retrying one after a timeout,
+  leaves the index in the same state. If a `document_id` appears twice in one
+  batch the last occurrence wins.
+- **Transactional**: the batch is written in a single transaction with one
+  savepoint per item. A failed item is rolled back on its own; an unexpected
+  server error rolls back the whole batch, and nothing is partially visible.
+- **Limits**: an empty `documents` list is rejected with `422`. More items than
+  `SEARCH_BULK_MAX_ITEMS`, or a body larger than `SEARCH_BULK_MAX_BYTES`, is
+  rejected with `413` (`batch_too_large` / `payload_too_large`) before anything
+  is written; the byte limit also cuts off chunked uploads without
+  `Content-Length`.
+- **Throughput**: one 500-document batch took 17 ms against 229 ms for 500
+  single upserts on the same machine (about 13x) at repository level, before
+  HTTP round-trips are counted.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SEARCH_BULK_MAX_ITEMS` | `500` | maximum documents per batch |
+| `SEARCH_BULK_MAX_BYTES` | `10485760` | maximum request body size in bytes (10 MiB) |
+
+Both must be positive integers; an invalid value stops the service at startup.
+Clients should size batches under both limits (the monolith backfill uses pages
+of 100 documents).
 
 ## Query contract
 

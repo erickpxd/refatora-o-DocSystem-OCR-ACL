@@ -183,6 +183,56 @@ def test_result_schemas_match_the_implementation() -> None:
     assert HIGHLIGHT_FIELDS <= set(result["properties"])
 
 
+BULK_PATH = "/api/v1/search/index/bulk"
+
+
+def test_bulk_endpoint_is_documented_like_the_implementation() -> None:
+    static = _static()["paths"][BULK_PATH]["post"]
+    generated = _generated()["paths"][BULK_PATH]["post"]
+
+    assert static["description"].strip() == generated["description"].strip()
+    assert static["security"]
+    assert set(static["responses"]) == {"200", "401", "413", "422"}
+    assert {"200", "413", "422"} <= set(generated["responses"])
+    for status in ("200", "413"):
+        assert (
+            static["responses"][status]["content"]["application/json"]["schema"]
+            == generated["responses"][status]["content"]["application/json"]["schema"]
+        ), status
+    assert static["requestBody"]["required"] is True
+    assert (
+        static["requestBody"]["content"]["application/json"]["schema"]
+        == generated["requestBody"]["content"]["application/json"]["schema"]
+    )
+
+
+def test_bulk_schemas_match_the_implementation() -> None:
+    static = _static()["components"]["schemas"]
+    generated = _generated()["components"]["schemas"]
+
+    for name in ("BulkItemResult", "BulkIndexResponse"):
+        assert _normalize_schema(static[name]) == _normalize_schema(generated[name])
+
+    # The static contract names the item schema IndexDocumentRequest, the
+    # implementation calls the same model IndexRequest.
+    request = _normalize_schema(generated["BulkIndexRequest"])
+    request["properties"]["documents"]["items"] = {
+        "$ref": "#/components/schemas/IndexDocumentRequest"
+    }
+    assert _normalize_schema(static["BulkIndexRequest"]) == request
+    assert set(static["IndexDocumentRequest"]["properties"]) == set(
+        generated["IndexRequest"]["properties"]
+    )
+    assert set(static["IndexDocumentRequest"]["required"]) == set(
+        generated["IndexRequest"]["required"]
+    )
+    assert static["BulkIndexRequest"]["properties"]["documents"]["minItems"] == 1
+    assert static["BulkItemResult"]["properties"]["status"]["enum"] == [
+        "indexed",
+        "failed",
+    ]
+
+
 def test_static_documentation_matches_the_generated_version() -> None:
     assert _static()["info"]["version"] == _generated()["info"]["version"]
 

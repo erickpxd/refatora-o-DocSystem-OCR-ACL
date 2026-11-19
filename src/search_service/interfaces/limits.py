@@ -1,0 +1,91 @@
+"""Request body size limit for endpoints that accept large payloads."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp
+from starlette.types import Message
+from starlette.types import Receive
+from starlette.types import Scope
+from starlette.types import Send
+
+
+class BodySizeLimitMiddleware:
+    """Answers 413 once a request body to ``path`` exceeds the byte limit.
+
+    FastAPI reads the whole body before it runs dependencies, so the limit has
+    to live at the ASGI layer to stop an oversized upload early. A declared
+    ``Content-Length`` over the limit is rejected before reading anything; for
+    chunked bodies the bytes are counted as they arrive and the request is cut
+    off as soon as the limit is crossed. The limit is read per request so it
+    follows the environment.
+    """
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        path: str,
+        max_bytes: Callable[[], int],
+        method: str = "POST",
+    ) -> None:
+        self.app = app
+        self.path = path
+        self.max_bytes = max_bytes
+        self.method = method
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["path"] != self.path
+            or scope["method"] != self.method
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        limit = self.max_bytes()
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > limit:
+            await self._reject(scope, receive, send, limit)
+            return
+
+        received = 0
+        rejected = False
+
+        async def limited_receive() -> Message:
+            nonlocal received, rejected
+            if rejected:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    rejected = True
+                    await self._reject(scope, receive, send, limit)
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            # After the 413 went out, drop whatever the aborted app tries to say.
+            if not rejected:
+                await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except Exception:
+            # The app was told the client went away after the 413 was sent;
+            # whatever it raises in response is not an error worth surfacing.
+            if not rejected:
+                raise
+
+    @staticmethod
+    async def _reject(scope: Scope, receive: Receive, send: Send, limit: int) -> None:
+        response = JSONResponse(
+            status_code=413,
+            content={
+                "code": "payload_too_large",
+                "message": f"O corpo da requisição excede {limit} bytes.",
+            },
+        )
+        await response(scope, receive, send)

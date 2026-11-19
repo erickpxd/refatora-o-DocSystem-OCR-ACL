@@ -89,10 +89,31 @@ class SearchPage:
     hits: list[SearchHit] = field(default_factory=list)
 
 
+@dataclass
+class IndexOutcome:
+    """Result of upserting one document as part of a batch."""
+
+    document_id: str
+    error: str | None = None
+
+    @property
+    def indexed(self) -> bool:
+        return self.error is None
+
+
 class SearchIndexRepository(ABC):
     @abstractmethod
     async def index(self, doc: SearchDocument) -> None:
         """Adiciona ou atualiza documento no índice."""
+
+    @abstractmethod
+    async def index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
+        """Upsert em lote: um resultado por documento, na ordem recebida.
+
+        A falha de um documento não aborta os demais e reexecutar o lote tem o
+        mesmo efeito de ``index`` (idempotente por ``document_id``). Se o mesmo
+        ``document_id`` aparece mais de uma vez, a última ocorrência prevalece.
+        """
 
     @abstractmethod
     async def get(self, document_id: str) -> SearchDocument | None:

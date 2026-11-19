@@ -51,6 +51,11 @@ Not projected (out of scope, stay in Paperless only): `storage_path`,
   as structured tags without dropping names.
 - Rows created before the migration keep serving searches with their original
   content; they gain `NULL` metadata until they are re-indexed.
+- `POST /api/v1/search/index/bulk` accepts the same item payload as the table
+  above, so the backfill can send a page of documents per request instead of
+  one `POST` per document. Per-item `indexed`/`failed` results make a failed
+  item retryable on its own, and re-sending a whole batch is idempotent. Record
+  in the manifest only the ids reported as `indexed`.
 - To refresh every projection with the expanded fields, run the backfill again
   from the monolith (`make search-backfill`): upserts are keyed by
   `document_id`, so no rollback is required and no data is lost.
