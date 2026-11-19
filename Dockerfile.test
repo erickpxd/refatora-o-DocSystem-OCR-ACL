@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 
 COPY --chown=appuser:appuser tests /app/tests
 COPY openapi.yaml /app/openapi.yaml
+COPY docs/observability /app/docs/observability
 
 USER appuser
 WORKDIR /tmp
