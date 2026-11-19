@@ -34,6 +34,7 @@ the contract tests in `tests/test_openapi_contract.py`.
 | --- | --- | --- |
 | `q` (required) | — | free-text terms; case-insensitive substrings over title, content, tag names, correspondent and document type (title only when `title_only=true`) |
 | `limit` | `10` | maximum number of results, `1..100` |
+| `offset` | `0` | number of ranked matches to skip before the page starts, `>= 0` |
 | `tags` | none | repeatable and/or comma-separated; each value matches a tag by id (numeric) or by name (case-insensitive) |
 | `tags_match` | `all` | enum `all` \| `any`: how several tag values combine (monolith `tags__id__all` / `tags__id__in`) |
 | `correspondent` | none | case-insensitive exact match on the indexed correspondent name |
@@ -52,9 +53,26 @@ Each result echoes the filterable metadata (`tags` as id + name,
 beside `document_id`, `title`, `score` and `snippet`, so a monolith-like list
 can be rendered from a single response.
 
+### Pagination and `total`
+
+Results are ordered by `score` descending, then `document_id` ascending
+(string order). Ties are always broken the same way, so walking the pages with
+`offset = 0, limit, 2 * limit, ...` returns every match exactly once, with no
+duplicated or skipped rows, as long as the index does not change in between.
+
+The response envelope is `{"total", "limit", "offset", "results"}`:
+
+- `total` is the number of documents matching the query and filters, independent
+  of `limit` and `offset` — use it for "N results" and for the page count
+  (`ceil(total / limit)`).
+- `limit` and `offset` echo the values applied to this page.
+- An `offset` at or beyond `total` is not an error: it returns an empty
+  `results` list with the same `total`. A negative or non-integer `offset` is
+  rejected with `422`.
+
 ```bash
 curl -H "Authorization: Bearer $SEARCH_SERVICE_TOKEN" \
-  "http://localhost:8002/api/v1/search/query?q=contrato&tags=fiscal&tags_match=all&correspondent=Globex&created_after=2026-01-01&created_before=2026-12-31&title_only=false&limit=10"
+  "http://localhost:8002/api/v1/search/query?q=contrato&tags=fiscal&tags_match=all&correspondent=Globex&created_after=2026-01-01&created_before=2026-12-31&title_only=false&limit=10&offset=0"
 ```
 
 ## Execução independente
