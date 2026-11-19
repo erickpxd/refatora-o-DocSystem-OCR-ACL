@@ -18,9 +18,9 @@ from search_service.application.use_cases import IndexDocumentUseCase
 from search_service.application.use_cases import QueryDocumentsUseCase
 from search_service.auth import require_service_token
 from search_service.config import Settings
+from search_service.domain.highlight import render_html
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
-from search_service.domain.models import SearchHit
 from search_service.domain.models import TagRef
 from search_service.infrastructure.repositories import SqliteSearchRepository
 
@@ -30,9 +30,13 @@ repo = SqliteSearchRepository(Settings.from_env().database_path)
 QUERY_DESCRIPTION = """
 Free-text terms plus optional filters, combined with **AND semantics**:
 a document is returned only when every supplied filter accepts it *and* the
-text query matches it. Text terms are case-insensitive substrings over the
-searchable text (title, content, tag names, correspondent and document type),
-or over the title alone when `title_only=true`.
+text query matches it. Text terms are matched case- and accent-insensitively as
+word prefixes over the searchable text (title, content, tag names,
+correspondent and document type), or over the title alone when
+`title_only=true`. A document matches when it contains any term, and results
+are ranked by BM25 relevance, so rarer terms and documents matching more terms
+rank first; matches in the title, tags, correspondent and document type weigh
+more than matches in the body.
 
 Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
 (`?tags=a,b`), matching the monolith `ObjectFilter` style; each value matches
@@ -99,6 +103,20 @@ class IndexResponse(BaseModel):
     document_id: str
 
 
+class HighlightRange(BaseModel):
+    """Half-open ``[start, end)`` match range, in Unicode code points."""
+
+    start: int
+    end: int
+
+
+class Highlights(BaseModel):
+    """Match ranges into the ``title`` and ``snippet`` strings of a result."""
+
+    title: list[HighlightRange] = Field(default_factory=list)
+    snippet: list[HighlightRange] = Field(default_factory=list)
+
+
 class SearchResult(BaseModel):
     """Result row with the metadata needed to render a monolith-like list."""
 
@@ -106,6 +124,26 @@ class SearchResult(BaseModel):
     title: str
     score: float
     snippet: str
+    highlights: Highlights = Field(default_factory=Highlights)
+    title_html: str = Field(
+        default="",
+        description=(
+            "HTML-escaped title with matches wrapped in <em>; safe for innerHTML."
+        ),
+    )
+    snippet_html: str = Field(
+        default="",
+        description=(
+            "HTML-escaped snippet with matches wrapped in <em>; safe for innerHTML."
+        ),
+    )
+    matched_fields: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Fields that matched the query: title, content, tags, "
+            "correspondent, document_type."
+        ),
+    )
     tags: list[TagReference] = Field(default_factory=list)
     correspondent: str | None = None
     document_type: str | None = None
@@ -176,9 +214,10 @@ async def query_documents(
         Query(
             min_length=1,
             description=(
-                "Free-text terms; case-insensitive substrings matched over the "
-                "searchable text (title, content, tag names, correspondent and "
-                "document type) or over the title alone when title_only=true."
+                "Free-text terms; case- and accent-insensitive word prefixes "
+                "matched over the searchable text (title, content, tag names, "
+                "correspondent and document type) or over the title alone when "
+                "title_only=true."
             ),
         ),
     ],
@@ -284,6 +323,15 @@ async def query_documents(
             title=hit.title,
             score=hit.score,
             snippet=hit.snippet,
+            highlights=Highlights(
+                title=[HighlightRange(start=s, end=e) for s, e in hit.title_ranges],
+                snippet=[
+                    HighlightRange(start=s, end=e) for s, e in hit.snippet_ranges
+                ],
+            ),
+            title_html=render_html(hit.title, hit.title_ranges),
+            snippet_html=render_html(hit.snippet, hit.snippet_ranges),
+            matched_fields=hit.matched_fields,
             tags=[TagReference(id=tag.id, name=tag.name) for tag in hit.tags],
             correspondent=hit.correspondent,
             document_type=hit.document_type,

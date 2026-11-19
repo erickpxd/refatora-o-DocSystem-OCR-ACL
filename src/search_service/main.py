@@ -9,7 +9,7 @@ from search_service.interfaces.routes import repo
 
 app = FastAPI(
     title="Search Service",
-    version="1.2.0",
+    version="1.3.0",
     description="Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).",
 )
 

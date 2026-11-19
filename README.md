@@ -32,7 +32,7 @@ the contract tests in `tests/test_openapi_contract.py`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `q` (required) | — | free-text terms; case-insensitive substrings over title, content, tag names, correspondent and document type (title only when `title_only=true`) |
+| `q` (required) | — | free-text terms; case- and accent-insensitive word prefixes over title, content, tag names, correspondent and document type (title only when `title_only=true`) |
 | `limit` | `10` | maximum number of results, `1..100` |
 | `offset` | `0` | number of ranked matches to skip before the page starts, `>= 0` |
 | `tags` | none | repeatable and/or comma-separated; each value matches a tag by id (numeric) or by name (case-insensitive) |
@@ -52,6 +52,42 @@ Each result echoes the filterable metadata (`tags` as id + name,
 `correspondent`, `document_type`, `created`, `added`, `modified`, `owner_id`)
 beside `document_id`, `title`, `score` and `snippet`, so a monolith-like list
 can be rendered from a single response.
+
+### Relevance ranking
+
+The index is a SQLite FTS5 table inside the service database (decision and
+alternatives in [`docs/adr/0001-search-engine-fts5.md`](docs/adr/0001-search-engine-fts5.md)).
+
+- A document matches when it contains **any** query term; each term matches
+  word **prefixes** (`fatur` finds `fatura`, `tura` does not), ignoring case and
+  accents (`industria` finds `Indústria`). Query text is never parsed as FTS
+  syntax, so quotes, `*`, `AND` or `title:` are plain words.
+- Results are ranked by BM25: rare terms outrank common ones, documents
+  matching more terms come first, and a match in the title (weight 10), tags
+  (5), correspondent or document type (3) counts more than one in the content
+  (1). `score` is the positive BM25 value, higher is better.
+- Query latency before and after, with the benchmark to reproduce it, is in
+  [`docs/search-latency.md`](docs/search-latency.md).
+
+### Highlighting
+
+Each result tells the UI where the query matched, so no client-side matching
+is needed:
+
+| Field | Meaning |
+| --- | --- |
+| `highlights.title`, `highlights.snippet` | lists of `{start, end}` half-open ranges into the returned `title` / `snippet`, in Unicode code points |
+| `title_html`, `snippet_html` | the same text HTML-escaped, with each match wrapped in `<em>…</em>` |
+| `matched_fields` | where the query hit: `title`, `content`, `tags`, `correspondent`, `document_type` |
+
+`title_html` and `snippet_html` are safe to assign to `innerHTML`: every
+character of the text is escaped and `<em>` / `</em>` are the only tags
+present. The plain `title` and `snippet` remain raw text and must be rendered
+as text. Ranges count code points (like Python); JavaScript `String` indexes
+count UTF-16 units, so prefer the `*_html` fields unless the text is known to
+have no characters outside the Basic Multilingual Plane. With
+`title_only=true` the snippet is the title. A hit matched only in tags,
+correspondent or document type has empty ranges.
 
 ### Pagination and `total`
 

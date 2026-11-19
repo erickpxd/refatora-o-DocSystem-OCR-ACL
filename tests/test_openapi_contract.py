@@ -39,6 +39,12 @@ QUERY_PARAMETERS = {
     "title_only",
 }
 RESULT_REQUIRED_FIELDS = {"document_id", "title", "score", "snippet"}
+HIGHLIGHT_FIELDS = {
+    "highlights",
+    "title_html",
+    "snippet_html",
+    "matched_fields",
+}
 FILTER_ECHO_FIELDS = {
     "tags",
     "correspondent",
@@ -160,7 +166,13 @@ def test_result_schemas_match_the_implementation() -> None:
     static = _static()["components"]["schemas"]
     generated = _generated()["components"]["schemas"]
 
-    for name in ("SearchResponse", "SearchResult", "TagReference"):
+    for name in (
+        "SearchResponse",
+        "SearchResult",
+        "TagReference",
+        "Highlights",
+        "HighlightRange",
+    ):
         assert name in static, f"{name} missing from openapi.yaml"
         assert _normalize_schema(static[name]) == _normalize_schema(generated[name])
 
@@ -168,6 +180,7 @@ def test_result_schemas_match_the_implementation() -> None:
     assert set(result["required"]) == RESULT_REQUIRED_FIELDS
     assert RESULT_REQUIRED_FIELDS <= set(result["properties"])
     assert FILTER_ECHO_FIELDS <= set(result["properties"])
+    assert HIGHLIGHT_FIELDS <= set(result["properties"])
 
 
 def test_static_documentation_matches_the_generated_version() -> None:

@@ -88,7 +88,8 @@ def test_total_reflects_narrow_and_empty_result_sets(client: TestClient) -> None
     # ``Destaque`` only appears in the titles of the three ranked documents.
     narrowed = search(client, q="destaque", limit=1)
     assert narrowed["total"] == len(RANKED)
-    assert ids(narrowed) == ["top-a"]
+    assert len(ids(narrowed)) == 1
+    assert sorted(ids(search(client, q="destaque"))) == sorted(RANKED)
 
     # Title scoping narrows the count as well as the page.
     narrowed = search(client, q="doc", title_only="true", limit=1)

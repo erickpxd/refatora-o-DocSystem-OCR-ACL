@@ -70,6 +70,11 @@ class SearchHit:
     added: str | None = None
     modified: str | None = None
     owner_id: int | None = None
+    # ``[start, end)`` match offsets, in code points, into ``title`` and
+    # ``snippet`` (for highlighting) and the fields the query matched.
+    title_ranges: list[tuple[int, int]] = field(default_factory=list)
+    snippet_ranges: list[tuple[int, int]] = field(default_factory=list)
+    matched_fields: list[str] = field(default_factory=list)
 
 
 @dataclass

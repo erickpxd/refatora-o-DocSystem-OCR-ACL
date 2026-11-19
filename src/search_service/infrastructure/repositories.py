@@ -3,21 +3,39 @@
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from pathlib import Path
+from search_service.domain.highlight import find_ranges
+from search_service.domain.highlight import query_terms
+from search_service.domain.highlight import snippet_window
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
 from search_service.domain.models import SearchIndexRepository
 from search_service.domain.models import SearchPage
 from search_service.domain.models import TagRef
+from search_service.infrastructure.migrations import FTS_TABLE
 from search_service.infrastructure.migrations import run_migrations
+
+# BM25 column weights, in the column order of the ``search_fts`` table
+# (title, content, tags, correspondent, document_type): a match in the title
+# is worth far more than the same match in the body.
+BM25_WEIGHTS = (10.0, 1.0, 5.0, 3.0, 3.0)
 
 INDEX_COLUMNS = (
     "document_id, title, content, tags_json, correspondent, document_type, "
     "created, added, modified, owner_id"
 )
+
+
+def _fts_query(terms: list[str], title_only: bool) -> str:
+    """FTS5 expression: any term, as a prefix, optionally limited to the title.
+
+    Every term is double-quoted (terms only hold letters and digits, so no
+    escaping is needed) which keeps user input from being parsed as FTS syntax.
+    """
+    expression = " OR ".join(f'"{term}"*' for term in terms)
+    return f"title : ({expression})" if title_only else expression
 
 
 def _load_tags(raw: str) -> list[TagRef]:
@@ -54,34 +72,6 @@ def _row_to_document(row: sqlite3.Row) -> SearchDocument:
         modified=row["modified"],
         owner_id=row["owner_id"],
     )
-
-
-def _searchable_text(doc: SearchDocument, title_only: bool) -> str:
-    """Text considered by the free-text query (title scoping when asked)."""
-    if title_only:
-        return doc.title.lower()
-    return " ".join(
-        [
-            doc.title,
-            doc.content,
-            *doc.tag_names,
-            doc.correspondent or "",
-            doc.document_type or "",
-        ]
-    ).lower()
-
-
-def _snippet(doc: SearchDocument, terms: list[str], title_only: bool) -> str:
-    """Window around the first term found in content, or the title itself."""
-    if title_only:
-        return doc.title
-    content_lower = doc.content.lower()
-    positions = [content_lower.find(term) for term in terms]
-    positions = [position for position in positions if position >= 0]
-    position = min(positions) if positions else 0
-    start = max(0, position - 30)
-    end = min(len(doc.content), position + 100)
-    return doc.content[start:end].replace("\n", " ")
 
 
 def _tag_matches(doc: SearchDocument, value: str) -> bool:
@@ -129,7 +119,26 @@ def _matches_filters(doc: SearchDocument, filters: SearchFilters) -> bool:
     return True
 
 
-def _to_hit(doc: SearchDocument, score: float, snippet: str) -> SearchHit:
+def _matched_fields(
+    doc: SearchDocument, terms: list[str], title_only: bool
+) -> list[str]:
+    """Searchable fields containing at least one query term, in a fixed order."""
+    fields = {
+        "title": doc.title,
+        "content": doc.content,
+        "tags": " ".join(doc.tag_names),
+        "correspondent": doc.correspondent or "",
+        "document_type": doc.document_type or "",
+    }
+    if title_only:
+        fields = {"title": fields["title"]}
+    return [name for name, text in fields.items() if find_ranges(text, terms)]
+
+
+def _to_hit(
+    doc: SearchDocument, score: float, terms: list[str], title_only: bool
+) -> SearchHit:
+    snippet = doc.title if title_only else snippet_window(doc.content, terms)
     return SearchHit(
         document_id=doc.document_id,
         title=doc.title,
@@ -142,6 +151,9 @@ def _to_hit(doc: SearchDocument, score: float, snippet: str) -> SearchHit:
         added=doc.added,
         modified=doc.modified,
         owner_id=doc.owner_id,
+        title_ranges=find_ranges(doc.title, terms),
+        snippet_ranges=find_ranges(snippet, terms),
+        matched_fields=_matched_fields(doc, terms, title_only),
     )
 
 
@@ -205,6 +217,24 @@ class SqliteSearchRepository(SearchIndexRepository):
                 """,
                 values,
             )
+            rowid = connection.execute(
+                "SELECT rowid FROM search_documents WHERE document_id = ?",
+                (doc.document_id,),
+            ).fetchone()[0]
+            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (rowid,))
+            connection.execute(
+                f"INSERT INTO {FTS_TABLE} "
+                "(rowid, title, content, tags, correspondent, document_type) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    rowid,
+                    doc.title,
+                    doc.content,
+                    " ".join(doc.tag_names),
+                    doc.correspondent or "",
+                    doc.document_type or "",
+                ),
+            )
 
     async def get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:
@@ -221,44 +251,56 @@ class SqliteSearchRepository(SearchIndexRepository):
         filters: SearchFilters | None = None,
         offset: int = 0,
     ) -> SearchPage:
-        terms = [t.lower() for t in re.findall(r"\w+", query)]
+        terms = query_terms(query)
         if not terms:
             return SearchPage(total=0)
         active_filters = filters or SearchFilters()
 
+        columns = ", ".join(f"d.{name.strip()}" for name in INDEX_COLUMNS.split(","))
+        weights = ", ".join(str(weight) for weight in BM25_WEIGHTS)
         with self._connect() as connection:
             rows = connection.execute(
-                f"SELECT {INDEX_COLUMNS} FROM search_documents"
+                f"""
+                SELECT {columns}, -bm25({FTS_TABLE}, {weights}) AS score
+                FROM {FTS_TABLE}
+                JOIN search_documents AS d ON d.rowid = {FTS_TABLE}.rowid
+                WHERE {FTS_TABLE} MATCH ?
+                """,
+                (_fts_query(terms, active_filters.title_only),),
             ).fetchall()
 
-        hits: list[SearchHit] = []
+        matches: list[tuple[SearchDocument, float]] = []
         for row in rows:
             doc = _row_to_document(row)
-            if not _matches_filters(doc, active_filters):
-                continue
-            haystack = _searchable_text(doc, active_filters.title_only)
-            matches = sum(haystack.count(t) for t in terms)
-            if matches > 0:
-                hits.append(
-                    _to_hit(
-                        doc,
-                        float(matches),
-                        _snippet(doc, terms, active_filters.title_only),
-                    )
-                )
+            if _matches_filters(doc, active_filters):
+                matches.append((doc, float(row["score"])))
 
         # Score desc, then document_id asc: a total order, so equal scores
         # never swap places between requests and pages stay consistent.
-        hits.sort(key=lambda h: (-h.score, h.document_id))
-        return SearchPage(total=len(hits), hits=hits[offset : offset + limit])
+        matches.sort(key=lambda match: (-match[1], match[0].document_id))
+        page = matches[offset : offset + limit]
+        return SearchPage(
+            total=len(matches),
+            hits=[
+                _to_hit(doc, score, terms, active_filters.title_only)
+                for doc, score in page
+            ],
+        )
 
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:
-            cursor = connection.execute(
+            row = connection.execute(
+                "SELECT rowid FROM search_documents WHERE document_id = ?",
+                (document_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (row[0],))
+            connection.execute(
                 "DELETE FROM search_documents WHERE document_id = ?",
                 (document_id,),
             )
-            return cursor.rowcount == 1
+            return True
 
     async def ping(self) -> bool:
         try:

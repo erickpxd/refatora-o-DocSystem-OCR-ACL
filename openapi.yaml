@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Search Service API
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Microsserviço persistente de Indexação e Busca desacoplado do monólito
     Paperless-ngx (fundação da Fase 2 do Strangler Fig).
@@ -78,9 +78,13 @@ paths:
       description: |
         Free-text terms plus optional filters, combined with **AND semantics**:
         a document is returned only when every supplied filter accepts it *and* the
-        text query matches it. Text terms are case-insensitive substrings over the
-        searchable text (title, content, tag names, correspondent and document type),
-        or over the title alone when `title_only=true`.
+        text query matches it. Text terms are matched case- and accent-insensitively as
+        word prefixes over the searchable text (title, content, tag names,
+        correspondent and document type), or over the title alone when
+        `title_only=true`. A document matches when it contains any term, and results
+        are ranked by BM25 relevance, so rarer terms and documents matching more terms
+        rank first; matches in the title, tags, correspondent and document type weigh
+        more than matches in the body.
 
         Tag values may be repeated (`?tags=a&tags=b`) or comma-separated
         (`?tags=a,b`), matching the monolith `ObjectFilter` style; each value matches
@@ -99,9 +103,10 @@ paths:
           in: query
           required: true
           description: >-
-            Free-text terms; case-insensitive substrings matched over the
-            searchable text (title, content, tag names, correspondent and
-            document type) or over the title alone when title_only=true.
+            Free-text terms; case- and accent-insensitive word prefixes
+            matched over the searchable text (title, content, tag names,
+            correspondent and document type) or over the title alone when
+            title_only=true.
           schema:
             type: string
             minLength: 1
@@ -309,6 +314,25 @@ components:
           type: number
         snippet:
           type: string
+        highlights:
+          $ref: "#/components/schemas/Highlights"
+        title_html:
+          type: string
+          default: ""
+          description: >-
+            HTML-escaped title with matches wrapped in <em>; safe for innerHTML.
+        snippet_html:
+          type: string
+          default: ""
+          description: >-
+            HTML-escaped snippet with matches wrapped in <em>; safe for innerHTML.
+        matched_fields:
+          type: array
+          items:
+            type: string
+          description: >-
+            Fields that matched the query: title, content, tags,
+            correspondent, document_type.
         tags:
           type: array
           items:
@@ -331,6 +355,27 @@ components:
         owner_id:
           type: integer
           nullable: true
+    HighlightRange:
+      type: object
+      description: Half-open [start, end) match range, in Unicode code points.
+      required: [start, end]
+      properties:
+        start:
+          type: integer
+        end:
+          type: integer
+    Highlights:
+      type: object
+      description: Match ranges into the title and snippet strings of a result.
+      properties:
+        title:
+          type: array
+          items:
+            $ref: "#/components/schemas/HighlightRange"
+        snippet:
+          type: array
+          items:
+            $ref: "#/components/schemas/HighlightRange"
     TagReference:
       type: object
       description: Structured tag echoed back in query results.
