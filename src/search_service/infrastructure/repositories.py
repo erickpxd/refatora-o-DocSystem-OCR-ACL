@@ -269,19 +269,23 @@ class SqliteSearchRepository(SearchIndexRepository):
                 (_fts_query(terms, active_filters.title_only),),
             ).fetchall()
 
-        hits: list[SearchHit] = []
+        matches: list[tuple[SearchDocument, float]] = []
         for row in rows:
             doc = _row_to_document(row)
-            if not _matches_filters(doc, active_filters):
-                continue
-            hits.append(
-                _to_hit(doc, float(row["score"]), terms, active_filters.title_only)
-            )
+            if _matches_filters(doc, active_filters):
+                matches.append((doc, float(row["score"])))
 
         # Score desc, then document_id asc: a total order, so equal scores
         # never swap places between requests and pages stay consistent.
-        hits.sort(key=lambda h: (-h.score, h.document_id))
-        return SearchPage(total=len(hits), hits=hits[offset : offset + limit])
+        matches.sort(key=lambda match: (-match[1], match[0].document_id))
+        page = matches[offset : offset + limit]
+        return SearchPage(
+            total=len(matches),
+            hits=[
+                _to_hit(doc, score, terms, active_filters.title_only)
+                for doc, score in page
+            ],
+        )
 
     async def delete(self, document_id: str) -> bool:
         with self._connect() as connection:
