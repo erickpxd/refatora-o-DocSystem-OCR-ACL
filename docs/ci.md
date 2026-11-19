@@ -7,7 +7,7 @@ stops the pipeline before any Docker work is done.
 ```
 lint            test            build
  ├─ ruff         └─ pytest        ├─ hadolint
- └─ mypy                          ├─ compose-config   (only if a compose file exists)
+ └─ mypy                          ├─ compose-config
                                   └─ build-image
 ```
 
@@ -26,7 +26,7 @@ lint            test            build
 | lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
 | test | `pytest` | the whole suite, including the OpenAPI contract and behaviour tests (they fail when `openapi.yaml` is stale or a limit/status/auth outcome drifts), on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
-| build | `compose-config` | `docker compose config` | an invalid compose file. This repository has no compose file today, so the job is skipped until one is added |
+| build | `compose-config` | `docker compose --env-file .env.example config --quiet` for `docker-compose.yml`, and again with `docker-compose.debug.yml` layered on top (`make compose-check` runs the same locally) | a Compose file that does not resolve with the documented defaults, for example a missing required variable in `.env.example` |
 | build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
 
 Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and

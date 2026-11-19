@@ -1,0 +1,108 @@
+# Standalone Compose file for the Search Service.
+#
+#   cp .env.example .env     # then set the two secrets
+#   docker compose up -d --build
+#
+# The service is reachable only from other containers on the internal `backend`
+# network (as `http://search-service:8002`); nothing is published on the host. To
+# call it from the host while debugging, add docker-compose.debug.yml.
+#
+# Service, network and volume names (`search-service`, `backend`, `searchdata`)
+# match the monolith's docker-compose.modernized.yml on purpose, so this file can
+# be layered over it; see "Standalone Compose" in the README.
+
+name: ${COMPOSE_PROJECT_NAME:-paperless_search}
+
+services:
+  search-service:
+    image: ${SEARCH_SERVICE_IMAGE:-paperless-search-service:local}
+    build:
+      # Relative to the project directory, which is the directory of the FIRST -f
+      # file; override it when this file is layered over another one.
+      context: ${SEARCH_SERVICE_BUILD_CONTEXT:-.}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+
+    environment:
+      # Secrets: one per scope (ADR 0003). The compose file refuses to start
+      # without them. SEARCH_SERVICE_TOKEN is the optional legacy secret that
+      # grants both scopes, for a monolith that has not been split yet.
+      SEARCH_SERVICE_READ_TOKEN: ${SEARCH_SERVICE_READ_TOKEN:?set SEARCH_SERVICE_READ_TOKEN in .env}
+      SEARCH_SERVICE_WRITE_TOKEN: ${SEARCH_SERVICE_WRITE_TOKEN:?set SEARCH_SERVICE_WRITE_TOKEN in .env}
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:-}
+      # The database lives on the volume below; the root filesystem is read-only.
+      SEARCH_SERVICE_DB_PATH: ${SEARCH_SERVICE_DB_PATH:-/data/search.db}
+      # Everything else is optional. A blank value means "use the service default",
+      # so the defaults live in one place (the code); .env.example documents them.
+      SEARCH_SERVICE_LOG_LEVEL: ${SEARCH_SERVICE_LOG_LEVEL:-}
+      SEARCH_BULK_MAX_ITEMS: ${SEARCH_BULK_MAX_ITEMS:-}
+      SEARCH_BULK_MAX_BYTES: ${SEARCH_BULK_MAX_BYTES:-}
+      SEARCH_MAX_BODY_BYTES: ${SEARCH_MAX_BODY_BYTES:-}
+      SEARCH_MAX_QUERY_STRING_BYTES: ${SEARCH_MAX_QUERY_STRING_BYTES:-}
+      SEARCH_RATE_LIMIT_ENABLED: ${SEARCH_RATE_LIMIT_ENABLED:-}
+      SEARCH_RATE_LIMIT_WINDOW_SECONDS: ${SEARCH_RATE_LIMIT_WINDOW_SECONDS:-}
+      SEARCH_RATE_LIMIT_TOKEN_REQUESTS: ${SEARCH_RATE_LIMIT_TOKEN_REQUESTS:-}
+      SEARCH_RATE_LIMIT_IP_REQUESTS: ${SEARCH_RATE_LIMIT_IP_REQUESTS:-}
+      SEARCH_AUDIT_ENABLED: ${SEARCH_AUDIT_ENABLED:-}
+      SEARCH_AUDIT_READ_SAMPLE_RATE: ${SEARCH_AUDIT_READ_SAMPLE_RATE:-}
+      SEARCH_AUDIT_MAX_DOCUMENT_IDS: ${SEARCH_AUDIT_MAX_DOCUMENT_IDS:-}
+      SEARCH_METRICS_ENABLED: ${SEARCH_METRICS_ENABLED:-}
+
+    volumes:
+      - searchdata:/data
+    networks:
+      - backend
+    # No `ports:`: the service is internal. Use docker-compose.debug.yml to
+    # publish it on 127.0.0.1 for debugging.
+    expose:
+      - "8002"
+
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+    # Hardening: non-root (uid 10002 from the image), immutable root filesystem
+    # with a small noexec tmpfs, no capabilities, no privilege escalation.
+    user: "10002:10002"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: ${SEARCH_SERVICE_CPUS:-1.0}
+          memory: ${SEARCH_SERVICE_MEMORY_LIMIT:-512m}
+          pids: 256
+        reservations:
+          memory: 128m
+
+    # The audit trail goes to stdout; keep it from filling the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  backend:
+    # Internal: containers on it cannot reach the outside world, and nothing on the
+    # host can reach them unless docker-compose.debug.yml publishes a port. When
+    # layered over the monolith, whose other services share `backend`, set
+    # SEARCH_BACKEND_INTERNAL=false so their outbound access is left unchanged.
+    internal: ${SEARCH_BACKEND_INTERNAL:-true}
+
+volumes:
+  searchdata:
