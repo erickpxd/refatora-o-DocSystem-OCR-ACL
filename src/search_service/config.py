@@ -23,9 +23,23 @@ def _positive_int_from_env(name: str, default: int) -> int:
     return value
 
 
+def _tokens_from_env(name: str) -> tuple[str, ...]:
+    """Reads a comma-separated list of secrets, ignoring blanks.
+
+    Several values let a secret be rotated without downtime: the old and the new
+    one are accepted together until every client has switched.
+    """
+    raw = os.getenv(name, "")
+    return tuple(token for token in (part.strip() for part in raw.split(",")) if token)
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
-    api_token: str
+    # Shared secrets by scope. ``legacy_tokens`` (SEARCH_SERVICE_TOKEN) grant both
+    # scopes; ``read_tokens`` only query; ``write_tokens`` only index/delete/sync.
+    legacy_tokens: tuple[str, ...]
+    read_tokens: tuple[str, ...]
+    write_tokens: tuple[str, ...]
     database_path: str
     # Upper bounds for POST /api/v1/search/index/bulk: documents per batch and
     # request body size in bytes.
@@ -35,7 +49,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
-            api_token=os.getenv("SEARCH_SERVICE_TOKEN", ""),
+            legacy_tokens=_tokens_from_env("SEARCH_SERVICE_TOKEN"),
+            read_tokens=_tokens_from_env("SEARCH_SERVICE_READ_TOKEN"),
+            write_tokens=_tokens_from_env("SEARCH_SERVICE_WRITE_TOKEN"),
             database_path=os.getenv(
                 "SEARCH_SERVICE_DB_PATH", "/tmp/paperless-search/search.db"
             ),

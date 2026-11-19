@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: Search Service
   description: Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).
-  version: 1.7.0
+  version: 1.8.0
 servers:
 - url: http://search-service:8002
 paths:
@@ -45,16 +45,35 @@ paths:
                 $ref: '#/components/schemas/IndexResponse'
         '401':
           description: Token ausente ou inválido.
-          content:
-            application/json:
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
         '422':
           description: Validation Error
           content:
@@ -62,7 +81,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:write
   /api/v1/search/events:
     post:
       summary: Recebe um evento de mudança de documento do monólito
@@ -105,16 +125,35 @@ paths:
                 $ref: '#/components/schemas/ChangeEventResponse'
         '401':
           description: Token ausente ou inválido.
-          content:
-            application/json:
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
         '422':
           description: Validation Error
           content:
@@ -122,7 +161,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:write
   /api/v1/search/reconcile:
     get:
       summary: Lista o que o serviço conhece para o monólito reconciliar
@@ -142,7 +182,8 @@ paths:
         live ids Paperless no longer has need a delete event.
       operationId: reconcile_projections_api_v1_search_reconcile_get
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:write
       parameters:
       - name: after
         in: query
@@ -185,15 +226,34 @@ paths:
         '401':
           description: Token ausente ou inválido.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
-        '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '503':
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '422':
           description: Validation Error
           content:
@@ -234,16 +294,35 @@ paths:
                 $ref: '#/components/schemas/BulkIndexResponse'
         '401':
           description: Token ausente ou inválido.
-          content:
-            application/json:
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
         '413':
           description: Too many items (code batch_too_large) or a body over SEARCH_BULK_MAX_BYTES
             (code payload_too_large); nothing is written.
@@ -258,14 +337,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:write
   /api/v1/search/index/{document_id}:
     delete:
       summary: Remove uma projeção do índice para rollback
       description: Remove somente a projeção derivada, usado pelo rollback do backfill.
       operationId: delete_document_api_v1_search_index__document_id__delete
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:write
       parameters:
       - name: document_id
         in: path
@@ -281,15 +362,34 @@ paths:
         '401':
           description: Token ausente ou inválido.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
-        '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '503':
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '404':
           description: Documento não indexado.
           content:
@@ -328,7 +428,8 @@ paths:
         at or beyond `total` returns an empty `results` list with the same `total`.
       operationId: query_documents_api_v1_search_query_get
       security:
-      - bearerAuth: []
+      - bearerAuth:
+        - search:read
       parameters:
       - name: q
         in: query
@@ -470,15 +571,34 @@ paths:
         '401':
           description: Token ausente ou inválido.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
-        '503':
-          description: Search Service sem token configurado (SEARCH_SERVICE_TOKEN).
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '403':
+          description: Token válido, mas sem o escopo exigido pela operação.
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/AuthErrorResponse'
+                $ref: '#/components/schemas/ProblemDetails'
+          headers:
+            WWW-Authenticate:
+              description: 'Bearer challenge: `Bearer realm="search-service"`, plus `error="invalid_token"`
+                for a wrong token or `error="insufficient_scope", scope="..."` on a 403.'
+              schema:
+                type: string
+        '503':
+          description: Nenhum token configurado para o escopo exigido (SEARCH_SERVICE_READ_TOKEN,
+            SEARCH_SERVICE_WRITE_TOKEN ou SEARCH_SERVICE_TOKEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '422':
           description: Validation Error
           content:
@@ -487,16 +607,6 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
-    AuthErrorResponse:
-      properties:
-        detail:
-          type: string
-          title: Detail
-      type: object
-      required:
-      - detail
-      title: AuthErrorResponse
-      description: Body of the 401/503 answers of the service token check.
     BulkIndexRequest:
       properties:
         documents:
@@ -790,6 +900,29 @@ components:
       - status
       - document_id
       title: IndexResponse
+    ProblemDetails:
+      properties:
+        type:
+          type: string
+          title: Type
+          description: Stable URN identifying the problem.
+        title:
+          type: string
+          title: Title
+        status:
+          type: integer
+          title: Status
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - detail
+      title: ProblemDetails
+      description: RFC 9457 body of the 401/403/503 answers of the service token check.
     ProjectionItem:
       properties:
         document_id:
@@ -990,6 +1123,7 @@ components:
   securitySchemes:
     bearerAuth:
       type: http
-      description: 'Service token shared with the monolith (SEARCH_SERVICE_TOKEN), sent as
-        `Authorization: Bearer <token>`.'
+      description: 'Shared service secret, sent as `Authorization: Bearer <token>`. The secret
+        decides the scope: `search:read` (query) or `search:write` (index, bulk, events, reconcile,
+        delete). Each operation lists the scope it needs; `SEARCH_SERVICE_TOKEN` grants both.'
       scheme: bearer
