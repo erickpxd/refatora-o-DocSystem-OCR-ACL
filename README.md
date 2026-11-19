@@ -139,6 +139,91 @@ with `--h11-max-incomplete-event-size` only together with
 `SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
 variables of the `search-service` container.
 
+## Distributed tracing (OpenTelemetry)
+
+Tracing is **off by default and costs nothing while off**: no SDK is started and
+no span is created. It turns on when an OTLP/HTTP endpoint is configured, using
+the standard OpenTelemetry variables, so the same settings work for every service
+of the stack.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` (or `..._TRACES_ENDPOINT`) | unset = **off** | OTLP over HTTP, e.g. `http://jaeger:4318` (the exporter appends `/v1/traces`) |
+| `OTEL_SERVICE_NAME` | `search-service` | service name on every span |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | `parentbased_always_on` | `always_on`, `always_off`, `traceidratio`, `parentbased_always_on`, `parentbased_always_off`, `parentbased_traceidratio` (the ratio argument is 0 to 1) |
+| `OTEL_SDK_DISABLED=true`, `OTEL_TRACES_EXPORTER=none` | unset | force tracing off even with an endpoint |
+| `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_RESOURCE_ATTRIBUTES`... | unset | read by the SDK (headers are never logged) |
+
+Only `http/protobuf` is supported; any other `OTEL_EXPORTER_OTLP_PROTOCOL`, an
+unknown sampler or an invalid ratio stops startup. The startup log records
+whether tracing is on, the endpoint without credentials or path, the service name
+and the sampler.
+
+**Context propagation.** An incoming W3C `traceparent` (and `tracestate`) is
+extracted, so a request made by the monolith continues the monolith's trace: the
+server span is its child, and the caller's sampling decision is honoured by the
+default sampler (an unsampled parent produces no spans). The response carries a
+`traceparent` with the same trace id and the id of the span this service
+recorded, and the `trace_id` in the logs and the [audit event](#audit-log) is the
+same, so a trace, its log lines and its audit events join on one id. Without a
+`traceparent` a new trace starts.
+
+**Spans.**
+
+| Span | Kind | Attributes |
+| --- | --- | --- |
+| `<METHOD> <route template>`, e.g. `POST /api/v1/search/index` | server | `http.request.method`, `http.route`, `http.response.status_code`, `search.request_id`, `search.action`, `search.outcome`, `search.document_id` (when the request concerns one document), `search.document_count`, `search.duration_ms`; status `ERROR` on a 5xx, with the exception recorded |
+| `sqlite <operation>`: `index`, `index_many`, `apply_change`, `get`, `search`, `list_projections`, `delete` | client | `db.system=sqlite`, `db.operation`, and where safe `search.document_id`, `search.batch_size`, `search.change_kind`, `search.limit`, `search.offset`, `search.query_terms` |
+
+Attribute policy: identifiers and counts only. Never the query text, document
+fields, headers or tokens, and never the raw path (a delete's path holds a
+document id; the route template is recorded instead). `/health` and `/metrics`
+are not traced, so probes and scrapes do not drown real traces. A repository span
+covers the synchronous SQLite work of one call.
+
+### Run it with Jaeger
+
+```bash
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.tracing.yml \
+               -f docker-compose.debug.yml up -d --build
+```
+
+[`docker-compose.tracing.yml`](docker-compose.tracing.yml) adds
+`jaegertracing/all-in-one`, points the service at `http://jaeger:4318` over the
+internal network, and publishes only the Jaeger UI on `http://127.0.0.1:16686`
+(the debug override publishes the service on `127.0.0.1:8002`). Then send a
+request that carries a trace, as the monolith would:
+
+```bash
+TRACE=4bf92f3577b34da6a3ce929d0e0e4736
+curl -s -XPOST http://127.0.0.1:8002/api/v1/search/index \
+  -H "Authorization: Bearer $SEARCH_SERVICE_WRITE_TOKEN" \
+  -H "traceparent: 00-$TRACE-00f067aa0ba902b7-01" \
+  -H 'Content-Type: application/json' \
+  -d '{"document_id": "trace-1", "title": "t", "content": "c"}'
+
+# open http://127.0.0.1:16686/trace/$TRACE   (service: search-service)
+curl -s "http://127.0.0.1:16686/api/traces/$TRACE"   # the same, as JSON
+```
+
+You see `POST /api/v1/search/index` as a child of span `00f067aa0ba902b7` with a
+`sqlite index` span under it. This was run for real against Jaeger 1.65 with the
+hardened container (read-only filesystem included). For Tempo or another
+collector, set `OTEL_EXPORTER_OTLP_ENDPOINT` to its OTLP/HTTP address (port 4318)
+and skip the tracing override. The unit tests export to an in-process OTLP
+collector and assert on the protobuf it receives.
+
+### Coordination with the monolith
+
+For a monolith, search service and SQLite trace, the monolith (the ACL client of
+`capstone-paperless-ngx`) must send `traceparent` (and, optionally,
+`X-Request-ID`) on its calls to this service, which its OpenTelemetry HTTP client
+instrumentation does by itself, and export to the same collector. Nothing else is
+needed here. Even with tracing off the service still honours `traceparent` and
+`X-Request-ID` in its logs and responses, see
+[Structured logging](#structured-logging-and-correlation).
+
 ## Metrics (Prometheus)
 
 `GET /metrics` serves the Prometheus text format (`text/plain; version=0.0.4`).
