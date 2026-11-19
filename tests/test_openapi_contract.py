@@ -9,6 +9,7 @@ contract fails the suite.
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -231,6 +232,62 @@ def test_bulk_schemas_match_the_implementation() -> None:
         "indexed",
         "failed",
     ]
+
+
+EVENTS_PATH = "/api/v1/search/events"
+
+
+def _with_static_ref_names(schema: dict[str, Any]) -> dict[str, Any]:
+    """The implementation names the item model IndexRequest, the contract
+    IndexDocumentRequest; rename so the two can be compared."""
+    text = json.dumps(schema).replace(
+        "schemas/IndexRequest", "schemas/IndexDocumentRequest"
+    )
+    return json.loads(text)
+
+
+def test_events_endpoint_is_documented_like_the_implementation() -> None:
+    static = _static()["paths"][EVENTS_PATH]["post"]
+    generated = _generated()["paths"][EVENTS_PATH]["post"]
+
+    assert static["description"].strip() == generated["description"].strip()
+    assert static["security"]
+    assert set(static["responses"]) == {"200", "401", "422"}
+    assert {"200", "422"} <= set(generated["responses"])
+    assert (
+        static["responses"]["200"]["content"]["application/json"]["schema"]
+        == generated["responses"]["200"]["content"]["application/json"]["schema"]
+    )
+    assert static["requestBody"]["required"] is True
+    assert (
+        static["requestBody"]["content"]["application/json"]["schema"]
+        == generated["requestBody"]["content"]["application/json"]["schema"]
+    )
+
+
+def test_event_schemas_match_the_implementation() -> None:
+    static = _static()["components"]["schemas"]
+    generated = _generated()["components"]["schemas"]
+
+    for name in ("ChangeEventRequest", "ChangeEventResponse"):
+        assert _normalize_schema(static[name]) == _normalize_schema(
+            _with_static_ref_names(generated[name])
+        ), name
+
+    assert static["ChangeEventRequest"]["properties"]["type"]["enum"] == [
+        "document.created",
+        "document.updated",
+        "document.deleted",
+    ]
+    assert static["ChangeEventResponse"]["properties"]["result"]["enum"] == [
+        "applied",
+        "ignored",
+    ]
+    assert set(static["ChangeEventRequest"]["required"]) == {
+        "type",
+        "document_id",
+        "version",
+    }
 
 
 def test_static_documentation_matches_the_generated_version() -> None:
