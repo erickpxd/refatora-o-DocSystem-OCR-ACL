@@ -30,6 +30,7 @@ from search_service.main import app
 SPEC_FILE = Path(__file__).resolve().parent.parent / "openapi.yaml"
 
 HEALTH = ("get", "/health")
+METRICS = ("get", "/metrics")
 INDEX = ("post", "/api/v1/search/index")
 BULK = ("post", "/api/v1/search/index/bulk")
 EVENTS = ("post", "/api/v1/search/events")
@@ -40,6 +41,7 @@ QUERY = ("get", "/api/v1/search/query")
 # Every operation and the exact set of status codes it documents.
 EXPECTED_OPERATIONS: dict[tuple[str, str], set[str]] = {
     HEALTH: {"200", "503"},
+    METRICS: {"200", "404"},
     INDEX: {"200", "401", "403", "413", "414", "429", "422", "503"},
     BULK: {"200", "401", "403", "413", "414", "429", "422", "503"},
     EVENTS: {"200", "401", "403", "413", "414", "429", "422", "503"},
@@ -47,7 +49,7 @@ EXPECTED_OPERATIONS: dict[tuple[str, str], set[str]] = {
     DELETE: {"204", "401", "403", "404", "414", "429", "422", "503"},
     QUERY: {"200", "401", "403", "414", "429", "422", "503"},
 }
-PUBLIC_OPERATIONS = {HEALTH}
+PUBLIC_OPERATIONS = {HEALTH, METRICS}
 
 
 def _generated() -> dict[str, Any]:
@@ -206,6 +208,16 @@ def test_problem_details_schema_is_rfc_9457_shaped() -> None:
         "status": "integer",
         "detail": "string",
     }
+
+
+def test_metrics_is_public_text_and_documents_the_disabled_answer() -> None:
+    operation = _operation(*METRICS)
+
+    assert "security" not in operation
+    assert operation["responses"]["200"]["content"] == {
+        "text/plain; version=0.0.4; charset=utf-8": {"schema": {"type": "string"}}
+    }
+    assert "404" in operation["responses"]
 
 
 def test_health_is_public_and_documents_the_degraded_answer() -> None:

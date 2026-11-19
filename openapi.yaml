@@ -26,6 +26,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /metrics:
+    get:
+      summary: Métricas Prometheus
+      description: 'Prometheus text exposition format: request counts and durations by route
+        template, index operations by outcome, matches per query, the storage ping and process
+        metrics. Unauthenticated, like /health: keep it on the internal network. SEARCH_METRICS_ENABLED=false
+        turns it into a 404.'
+      operationId: metrics_endpoint_metrics_get
+      responses:
+        '200':
+          description: Prometheus text format (version 0.0.4).
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema:
+                type: string
+        '404':
+          description: Metrics are disabled (SEARCH_METRICS_ENABLED=false).
+          content:
+            application/json:
+              schema:
+                type: object
   /api/v1/search/index:
     post:
       summary: Indexa um documento para busca textual

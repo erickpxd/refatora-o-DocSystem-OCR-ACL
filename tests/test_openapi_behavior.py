@@ -39,6 +39,7 @@ RECONCILE = ("get", "/api/v1/search/reconcile")
 DELETE = ("delete", "/api/v1/search/index/{document_id}")
 QUERY = ("get", "/api/v1/search/query")
 HEALTH = ("get", "/health")
+METRICS = ("get", "/metrics")
 
 PROTECTED = [
     (method, path)
@@ -492,6 +493,11 @@ def small_cap(client: TestClient, monkeypatch, **_: Any):
     return call(client, BULK, json=batch(2))
 
 
+def metrics_disabled(client: TestClient, monkeypatch, **_: Any):
+    monkeypatch.setenv("SEARCH_METRICS_ENABLED", "false")
+    return call(client, METRICS, headers=None)
+
+
 def degraded(client: TestClient, monkeypatch, **_: Any):
     async def broken() -> bool:
         return False
@@ -503,6 +509,8 @@ def degraded(client: TestClient, monkeypatch, **_: Any):
 TRIGGERS: dict[tuple[str, str, str], Callable[..., Any]] = {
     (*HEALTH, "200"): lambda client, **_: call(client, HEALTH, headers=None),
     (*HEALTH, "503"): degraded,
+    (*METRICS, "200"): lambda client, **_: call(client, METRICS, headers=None),
+    (*METRICS, "404"): metrics_disabled,
     (*INDEX, "200"): lambda client, **_: call(client, INDEX, json=valid_document()),
     (*INDEX, "422"): lambda client, **_: call(client, INDEX, json={}),
     (*BULK, "200"): lambda client, **_: call(client, BULK, json=batch(1)),
