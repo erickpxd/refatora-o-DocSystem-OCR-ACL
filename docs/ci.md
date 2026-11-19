@@ -8,7 +8,7 @@ stops the pipeline before any Docker work is done.
 lint            test            build
  ├─ ruff         └─ pytest        ├─ hadolint
  └─ mypy                          ├─ compose-config   (only if a compose file exists)
-                                  └─ image
+                                  └─ build-image
 ```
 
 ## When it runs
@@ -27,13 +27,13 @@ lint            test            build
 | test | `pytest` | the whole suite, including the OpenAPI contract tests, on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
 | build | `compose-config` | `docker compose config` | an invalid compose file. This repository has no compose file today, so the job is skipped until one is added |
-| build | `image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
+| build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
 
 Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and
 `hadolint:v2.12.0` images) so a new release cannot turn the pipeline red on its
 own. Bump them in a normal merge request.
 
-The `image` job uses Docker-in-Docker, so the GitLab runner must allow it
+The `build-image` job uses Docker-in-Docker, so the GitLab runner must allow it
 (privileged executor; the shared GitLab.com runners do).
 
 ## Reproduce it locally
@@ -56,7 +56,7 @@ A job file cannot enforce this, so it is a project setting plus a team rule.
 Maintainers configure it once under the GitLab project:
 
 1. **Settings → Merge requests → Merge checks**: enable **Pipelines must
-   succeed**. A failing `ruff`, `mypy`, `pytest`, `hadolint` or `image` job
+   succeed**. A failing `ruff`, `mypy`, `pytest`, `hadolint` or `build-image` job
    then disables the Merge button.
 2. **Settings → Repository → Protected branches**: protect `main` and
    `develop`, with *Allowed to push and merge* set to **No one** for pushes
@@ -77,7 +77,7 @@ The badges in the [README](../README.md) show the latest pipeline of `main` and
 
 Replayed locally with the exact job scripts (Python 3.12 container, warm Docker
 cache): `ruff` + `mypy` + `pytest` took about 35 s including `pip install`, and
-the `image` job about 30 s. A cold runner also pays for pulling base images and
+the `build-image` job about 30 s. A cold runner also pays for pulling base images and
 installing dependencies, so the expected total is **3 to 5 minutes**. Every job
 has a 10 minute `timeout`, and there are no load tests in the pipeline, which
 keeps it well inside the budget for a sprint demo. The pip cache is keyed on the

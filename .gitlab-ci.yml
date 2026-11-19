@@ -99,7 +99,7 @@ compose-config:
   script:
     - docker compose config --quiet
 
-image:
+build-image:
   stage: build
   image: docker:27.5.1
   services:
