@@ -42,7 +42,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     lifespan=lifespan,
     title="Search Service",
-    version="1.7.0",
+    version="1.8.0",
     description="Microsserviço de Busca desacoplado do Paperless-ngx (Fase 2).",
     servers=[{"url": "http://search-service:8002"}],
 )
