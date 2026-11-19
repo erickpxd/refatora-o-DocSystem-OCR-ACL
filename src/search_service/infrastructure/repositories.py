@@ -346,6 +346,6 @@ class SqliteSearchRepository(SearchIndexRepository):
     async def ping(self) -> bool:
         try:
             with self._connect() as connection:
-                return connection.execute("SELECT 1").fetchone()[0] == 1
+                return bool(connection.execute("SELECT 1").fetchone()[0] == 1)
         except sqlite3.Error:
             return False
