@@ -13,6 +13,8 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
+from search_service.audit import AuditMiddleware
+from search_service.audit import configure_logging
 from search_service.auth import PROBLEM_MEDIA_TYPE
 from search_service.auth import ServiceAuthError
 from search_service.auth import describe_token_policy
@@ -156,4 +158,7 @@ app.add_middleware(
 )
 # Outermost: even oversized or malformed requests count against the address.
 app.add_middleware(IPRateLimitMiddleware)
+# Outside everything: it also records refusals made by the layers below.
+app.add_middleware(AuditMiddleware)
+configure_logging()
 app.include_router(router)

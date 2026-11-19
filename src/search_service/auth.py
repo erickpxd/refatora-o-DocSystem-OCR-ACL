@@ -28,6 +28,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.security import HTTPBearer
 from fastapi.security import SecurityScopes
 
+from search_service import audit
 from search_service.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -181,6 +182,7 @@ def require_service_token(
     failure = _check(Settings.from_env(), security_scopes.scopes, supplied)
     if failure is not None:
         raise failure
+    audit.note(authenticated=True)
 
 
 def describe_token_policy(settings: Settings) -> str:
