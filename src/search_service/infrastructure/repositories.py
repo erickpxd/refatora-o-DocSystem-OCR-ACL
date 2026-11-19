@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from pathlib import Path
+from search_service.domain.highlight import find_ranges
+from search_service.domain.highlight import query_terms
+from search_service.domain.highlight import snippet_window
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
@@ -19,7 +21,6 @@ from search_service.infrastructure.migrations import run_migrations
 # (title, content, tags, correspondent, document_type): a match in the title
 # is worth far more than the same match in the body.
 BM25_WEIGHTS = (10.0, 1.0, 5.0, 3.0, 3.0)
-TERM_PATTERN = re.compile(r"[^\W_]+")
 
 INDEX_COLUMNS = (
     "document_id, title, content, tags_json, correspondent, document_type, "
@@ -73,19 +74,6 @@ def _row_to_document(row: sqlite3.Row) -> SearchDocument:
     )
 
 
-def _snippet(doc: SearchDocument, terms: list[str], title_only: bool) -> str:
-    """Window around the first term found in content, or the title itself."""
-    if title_only:
-        return doc.title
-    content_lower = doc.content.lower()
-    positions = [content_lower.find(term) for term in terms]
-    positions = [position for position in positions if position >= 0]
-    position = min(positions) if positions else 0
-    start = max(0, position - 30)
-    end = min(len(doc.content), position + 100)
-    return doc.content[start:end].replace("\n", " ")
-
-
 def _tag_matches(doc: SearchDocument, value: str) -> bool:
     """A tag value matches by id (numeric) or by name, case-insensitive."""
     needle = value.strip()
@@ -131,7 +119,26 @@ def _matches_filters(doc: SearchDocument, filters: SearchFilters) -> bool:
     return True
 
 
-def _to_hit(doc: SearchDocument, score: float, snippet: str) -> SearchHit:
+def _matched_fields(
+    doc: SearchDocument, terms: list[str], title_only: bool
+) -> list[str]:
+    """Searchable fields containing at least one query term, in a fixed order."""
+    fields = {
+        "title": doc.title,
+        "content": doc.content,
+        "tags": " ".join(doc.tag_names),
+        "correspondent": doc.correspondent or "",
+        "document_type": doc.document_type or "",
+    }
+    if title_only:
+        fields = {"title": fields["title"]}
+    return [name for name, text in fields.items() if find_ranges(text, terms)]
+
+
+def _to_hit(
+    doc: SearchDocument, score: float, terms: list[str], title_only: bool
+) -> SearchHit:
+    snippet = doc.title if title_only else snippet_window(doc.content, terms)
     return SearchHit(
         document_id=doc.document_id,
         title=doc.title,
@@ -144,6 +151,9 @@ def _to_hit(doc: SearchDocument, score: float, snippet: str) -> SearchHit:
         added=doc.added,
         modified=doc.modified,
         owner_id=doc.owner_id,
+        title_ranges=find_ranges(doc.title, terms),
+        snippet_ranges=find_ranges(snippet, terms),
+        matched_fields=_matched_fields(doc, terms, title_only),
     )
 
 
@@ -241,7 +251,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         filters: SearchFilters | None = None,
         offset: int = 0,
     ) -> SearchPage:
-        terms = [t.casefold() for t in TERM_PATTERN.findall(query)]
+        terms = query_terms(query)
         if not terms:
             return SearchPage(total=0)
         active_filters = filters or SearchFilters()
@@ -265,11 +275,7 @@ class SqliteSearchRepository(SearchIndexRepository):
             if not _matches_filters(doc, active_filters):
                 continue
             hits.append(
-                _to_hit(
-                    doc,
-                    float(row["score"]),
-                    _snippet(doc, terms, active_filters.title_only),
-                )
+                _to_hit(doc, float(row["score"]), terms, active_filters.title_only)
             )
 
         # Score desc, then document_id asc: a total order, so equal scores
