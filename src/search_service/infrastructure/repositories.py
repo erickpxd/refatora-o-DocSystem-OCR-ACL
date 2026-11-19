@@ -245,7 +245,9 @@ class SqliteSearchRepository(SearchIndexRepository):
                     )
                 )
 
-        hits.sort(key=lambda h: h.score, reverse=True)
+        # Score desc, then document_id asc: a total order, so equal scores
+        # never swap places between requests and pages stay consistent.
+        hits.sort(key=lambda h: (-h.score, h.document_id))
         return hits[:limit]
 
     async def delete(self, document_id: str) -> bool:
