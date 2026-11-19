@@ -125,6 +125,24 @@ class ChangeResult:
     reason: str | None = None
 
 
+@dataclass
+class ProjectionRef:
+    """What the service knows about one document, for reconcile diffs."""
+
+    document_id: str
+    version: str | None
+    updated_at: str
+    deleted: bool = False
+
+
+@dataclass
+class ProjectionPage:
+    """A keyset page of projections ordered by ``document_id``."""
+
+    items: list[ProjectionRef] = field(default_factory=list)
+    next_after: str | None = None
+
+
 class SearchIndexRepository(ABC):
     @abstractmethod
     async def index(self, doc: SearchDocument) -> None:
@@ -146,6 +164,16 @@ class SearchIndexRepository(ABC):
         Idempotente e tolerante a reordenação: um evento com versão igual ou
         mais antiga que a projeção (ou que o tombstone) do documento é
         ignorado sem alterar o índice. Uma remoção grava um tombstone.
+        """
+
+    @abstractmethod
+    async def list_projections(
+        self, after: str | None, limit: int, include_deleted: bool = True
+    ) -> ProjectionPage:
+        """Lista ``document_id`` + versão por página (cursor ``after``).
+
+        Ordenado por ``document_id``; os tombstones aparecem como removidos.
+        Serve para o monólito comparar o que o serviço conhece com o Paperless.
         """
 
     @abstractmethod

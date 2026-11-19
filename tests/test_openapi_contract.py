@@ -290,6 +290,38 @@ def test_event_schemas_match_the_implementation() -> None:
     }
 
 
+RECONCILE_PATH = "/api/v1/search/reconcile"
+
+
+def test_reconcile_endpoint_is_documented_like_the_implementation() -> None:
+    static = _static()["paths"][RECONCILE_PATH]["get"]
+    generated = _generated()["paths"][RECONCILE_PATH]["get"]
+
+    assert static["description"].strip() == generated["description"].strip()
+    assert static["security"]
+    assert set(static["responses"]) == {"200", "401", "422"}
+    assert (
+        static["responses"]["200"]["content"]["application/json"]["schema"]
+        == generated["responses"]["200"]["content"]["application/json"]["schema"]
+    )
+    assert _normalize_parameters(static["parameters"]) == _normalize_parameters(
+        generated["parameters"]
+    )
+    assert {p["name"] for p in static["parameters"]} == {
+        "after",
+        "limit",
+        "include_deleted",
+    }
+
+
+def test_reconcile_schemas_match_the_implementation() -> None:
+    static = _static()["components"]["schemas"]
+    generated = _generated()["components"]["schemas"]
+
+    for name in ("ProjectionItem", "ReconcileResponse"):
+        assert _normalize_schema(static[name]) == _normalize_schema(generated[name])
+
+
 def test_static_documentation_matches_the_generated_version() -> None:
     assert _static()["info"]["version"] == _generated()["info"]["version"]
 

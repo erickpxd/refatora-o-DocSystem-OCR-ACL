@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Search Service API
-  version: 1.5.0
+  version: 1.6.0
   description: >-
     Microsserviço persistente de Indexação e Busca desacoplado do monólito
     Paperless-ngx (fundação da Fase 2 do Strangler Fig).
@@ -137,6 +137,61 @@ paths:
           description: Não autorizado
         "422":
           description: Evento inválido; nada é alterado
+  /api/v1/search/reconcile:
+    get:
+      summary: Lista o que o serviço conhece para o monólito reconciliar
+      description: |
+        Answers "what does the service know?" so the monolith can find what it missed.
+        Pages through every projection ordered by `document_id`, with its `version`
+        (the stored `modified`; null if it was never set) and `updated_at` (when the
+        service last wrote it, UTC). Deletions recorded by `document.deleted` events
+        appear with `deleted: true` and the deletion `version`, unless
+        `include_deleted=false`.
+
+        Paginate with the cursor: pass the previous `next_after` as `after` until
+        `next_after` is null. The cursor is the last `document_id` returned, so the walk
+        stays correct while documents are added or removed between pages. Diff the
+        result against Paperless: ids Paperless has but the listing lacks (or lists as
+        deleted, or with an older `version`) need a create/update event or a backfill;
+        live ids Paperless no longer has need a delete event.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: "Cursor: the last document_id of the previous page."
+          schema:
+            type: string
+            maxLength: 128
+            nullable: true
+        - name: limit
+          in: query
+          required: false
+          description: Page size (1..1000).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 500
+        - name: include_deleted
+          in: query
+          required: false
+          description: Also list tombstones left by delete events.
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "200":
+          description: Página de projeções conhecidas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconcileResponse"
+        "401":
+          description: Não autorizado
+        "422":
+          description: Parâmetros inválidos
   /api/v1/search/index/{document_id}:
     delete:
       summary: Remove uma projeção do índice para rollback
@@ -343,6 +398,35 @@ components:
         owner_id:
           type: integer
           nullable: true
+    ProjectionItem:
+      type: object
+      required: [document_id, updated_at, deleted]
+      properties:
+        document_id:
+          type: string
+        version:
+          type: string
+          nullable: true
+          description: >-
+            Stored source version (modified); the deletion version if deleted.
+        updated_at:
+          type: string
+          description: When the service last wrote this entry, ISO-8601 UTC.
+        deleted:
+          type: boolean
+          description: True for a tombstone left by a delete event.
+    ReconcileResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectionItem"
+        next_after:
+          type: string
+          nullable: true
+          description: Pass as `after` to get the next page; null on the last page.
     ChangeEventRequest:
       type: object
       description: One document change sent by the monolith.

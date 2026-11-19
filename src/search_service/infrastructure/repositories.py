@@ -12,6 +12,8 @@ from search_service.domain.highlight import snippet_window
 from search_service.domain.models import ChangeEvent
 from search_service.domain.models import ChangeResult
 from search_service.domain.models import IndexOutcome
+from search_service.domain.models import ProjectionPage
+from search_service.domain.models import ProjectionRef
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
@@ -420,6 +422,39 @@ class SqliteSearchRepository(SearchIndexRepository):
                 _to_hit(doc, score, terms, active_filters.title_only)
                 for doc, score in page
             ],
+        )
+
+    async def list_projections(
+        self, after: str | None, limit: int, include_deleted: bool = True
+    ) -> ProjectionPage:
+        cursor = after or ""
+        selects = [
+            "SELECT document_id, modified AS version, updated_at, 0 AS deleted "
+            "FROM search_documents WHERE document_id > :after"
+        ]
+        if include_deleted:
+            selects.append(
+                f"SELECT document_id, version, deleted_at, 1 "
+                f"FROM {TOMBSTONE_TABLE} WHERE document_id > :after"
+            )
+        with self._connect() as connection:
+            rows = connection.execute(
+                " UNION ALL ".join(selects) + " ORDER BY document_id LIMIT :fetch",
+                {"after": cursor, "fetch": limit + 1},
+            ).fetchall()
+        page = rows[:limit]
+        return ProjectionPage(
+            items=[
+                ProjectionRef(
+                    document_id=row["document_id"],
+                    version=row["version"],
+                    # SQLite stores "YYYY-MM-DD HH:MM:SS" in UTC.
+                    updated_at=row[2].replace(" ", "T") + "Z",
+                    deleted=bool(row[3]),
+                )
+                for row in page
+            ],
+            next_after=page[-1]["document_id"] if len(rows) > limit else None,
         )
 
     async def delete(self, document_id: str) -> bool:
