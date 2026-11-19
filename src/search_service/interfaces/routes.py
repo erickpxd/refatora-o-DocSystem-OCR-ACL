@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from pydantic import field_validator
 from pydantic import model_validator
 
+from search_service import audit
 from search_service.application.use_cases import ApplyChangeUseCase
 from search_service.application.use_cases import BulkIndexDocumentsUseCase
 from search_service.application.use_cases import IndexDocumentUseCase
@@ -519,6 +520,7 @@ async def index_document(payload: IndexRequest) -> IndexResponse:
     use_case = IndexDocumentUseCase(repo)
     doc = payload.to_document()
     await use_case.execute(doc)
+    audit.note([doc.document_id])
     return IndexResponse(status="indexed", document_id=doc.document_id)
 
 
@@ -541,6 +543,12 @@ def _describe_validation_error(error: ValidationError) -> str:
 )
 async def receive_change_event(payload: ChangeEventRequest) -> ChangeEventResponse:
     result = await ApplyChangeUseCase(repo).execute(payload.to_change())
+    audit.note(
+        [payload.document_id],
+        event_type=payload.type,
+        event_id=payload.event_id,
+        applied=result.applied,
+    )
     return ChangeEventResponse(
         event_id=payload.event_id,
         document_id=payload.document_id,
@@ -575,6 +583,7 @@ async def reconcile_projections(
     ] = True,
 ) -> ReconcileResponse:
     page = await ReconcileUseCase(repo).execute(after, limit, include_deleted)
+    audit.note(returned=len(page.items), limit=limit, paged=after is not None)
     return ReconcileResponse(
         items=[
             ProjectionItem(
@@ -655,6 +664,12 @@ async def bulk_index_documents(
 
     items = [result for result in results if result is not None]
     indexed = sum(1 for item in items if item.status == "indexed")
+    audit.note(
+        [item.document_id for item in items if item.document_id is not None],
+        document_count=len(items),
+        indexed=indexed,
+        failed=len(items) - indexed,
+    )
     return BulkIndexResponse(
         total=len(items),
         indexed=indexed,
@@ -822,6 +837,14 @@ async def query_documents(
         title_only=title_only,
     )
     page = await use_case.execute(q, limit=limit, filters=filters, offset=offset)
+    audit.note(
+        q_chars=len(q),
+        terms=len(query_terms(q)),
+        limit=limit,
+        offset=offset,
+        returned=len(page.hits),
+        total=page.total,
+    )
     results = [
         SearchResult(
             document_id=hit.document_id,

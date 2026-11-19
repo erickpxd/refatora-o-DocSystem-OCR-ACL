@@ -19,6 +19,24 @@ DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
 DEFAULT_RATE_LIMIT_TOKEN_REQUESTS = 3000
 DEFAULT_RATE_LIMIT_IP_REQUESTS = 6000
 
+# Audit log: mutations and auth failures are always recorded; successful reads
+# are sampled (0 = never) and carry no query text.
+DEFAULT_AUDIT_READ_SAMPLE_RATE = 0.0
+DEFAULT_AUDIT_MAX_DOCUMENT_IDS = 100
+
+
+def _rate_from_env(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a number, got {raw!r}") from None
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f"{name} must be between 0 and 1, got {value}")
+    return value
+
 
 def _bool_from_env(name: str, default: bool) -> bool:
     raw = os.getenv(name)
@@ -71,6 +89,9 @@ class Settings:
     # Body cap of every route except bulk, and the query string cap of all routes.
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
+    audit_enabled: bool = True
+    audit_read_sample_rate: float = DEFAULT_AUDIT_READ_SAMPLE_RATE
+    audit_max_document_ids: int = DEFAULT_AUDIT_MAX_DOCUMENT_IDS
     rate_limit_enabled: bool = True
     rate_limit_window_seconds: int = DEFAULT_RATE_LIMIT_WINDOW_SECONDS
     rate_limit_token_requests: int = DEFAULT_RATE_LIMIT_TOKEN_REQUESTS
@@ -96,6 +117,13 @@ class Settings:
             ),
             max_query_string_bytes=_positive_int_from_env(
                 "SEARCH_MAX_QUERY_STRING_BYTES", DEFAULT_MAX_QUERY_STRING_BYTES
+            ),
+            audit_enabled=_bool_from_env("SEARCH_AUDIT_ENABLED", True),
+            audit_read_sample_rate=_rate_from_env(
+                "SEARCH_AUDIT_READ_SAMPLE_RATE", DEFAULT_AUDIT_READ_SAMPLE_RATE
+            ),
+            audit_max_document_ids=_positive_int_from_env(
+                "SEARCH_AUDIT_MAX_DOCUMENT_IDS", DEFAULT_AUDIT_MAX_DOCUMENT_IDS
             ),
             rate_limit_enabled=_bool_from_env("SEARCH_RATE_LIMIT_ENABLED", True),
             rate_limit_window_seconds=_positive_int_from_env(

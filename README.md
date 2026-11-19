@@ -139,6 +139,66 @@ with `--h11-max-incomplete-event-size` only together with
 `SEARCH_MAX_QUERY_STRING_BYTES`. In Compose the settings are plain environment
 variables of the `search-service` container.
 
+## Audit log
+
+Every request to `/api/v1/search/*` that changes the index, is refused, or fails
+validation writes **one JSON line** to stdout through the `search_service.audit`
+logger, so migration evidence and incident response can answer who changed what.
+Every response also carries `X-Request-ID`: a caller-supplied value of 1 to 64
+characters from `[A-Za-z0-9._:-]` is kept (so the monolith can correlate its own
+trace id), anything else is replaced by a random one.
+
+```json
+{"ts": "2026-11-19T15:02:41.132+00:00", "event": "audit", "request_id": "demo-1",
+ "category": "mutation", "action": "index", "outcome": "success", "status": 200,
+ "latency_ms": 18.83, "client_ip": "10.0.0.5", "token_fp": "091faaa08d4a",
+ "authenticated": true, "document_ids": ["d1"], "document_count": 1,
+ "document_ids_truncated": false, "detail": {}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `ts` | UTC time of the event, millisecond precision |
+| `request_id` | the `X-Request-ID` of the request |
+| `category` | `mutation` (index, bulk, events, delete), `read` (query, reconcile), `auth` (a `401`/`403`) |
+| `action` | `index`, `bulk_index`, `change_event`, `delete`, `query`, `reconcile`, `unknown` |
+| `outcome` | `success`, `auth_failed`, `not_found`, `rate_limited`, `rejected` (4xx such as `413`/`414`/`422`), `unavailable` (`503`), `error` (5xx) |
+| `status`, `latency_ms` | HTTP status and time to the last response byte |
+| `token_fp` | first 12 hex characters of the SHA-256 of the bearer value; `null` when none was sent |
+| `authenticated` | whether the token passed authentication and scope checks |
+| `document_ids`, `document_count`, `document_ids_truncated` | ids touched (at most `SEARCH_AUDIT_MAX_DOCUMENT_IDS`), the real total, and whether the list was cut |
+| `detail` | small counts and codes only: bulk `indexed`/`failed`; event `event_type`, `event_id`, `applied`; query `q_chars`, `terms`, `limit`, `offset`, `returned`, `total` |
+
+Refusals and failures are logged at `WARNING`, successes at `INFO`.
+
+**What is never logged (redaction policy).**
+
+- **Secrets:** the bearer value never appears. `token_fp` identifies a credential
+  without revealing it (a wrong token logs the fingerprint of the wrong value,
+  which is how a guessing client is told apart from the monolith).
+- **Content:** no title, content, tag, correspondent or other document field, and
+  no query text: a query is logged as its length and term count only. Bulk failure
+  reasons are reduced to counts because validation messages can echo input.
+- **Identifiers:** document ids are identifiers, not content. Each is cut to 128
+  characters, and JSON encoding keeps a hostile id from forging extra log lines.
+
+**Reads (documented choice).** Mutations and every refusal are always recorded.
+Successful `query` and `reconcile` calls are high volume and not changes, so they
+are recorded as request-level summaries (no ids, no query text) with probability
+`SEARCH_AUDIT_READ_SAMPLE_RATE`, default `0` (off). Set `0.01` for 1 %, or `1` for
+all. A read that fails or is refused is always recorded.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SEARCH_AUDIT_ENABLED` | `true` | `false` stops the audit lines (request ids stay) |
+| `SEARCH_AUDIT_READ_SAMPLE_RATE` | `0` | fraction of successful reads logged, `0` to `1` |
+| `SEARCH_AUDIT_MAX_DOCUMENT_IDS` | `100` | ids listed per event; a bulk of 500 lists the first 100 and `document_count` 500 |
+
+The audit trail never fails a request: an error while writing is logged and
+swallowed. It goes to stdout like any 12-factor log, so keep it by shipping the
+container logs (the lines are filterable on `"event": "audit"`); the service does
+not rotate or store it. `/health`, `/docs` and `/openapi.json` are not audited.
+
 ## Rate limiting
 
 Every route under `/api/v1/search/*` is throttled (`/health`, `/docs` and
