@@ -8,6 +8,7 @@ from pathlib import Path
 from search_service.domain.highlight import find_ranges
 from search_service.domain.highlight import query_terms
 from search_service.domain.highlight import snippet_window
+from search_service.domain.models import IndexOutcome
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchHit
@@ -182,7 +183,8 @@ class SqliteSearchRepository(SearchIndexRepository):
         finally:
             connection.close()
 
-    async def index(self, doc: SearchDocument) -> None:
+    def _upsert(self, connection: sqlite3.Connection, doc: SearchDocument) -> None:
+        """Writes one document and its FTS row on an open transaction."""
         values = (
             doc.document_id,
             doc.title,
@@ -198,43 +200,81 @@ class SqliteSearchRepository(SearchIndexRepository):
             doc.modified,
             doc.owner_id,
         )
+        connection.execute(
+            f"""
+            INSERT INTO search_documents ({INDEX_COLUMNS})
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(document_id) DO UPDATE SET
+                title = excluded.title,
+                content = excluded.content,
+                tags_json = excluded.tags_json,
+                correspondent = excluded.correspondent,
+                document_type = excluded.document_type,
+                created = excluded.created,
+                added = excluded.added,
+                modified = excluded.modified,
+                owner_id = excluded.owner_id,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            values,
+        )
+        rowid = connection.execute(
+            "SELECT rowid FROM search_documents WHERE document_id = ?",
+            (doc.document_id,),
+        ).fetchone()[0]
+        connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (rowid,))
+        connection.execute(
+            f"INSERT INTO {FTS_TABLE} "
+            "(rowid, title, content, tags, correspondent, document_type) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                rowid,
+                doc.title,
+                doc.content,
+                " ".join(doc.tag_names),
+                doc.correspondent or "",
+                doc.document_type or "",
+            ),
+        )
+
+    async def index(self, doc: SearchDocument) -> None:
         with self._connect() as connection:
-            connection.execute(
-                f"""
-                INSERT INTO search_documents ({INDEX_COLUMNS})
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(document_id) DO UPDATE SET
-                    title = excluded.title,
-                    content = excluded.content,
-                    tags_json = excluded.tags_json,
-                    correspondent = excluded.correspondent,
-                    document_type = excluded.document_type,
-                    created = excluded.created,
-                    added = excluded.added,
-                    modified = excluded.modified,
-                    owner_id = excluded.owner_id,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                values,
-            )
-            rowid = connection.execute(
-                "SELECT rowid FROM search_documents WHERE document_id = ?",
-                (doc.document_id,),
-            ).fetchone()[0]
-            connection.execute(f"DELETE FROM {FTS_TABLE} WHERE rowid = ?", (rowid,))
-            connection.execute(
-                f"INSERT INTO {FTS_TABLE} "
-                "(rowid, title, content, tags, correspondent, document_type) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    rowid,
-                    doc.title,
-                    doc.content,
-                    " ".join(doc.tag_names),
-                    doc.correspondent or "",
-                    doc.document_type or "",
-                ),
-            )
+            self._upsert(connection, doc)
+
+    async def index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
+        """One transaction for the batch, one savepoint per document.
+
+        A document that fails rolls back to its own savepoint and is reported,
+        while the rest of the batch is still written and committed together.
+        """
+        connection = self._connect()
+        # Manual transaction control: the sqlite3 default would not wrap
+        # SAVEPOINT statements consistently.
+        connection.isolation_level = None
+        outcomes: list[IndexOutcome] = []
+        try:
+            connection.execute("BEGIN")
+            for doc in docs:
+                connection.execute("SAVEPOINT bulk_item")
+                try:
+                    self._upsert(connection, doc)
+                except sqlite3.Error:
+                    connection.execute("ROLLBACK TO bulk_item")
+                    outcomes.append(
+                        IndexOutcome(doc.document_id, error="storage error")
+                    )
+                else:
+                    outcomes.append(IndexOutcome(doc.document_id))
+                finally:
+                    connection.execute("RELEASE bulk_item")
+            connection.execute("COMMIT")
+        except BaseException:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
+        return outcomes
 
     async def get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:

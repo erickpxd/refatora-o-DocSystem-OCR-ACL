@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from search_service.domain.models import IndexOutcome
 from search_service.domain.models import SearchDocument
 from search_service.domain.models import SearchFilters
 from search_service.domain.models import SearchIndexRepository
@@ -14,6 +15,16 @@ class IndexDocumentUseCase:
 
     async def execute(self, doc: SearchDocument) -> None:
         await self._repo.index(doc)
+
+
+class BulkIndexDocumentsUseCase:
+    def __init__(self, repo: SearchIndexRepository) -> None:
+        self._repo = repo
+
+    async def execute(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
+        if not docs:
+            return []
+        return await self._repo.index_many(docs)
 
 
 class QueryDocumentsUseCase:
