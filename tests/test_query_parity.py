@@ -21,8 +21,8 @@ from search_service.main import app
 
 HEADERS = {"Authorization": "Bearer test-search-token"}
 
-# ``documento`` appears once per document so every row scores the same on the
-# baseline query, keeping result order equal to insertion order.
+# ``documento`` appears in every document, so the baseline query matches the
+# whole corpus; ``query`` returns ids sorted unless a test asserts ranking.
 CORPUS: list[SearchDocument] = [
     SearchDocument(
         document_id="1",
@@ -78,14 +78,16 @@ def client(tmp_path) -> TestClient:
     return TestClient(app)
 
 
-def query(client: TestClient, **params) -> list[str]:
+def query(client: TestClient, ranked: bool = False, **params) -> list[str]:
+    """Matching ids, sorted by id unless ``ranked`` keeps the ranking order."""
     response = client.get(
         "/api/v1/search/query",
         headers=HEADERS,
         params=params,
     )
     assert response.status_code == 200, response.text
-    return [row["document_id"] for row in response.json()["results"]]
+    found = [row["document_id"] for row in response.json()["results"]]
+    return found if ranked else sorted(found)
 
 
 def test_content_search_positive_and_negative(client: TestClient) -> None:
@@ -110,7 +112,7 @@ def test_title_scoping_positive_and_negative(client: TestClient) -> None:
     # ``zebraquimico`` only exists in content: title scoping excludes it...
     assert query(client, q="zebraquimico", title_only="true") == []
     # ...while the default scope still ranks the content matches.
-    assert query(client, q="zebraquimico") == ["4", "2"]
+    assert query(client, q="zebraquimico", ranked=True) == ["4", "2"]
 
 
 def test_title_scoping_snippets_the_title(client: TestClient) -> None:
@@ -239,5 +241,5 @@ def test_results_echo_filterable_metadata(client: TestClient) -> None:
 
 
 def test_limit_caps_the_number_of_results(client: TestClient) -> None:
-    assert query(client, q="documento", limit=2) == ["1", "2"]
+    assert len(query(client, q="documento", limit=2)) == 2
     assert query(client, q="documento", limit=100) == ["1", "2", "3", "4", "5"]

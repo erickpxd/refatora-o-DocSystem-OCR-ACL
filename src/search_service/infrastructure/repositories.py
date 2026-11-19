@@ -15,10 +15,26 @@ from search_service.domain.models import TagRef
 from search_service.infrastructure.migrations import FTS_TABLE
 from search_service.infrastructure.migrations import run_migrations
 
+# BM25 column weights, in the column order of the ``search_fts`` table
+# (title, content, tags, correspondent, document_type): a match in the title
+# is worth far more than the same match in the body.
+BM25_WEIGHTS = (10.0, 1.0, 5.0, 3.0, 3.0)
+TERM_PATTERN = re.compile(r"[^\W_]+")
+
 INDEX_COLUMNS = (
     "document_id, title, content, tags_json, correspondent, document_type, "
     "created, added, modified, owner_id"
 )
+
+
+def _fts_query(terms: list[str], title_only: bool) -> str:
+    """FTS5 expression: any term, as a prefix, optionally limited to the title.
+
+    Every term is double-quoted (terms only hold letters and digits, so no
+    escaping is needed) which keeps user input from being parsed as FTS syntax.
+    """
+    expression = " OR ".join(f'"{term}"*' for term in terms)
+    return f"title : ({expression})" if title_only else expression
 
 
 def _load_tags(raw: str) -> list[TagRef]:
@@ -55,21 +71,6 @@ def _row_to_document(row: sqlite3.Row) -> SearchDocument:
         modified=row["modified"],
         owner_id=row["owner_id"],
     )
-
-
-def _searchable_text(doc: SearchDocument, title_only: bool) -> str:
-    """Text considered by the free-text query (title scoping when asked)."""
-    if title_only:
-        return doc.title.lower()
-    return " ".join(
-        [
-            doc.title,
-            doc.content,
-            *doc.tag_names,
-            doc.correspondent or "",
-            doc.document_type or "",
-        ]
-    ).lower()
 
 
 def _snippet(doc: SearchDocument, terms: list[str], title_only: bool) -> str:
@@ -240,14 +241,22 @@ class SqliteSearchRepository(SearchIndexRepository):
         filters: SearchFilters | None = None,
         offset: int = 0,
     ) -> SearchPage:
-        terms = [t.lower() for t in re.findall(r"\w+", query)]
+        terms = [t.casefold() for t in TERM_PATTERN.findall(query)]
         if not terms:
             return SearchPage(total=0)
         active_filters = filters or SearchFilters()
 
+        columns = ", ".join(f"d.{name.strip()}" for name in INDEX_COLUMNS.split(","))
+        weights = ", ".join(str(weight) for weight in BM25_WEIGHTS)
         with self._connect() as connection:
             rows = connection.execute(
-                f"SELECT {INDEX_COLUMNS} FROM search_documents"
+                f"""
+                SELECT {columns}, -bm25({FTS_TABLE}, {weights}) AS score
+                FROM {FTS_TABLE}
+                JOIN search_documents AS d ON d.rowid = {FTS_TABLE}.rowid
+                WHERE {FTS_TABLE} MATCH ?
+                """,
+                (_fts_query(terms, active_filters.title_only),),
             ).fetchall()
 
         hits: list[SearchHit] = []
@@ -255,16 +264,13 @@ class SqliteSearchRepository(SearchIndexRepository):
             doc = _row_to_document(row)
             if not _matches_filters(doc, active_filters):
                 continue
-            haystack = _searchable_text(doc, active_filters.title_only)
-            matches = sum(haystack.count(t) for t in terms)
-            if matches > 0:
-                hits.append(
-                    _to_hit(
-                        doc,
-                        float(matches),
-                        _snippet(doc, terms, active_filters.title_only),
-                    )
+            hits.append(
+                _to_hit(
+                    doc,
+                    float(row["score"]),
+                    _snippet(doc, terms, active_filters.title_only),
                 )
+            )
 
         # Score desc, then document_id asc: a total order, so equal scores
         # never swap places between requests and pages stay consistent.
