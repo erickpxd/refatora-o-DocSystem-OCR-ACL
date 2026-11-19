@@ -1,0 +1,38 @@
+# Optional override that adds Jaeger and turns tracing on:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tracing.yml up -d
+#   open http://127.0.0.1:16686        # Jaeger UI, loopback only
+#
+# The Search Service sends OTLP/HTTP to jaeger:4318 over the internal `backend`
+# network. Jaeger also joins a second, non-internal network, only so its UI can be
+# published on the loopback interface. Local debugging stack, not production.
+
+services:
+  search-service:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - backend
+      - tracing
+    ports:
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+
+networks:
+  tracing: {}
