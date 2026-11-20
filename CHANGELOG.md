@@ -2,6 +2,11 @@
 
 ## não lançado
 
+- adiciona o runbook de migração e rollback (Issue 10) com portões de
+  validação, critérios de sombra e canário e ensaio de rollback
+  (`docs/migration-runbook.md`), e `make backup` (`scripts/backup.sh`): banco,
+  media/data e índice do Search com `SHA256SUMS`;
+
 - estende a observabilidade da integração modernizada: `trace_id` em todos os
   eventos das ACLs, `X-Request-ID` e `traceparent` enviados ao OCR e ao Search
   Service (a ACL de busca não enviava nenhum identificador), contadores
