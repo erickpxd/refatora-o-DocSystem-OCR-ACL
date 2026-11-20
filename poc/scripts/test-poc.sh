@@ -13,8 +13,8 @@ PAPERLESS_SOURCE_DIR="${PAPERLESS_SOURCE_DIR:-$PROJECT_ROOT/../paperless-ngx-sou
 python3 -m venv "$VENV"
 "$VENV/bin/python" -m pip install --quiet --upgrade pip
 "$VENV/bin/python" -m pip install --quiet \
-  --editable "$PROJECT_ROOT/poc/acl" \
-  --editable "$PROJECT_ROOT/poc/search_acl" \
+  --editable "$PROJECT_ROOT/poc/acl[otel]" \
+  --editable "$PROJECT_ROOT/poc/search_acl[otel]" \
   --requirement "$PROJECT_ROOT/poc/ocr-mock/requirements-test.txt" \
   --requirement "$PROJECT_ROOT/poc/tests/requirements-paperless.txt"
 

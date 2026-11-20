@@ -1,0 +1,41 @@
+# Loki de nó único para a demo de observabilidade (logs das ACLs e dos serviços).
+# Armazenamento em disco local, retenção de 72 h, sem autenticação: use apenas
+# na rede interna do Compose (a porta 3100 não é publicada).
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: "2024-01-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 72h
+  # Linhas de log da ACL são pequenas; um corpo gigante não deve entrar no índice.
+  max_line_size: 256KB
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

@@ -103,6 +103,25 @@ docker compose --env-file .env -f docker/docker-compose.yml ps
 
 > Não use `docker compose down -v` no fluxo normal: a opção `-v` remove os volumes persistentes e os dados do laboratório.
 
+## Observabilidade da integração
+
+A stack modernizada é observável de ponta a ponta: toda linha de log das ACLs
+carrega um `trace_id` que é também enviado ao OCR e ao Search Service
+(`X-Request-ID` e `traceparent`), então uma busca ou um documento se segue do
+monólito até o serviço.
+
+```bash
+make healthcheck                 # inclui OCR e Search Service, a partir do webserver
+make acl-stats SINCE=1h          # sucesso, fallback para o legado e latência das ACLs
+make acl-check                   # alerta manual (código de saída 1 fora dos limites)
+make trace ID=<trace_id>         # linha do tempo: monólito + OCR + Search Service
+make observability-up            # Grafana, Loki, Prometheus e Jaeger (127.0.0.1)
+make observability-smoke         # fumaça: a ACL é a raiz da trace no Jaeger
+```
+
+Consultas prontas (`jq`, LogQL), o painel do Grafana, os limites de alerta e as
+limitações estão em [`docs/observability.md`](docs/observability.md).
+
 ## PoC da ACL de OCR
 
 A execução da PoC usa um projeto Compose isolado e mantém o parser Tesseract
@@ -139,7 +158,7 @@ em cada merge request, e valida somente o que este repositório possui:
 | --- | ----- | -------------- |
 | `lint` | `lint` | `ruff check .` e `ruff format --check .` sobre `poc/acl`, `poc/search_acl`, `poc/ocr-mock`, `poc/tests` e `scripts/`, com as regras fixadas no [`ruff.toml`](ruff.toml) e a versão do Ruff fixada no [`requirements-ci.txt`](requirements-ci.txt) |
 | `test` | `test` | `./poc/scripts/test-poc.sh`: a suíte de contratos e unidades da PoC, com OCR mockado — não exige o serviço OCR irmão vivo |
-| `compose` | `test` | `docker compose config` da base, da base + modernizada e da base + PoC, com `.env.example` copiado para `.env` como env dummy (pega regressões das Issues 1 e 2) |
+| `compose` | `test` | `docker compose config` da base, da base + modernizada (com e sem a camada de observabilidade) e da base + PoC, com `.env.example` copiado para `.env` como env dummy (pega regressões das Issues 1 e 2) |
 
 O `lint` roda primeiro e derruba a pipeline em segundos quando falha; `test` e
 `compose` correm em paralelo depois dele. O clone do Paperless-ngx v3.2.1 que a
@@ -162,6 +181,7 @@ PAPERLESS_SOURCE_DIR="$PWD/.ci/paperless-ngx" ./poc/scripts/test-poc.sh
 cp .env.example .env
 docker compose --env-file .env -f docker/docker-compose.yml config --quiet
 docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml -f docker/docker-compose.observability.yml config --quiet
 docker compose --env-file .env -f docker/docker-compose.yml -f poc/docker-compose.poc.yml config --quiet
 ```
 

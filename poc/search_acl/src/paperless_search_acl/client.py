@@ -26,9 +26,10 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import ValidationError
 
+from paperless_search_acl import tracing
 from paperless_search_acl.config import SERVICE_MAX_LIMIT, SearchAclSettings
 from paperless_search_acl.contracts import QueryResponse, ServiceSearchHit
-from paperless_search_acl.observability import log_event
+from paperless_search_acl.observability import log_event, new_trace_id, traceparent
 
 USER_AGENT: Final = "paperless-search-acl/0.1.0"
 RETRYABLE_STATUS: Final = frozenset({429, 500, 502, 503})
@@ -114,12 +115,20 @@ class SearchServiceClient:
     def close(self) -> None:
         self._client.close()
 
-    def query(self, text: str, limit: int) -> list[ServiceSearchHit]:
+    def query(
+        self,
+        text: str,
+        limit: int,
+        trace_id: str | None = None,
+    ) -> list[ServiceSearchHit]:
         """Consulta o serviço, repetindo falhas transitórias.
 
         Args:
             text: consulta do usuário (já validada pela política de roteamento).
             limit: máximo de resultados desejado (limitado ao contrato).
+            trace_id: identificador de correlação (32 hexadecimais); gerado
+                quando ausente. Vai em ``X-Request-ID`` e ``traceparent`` e em
+                todos os eventos de log desta chamada.
 
         Returns:
             Hits em ordem de relevância do serviço.
@@ -128,19 +137,21 @@ class SearchServiceClient:
             SearchClientError: falha final (com ``attempts`` preenchido).
         """
         effective_limit = max(1, min(limit, SERVICE_MAX_LIMIT))
+        trace_id = trace_id or new_trace_id()
         max_attempts = self._settings.max_attempts
         target = urlsplit(self._settings.endpoint).netloc
 
         for attempt in range(1, max_attempts + 1):
             started = self._clock()
             try:
-                hits = self._attempt(text, effective_limit)
+                hits = self._attempt(text, effective_limit, trace_id, attempt)
             except SearchClientError as exc:
                 exc.attempts = attempt
                 will_retry = exc.retryable and attempt < max_attempts
                 log_event(
                     logging.WARNING,
                     "search.acl.attempt_failed",
+                    trace_id=trace_id,
                     latency_ms=_elapsed_ms(started, self._clock()),
                     http_status=exc.http_status,
                     error_code=exc.error_code,
@@ -158,6 +169,7 @@ class SearchServiceClient:
             log_event(
                 logging.INFO,
                 "search.acl.attempt_succeeded",
+                trace_id=trace_id,
                 latency_ms=_elapsed_ms(started, self._clock()),
                 http_status=200,
                 error_code=None,
@@ -175,9 +187,47 @@ class SearchServiceClient:
     def _backoff_seconds(self, attempt: int) -> float:
         return self._settings.retry_backoff_seconds * (2 ** (attempt - 1))
 
-    def _attempt(self, text: str, limit: int) -> list[ServiceSearchHit]:
+    def _attempt(
+        self,
+        text: str,
+        limit: int,
+        trace_id: str,
+        attempt: int = 1,
+    ) -> list[ServiceSearchHit]:
+        with tracing.span(
+            "search.acl.request",
+            trace_id=trace_id,
+            kind="client",
+            attributes={
+                "http.request.method": "GET",
+                "server.address": urlsplit(self._settings.endpoint).netloc,
+                "search.attempt": attempt,
+                "search.limit": limit,
+                "search.query_length": len(text),
+            },
+        ) as request_span:
+            try:
+                return self._send(text, limit, trace_id, request_span)
+            except SearchClientError as exc:
+                request_span.set_attribute(
+                    "http.response.status_code", exc.http_status or 0
+                )
+                request_span.set_error(exc.error_code)
+                raise
+
+    def _send(
+        self,
+        text: str,
+        limit: int,
+        trace_id: str,
+        request_span: tracing.SpanHandle,
+    ) -> list[ServiceSearchHit]:
         headers = {
             "Authorization": f"Bearer {self._settings.token}",
+            # Correlação com os logs e traces do Search Service. Com tracing, o
+            # traceparent é o do span desta tentativa (o serviço vira filho dele).
+            "X-Request-ID": trace_id,
+            "traceparent": request_span.traceparent() or traceparent(trace_id),
             "Accept": "application/json",
             "User-Agent": USER_AGENT,
         }
@@ -201,6 +251,7 @@ class SearchServiceClient:
                 "Search Service indisponível ou inacessível.",
             ) from exc
 
+        request_span.set_attribute("http.response.status_code", response.status_code)
         self._raise_for_status(response)
         return self._parse_success(response)
 
