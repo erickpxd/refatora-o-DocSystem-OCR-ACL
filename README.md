@@ -63,6 +63,27 @@ The `capstone-paperless-ngx` repository vendors a copy at
 file or when the OCR Mock stops fitting it. After changing the contract here,
 run `make openapi`, commit the file and copy it there.
 
+## Interop with the ACL client (cross-repo)
+
+The suite above proves the service against its own contract. The *consumer* side
+lives in `capstone-paperless-ngx`: `poc/tests/test_acl_ocr_service_interop.py`
+runs the real `OcrAclClient` against this service over HTTP (no mocked
+transport) and checks Bearer auth, `X-Contract-Version`, the `X-Request-ID` echo,
+the `input_sha256` match, `application/json` vs `application/problem+json`, the
+`metadata` extension and the retry classification (`401`, `400`, `413`, `415`
+not retried; `500 engine_error` retried).
+
+```bash
+make interop     # builds this service, runs it in Docker, runs the ACL suite
+# or, from the capstone repository:
+make ocr-interop OCR_SERVICE_DIR=../paperless-ocr-service
+```
+
+It needs `capstone-paperless-ngx` checked out next to this repository (or
+`CAPSTONE_DIR`). The capstone CI runs it on every pipeline; a captured run is in
+`docs/evidence/acl-ocr-interop.txt` there. If you change a status code, an error
+code or `retryable` here, this is the test that tells you the ACL still copes.
+
 ## Laboratório 7 — contratos HTTP
 
 A atividade em grupo valida respostas positivas e negativas do OCR, incluindo

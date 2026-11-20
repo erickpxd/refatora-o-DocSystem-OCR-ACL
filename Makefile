@@ -1,4 +1,4 @@
-.PHONY: build test test-image openapi openapi-check
+.PHONY: build test test-image openapi openapi-check interop
 
 IMAGE := paperless-ocr-service:local
 TEST_IMAGE := paperless-ocr-service-test:local
@@ -23,3 +23,10 @@ openapi: test-image
 
 openapi-check: test-image
 	$(RUN_EXPORT) --check
+
+# Cross-repo interop: the real ACL client (capstone-paperless-ngx) against this
+# service, built and run in Docker. Set CAPSTONE_DIR if it is not a sibling.
+CAPSTONE_DIR ?= $(CURDIR)/../capstone-paperless-ngx
+
+interop:
+	OCR_SERVICE_DIR="$(CURDIR)" "$(CAPSTONE_DIR)/poc/scripts/test-ocr-interop.sh"
