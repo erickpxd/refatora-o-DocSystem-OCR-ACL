@@ -1,0 +1,71 @@
+// Grafana Alloy: coleta os logs dos contêineres do projeto Compose e os envia
+// ao Loki. Substitui o Promtail (descontinuado).
+//
+// Os logs das ACLs (paperless-ocr-acl, paperless-search-acl) e do Search Service
+// são uma linha JSON por evento. Os campos de baixa cardinalidade viram rótulos
+// do Loki (service, level, event, error_code, reason); trace_id e request_id
+// NÃO são rótulos: ficam na linha e se filtram com `|= "<id>"` ou `| json`.
+// O texto livre (`message` do Search Service) também não vira rótulo: teria
+// cardinalidade ilimitada. Só `event` (nome estável de evento da ACL) e `logger`.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+
+  // Só os contêineres deste projeto Compose.
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT_NAME")]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.json.receiver]
+}
+
+loki.process "json" {
+  // Linhas que não são JSON (logs de s6, gunicorn, Celery...) passam intactas.
+  stage.match {
+    selector = "{compose_service=~\".+\"} |~ \"^\\\\{\""
+
+    stage.json {
+      expressions = {
+        service    = "service",
+        level      = "level",
+        logger     = "logger",
+        event      = "event",
+        error_code = "error_code",
+        reason     = "reason",
+      }
+    }
+
+    stage.labels {
+      values = {
+        service    = "",
+        level      = "",
+        logger     = "",
+        event      = "",
+        error_code = "",
+        reason     = "",
+      }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
