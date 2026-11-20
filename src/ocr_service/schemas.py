@@ -74,3 +74,27 @@ class ErrorEnvelope(BaseModel):
     schema_version: Literal["1.0"] = CONTRACT_VERSION
     request_id: str
     error: ProblemDetail
+
+
+class EngineHealth(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    version: str | None = None
+    languages: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class HealthResponse(BaseModel):
+    """Body of both health endpoints.
+
+    ``service`` and ``engine`` only exist on the real service; the OCR Mock
+    answers just ``status`` and ``contract_version``, so both are optional.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ok", "degraded"]
+    contract_version: Literal["1.0"] = CONTRACT_VERSION
+    service: str | None = None
+    engine: EngineHealth | None = None

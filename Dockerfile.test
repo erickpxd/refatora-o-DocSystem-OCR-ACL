@@ -7,6 +7,8 @@ COPY requirements-test.txt /tmp/requirements-test.txt
 RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 
 COPY --chown=appuser:appuser tests /app/tests
+COPY --chown=appuser:appuser scripts /app/scripts
+COPY --chown=appuser:appuser openapi.yaml /app/openapi.yaml
 
 USER appuser
 WORKDIR /tmp
