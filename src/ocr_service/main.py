@@ -23,8 +23,10 @@ from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
 from ocr_service.engine import OcrEngine
 from ocr_service.logging import setup_logging
+from ocr_service.openapi import build_openapi
 from ocr_service.schemas import CONTRACT_VERSION
 from ocr_service.schemas import ErrorEnvelope
+from ocr_service.schemas import HealthResponse
 from ocr_service.schemas import OcrOptions
 from ocr_service.schemas import OcrResult
 
@@ -42,6 +44,10 @@ engine = OcrEngine(
     max_pages=settings.max_pages,
 )
 
+PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
+    status: {"model": ErrorEnvelope} for status in (400, 401, 413, 415, 422, 500, 503)
+}
+
 app = FastAPI(
     title="OCR Modernization Service",
     version="1.0.0",
@@ -49,7 +55,7 @@ app = FastAPI(
 )
 
 app.add_middleware(AuthMiddleware, settings=settings)
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 
 def _problem_response(
@@ -87,8 +93,12 @@ def _problem_response(
     )
 
 
-@app.get("/health")
-@app.get("/api/v1/ocr/health")
+@app.get("/health", response_model=HealthResponse, operation_id="health")
+@app.get(
+    "/api/v1/ocr/health",
+    response_model=HealthResponse,
+    operation_id="ocrHealth",
+)
 def health_check() -> dict[str, object]:
     tess_health = engine.check_health()
     status = "ok" if tess_health.get("available") else "degraded"
@@ -103,26 +113,14 @@ def health_check() -> dict[str, object]:
 @app.post(
     "/v1/ocr",
     response_model=OcrResult,
-    responses={
-        400: {"model": ErrorEnvelope},
-        401: {"model": ErrorEnvelope},
-        413: {"model": ErrorEnvelope},
-        415: {"model": ErrorEnvelope},
-        422: {"model": ErrorEnvelope},
-        500: {"model": ErrorEnvelope},
-    },
+    operation_id="processDocument",
+    responses=PROCESS_RESPONSES,
 )
 @app.post(
     "/api/v1/ocr/process",
     response_model=OcrResult,
-    responses={
-        400: {"model": ErrorEnvelope},
-        401: {"model": ErrorEnvelope},
-        413: {"model": ErrorEnvelope},
-        415: {"model": ErrorEnvelope},
-        422: {"model": ErrorEnvelope},
-        500: {"model": ErrorEnvelope},
-    },
+    operation_id="processDocumentApiV1",
+    responses=PROCESS_RESPONSES,
 )
 async def process_document(
     file: UploadFile = File(...),
@@ -254,3 +252,6 @@ async def process_document(
     )
 
     return JSONResponse(status_code=200, content=result.model_dump())
+
+
+app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
