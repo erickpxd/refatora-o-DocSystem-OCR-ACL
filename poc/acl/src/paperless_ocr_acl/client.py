@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import secrets
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -187,6 +189,9 @@ class OcrAclClient:
             "Accept": "application/json, application/problem+json",
             "User-Agent": USER_AGENT,
         }
+        traceparent = _traceparent(options.request_id)
+        if traceparent is not None:
+            headers["traceparent"] = traceparent
 
         try:
             with document_path.open("rb") as document:
@@ -289,6 +294,20 @@ class OcrAclClient:
             )
 
         return result
+
+
+def _traceparent(request_id: str) -> str | None:
+    """``traceparent`` W3C derivado do ``request_id`` (UUID), se for um UUID.
+
+    O ``trace_id`` dos logs da ACL é o próprio ``request_id``; o trace id do
+    W3C é o mesmo UUID sem hífens, então o serviço OCR (com OpenTelemetry)
+    entra na mesma trace e os logs continuam correlacionáveis pelo UUID.
+    """
+    try:
+        trace_id = uuid.UUID(request_id).hex
+    except ValueError:
+        return None
+    return f"00-{trace_id}-{secrets.token_hex(8)}-01"
 
 
 def _problem_detail(response: httpx.Response) -> ProblemDetail | None:
