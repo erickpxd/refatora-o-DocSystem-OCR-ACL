@@ -188,26 +188,72 @@ def test_acl_stats_service_names_match_the_loggers() -> None:
     assert f'SERVICE_NAME: Final = "{SEARCH_SERVICE}"' in search
 
 
-def test_the_prometheus_files_parse_and_use_search_service_metrics() -> None:
+def test_the_prometheus_files_scrape_the_service_and_the_log_derived_metrics() -> None:
     config = yaml.safe_load((OBS / "prometheus.yml").read_text("utf-8"))
-    alerts = yaml.safe_load((OBS / "alerts.yml").read_text("utf-8"))
 
-    (job,) = config["scrape_configs"]
-    assert job["metrics_path"] == "/metrics"
-    assert job["static_configs"][0]["targets"] == ["search-service:8002"]
-    rules = [r for g in alerts["groups"] for r in g["rules"]]
+    jobs = {job["job_name"]: job for job in config["scrape_configs"]}
+    assert set(jobs) == {"search-service", "acl-logs"}
+    assert jobs["search-service"]["static_configs"][0]["targets"] == [
+        "search-service:8002"
+    ]
+    assert jobs["acl-logs"]["static_configs"][0]["targets"] == ["alloy:12345"]
+
+
+def _alert_rules() -> list[dict]:
+    alerts = yaml.safe_load((OBS / "alerts.yml").read_text("utf-8"))
+    return [rule for group in alerts["groups"] for rule in group["rules"]]
+
+
+def test_the_alert_rules_parse_and_cover_the_service_and_the_acls() -> None:
+    rules = _alert_rules()
+
     assert {r["alert"] for r in rules} >= {
         "SearchHighErrorRate",
         "SearchQueryLatencyP95High",
         "SearchStorageDown",
+        "AclOcrFallbackRateHigh",
+        "AclSearchFailureRateHigh",
+        "AclOcrLatencyP95High",
+        "AclSearchLatencyP95High",
     }
     for rule in rules:
         assert rule["expr"].strip() and rule["labels"]["severity"]
-        assert set(re.findall(r"\bsearch_[a-z_]+", rule["expr"])) <= {
-            "search_http_requests_total",
-            "search_http_request_duration_seconds_bucket",
-            "search_storage_up",
-        }
+
+
+def test_the_alerts_only_use_metrics_the_service_or_alloy_exposes() -> None:
+    allowed = {
+        "search_http_requests_total",
+        "search_http_request_duration_seconds_bucket",
+        "search_storage_up",
+        "capstone_acl_events_total",
+        "capstone_acl_attempt_latency_ms_bucket",
+    }
+    for rule in _alert_rules():
+        used = set(re.findall(r"\b(?:search|capstone)_[a-z_]+", rule["expr"]))
+        assert used <= allowed, (rule["alert"], used - allowed)
+
+
+def test_every_event_the_acl_alerts_query_is_emitted_by_the_acls() -> None:
+    emitted = emitted_events(SOURCES["ocr"]) | emitted_events(SOURCES["search"])
+
+    checked = 0
+    for rule in _alert_rules():
+        if not rule["alert"].startswith("Acl"):
+            continue
+        for name in event_names_in(rule["expr"]):
+            assert name in emitted, f"{rule['alert']}: evento inexistente {name}"
+            checked += 1
+    assert checked >= 5
+
+
+def test_the_alloy_metrics_are_named_like_the_alerts_expect() -> None:
+    text = (OBS / "alloy.alloy").read_text("utf-8")
+
+    assert 'prefix      = "capstone_"' in text
+    assert 'name        = "acl_events_total"' in text
+    assert 'name        = "acl_attempt_latency_ms"' in text
+    assert 'source      = "latency_ms"' in text
+    assert "paperless-(ocr|search)-acl" in text  # só as ACLs geram métricas
 
 
 def test_the_loki_config_is_single_node_with_retention() -> None:
@@ -227,6 +273,8 @@ def test_alloy_keeps_high_cardinality_fields_out_of_the_labels() -> None:
     assert names == {"service", "level", "logger", "event", "error_code", "reason"}
     assert not names & {"trace_id", "request_id", "message", "latency_ms"}
     assert 'sys.env("COMPOSE_PROJECT_NAME")' in text
+    assert "unix://" not in text  # o Docker só é lido pelo proxy
+    assert text.count("tcp://docker-socket-proxy:2375") == 2
 
 
 # -- overlay do Compose ------------------------------------------------------
@@ -262,13 +310,52 @@ def test_grafana_requires_a_password_and_disables_anonymous_access() -> None:
     assert environment["GF_USERS_ALLOW_SIGN_UP"] == "false"
 
 
-def test_only_alloy_reads_the_docker_socket_and_read_only() -> None:
+def test_only_the_socket_proxy_mounts_the_docker_socket_read_only() -> None:
     for name, service in SERVICES.items():
         sockets = [v for v in service.get("volumes", []) if "docker.sock" in v]
-        if name == "alloy":
+        if name == "docker-socket-proxy":
             assert sockets == ["/var/run/docker.sock:/var/run/docker.sock:ro"]
         else:
             assert not sockets, name
+
+
+def test_the_socket_proxy_allows_only_container_and_network_reads() -> None:
+    proxy = SERVICES["docker-socket-proxy"]
+    environment = {k: str(v) for k, v in proxy["environment"].items()}
+
+    assert environment["CONTAINERS"] == "1"
+    assert environment["NETWORKS"] == "1"
+    assert environment["POST"] == "0"
+    dangerous = {
+        "EXEC", "IMAGES", "VOLUMES", "BUILD", "COMMIT", "CONFIGS", "DISTRIBUTION",
+        "INFO", "NODES", "PLUGINS", "SECRETS", "SERVICES", "SESSION", "SWARM",
+        "SYSTEM", "TASKS", "AUTH", "GRPC",
+    }  # fmt: skip
+    assert not {k for k in dangerous if environment.get(k) == "1"}
+    assert "ports" not in proxy
+
+
+def test_the_proxy_is_reachable_only_from_alloy_on_an_internal_network() -> None:
+    assert OVERLAY_DOC["networks"]["docker-api"]["internal"] is True
+    for name, service in SERVICES.items():
+        on_it = "docker-api" in service.get("networks", [])
+        assert on_it == (name in {"docker-socket-proxy", "alloy"}), name
+
+
+def test_alloy_runs_non_root_with_no_capabilities() -> None:
+    alloy = SERVICES["alloy"]
+
+    assert alloy["user"] == "473:473"
+    assert alloy["cap_drop"] == ["ALL"]
+    assert "no-new-privileges:true" in alloy["security_opt"]
+    assert not alloy.get("privileged")
+
+
+def test_the_webserver_acls_export_traces_to_jaeger() -> None:
+    environment = SERVICES["webserver"]["environment"]
+
+    assert environment["OTEL_EXPORTER_OTLP_ENDPOINT"].endswith("http://jaeger:4318}")
+    assert "OTEL_SERVICE_NAME" not in environment  # cada ACL usa o próprio nome
 
 
 def test_the_search_service_exports_traces_to_jaeger() -> None:
