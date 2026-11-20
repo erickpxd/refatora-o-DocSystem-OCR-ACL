@@ -6,6 +6,10 @@ import os
 from dataclasses import dataclass
 
 
+DEFAULT_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MiB
+DEFAULT_MAX_PAGES = 50
+
+
 def _as_int(value: str | None, default: int) -> int:
     if not value or not value.strip():
         return default
@@ -19,8 +23,8 @@ class Settings:
     port: int = 8001
     default_language: str = "por"
     available_languages: str = "por,eng"
-    max_upload_bytes: int = 15728640  # 15 MiB
-    max_pages: int = 50
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+    max_pages: int = DEFAULT_MAX_PAGES
     tesseract_timeout_seconds: int = 30
     log_level: str = "INFO"
 
@@ -32,8 +36,8 @@ class Settings:
             port=_as_int(os.getenv("OCR_SERVICE_PORT"), 8001),
             default_language=os.getenv("OCR_SERVICE_DEFAULT_LANGUAGE", "por"),
             available_languages=os.getenv("OCR_SERVICE_AVAILABLE_LANGUAGES", "por,eng"),
-            max_upload_bytes=_as_int(os.getenv("OCR_SERVICE_MAX_UPLOAD_BYTES"), 15728640),
-            max_pages=_as_int(os.getenv("OCR_SERVICE_MAX_PAGES"), 50),
+            max_upload_bytes=_as_int(os.getenv("OCR_SERVICE_MAX_UPLOAD_BYTES"), DEFAULT_MAX_UPLOAD_BYTES),
+            max_pages=_as_int(os.getenv("OCR_SERVICE_MAX_PAGES"), DEFAULT_MAX_PAGES),
             tesseract_timeout_seconds=_as_int(os.getenv("OCR_SERVICE_TIMEOUT_SECONDS"), 30),
             log_level=os.getenv("OCR_SERVICE_LOG_LEVEL", "INFO").upper(),
         )
