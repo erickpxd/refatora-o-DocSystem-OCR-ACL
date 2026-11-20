@@ -6,7 +6,8 @@
 #      poc/tests e scripts/) — ferramenta e regras fixadas em ruff.toml;
 #   2. a suíte de testes da PoC (poc/tests), com mock: não depende do
 #      serviço OCR irmão vivo;
-#   3. `docker compose config` da base, da modernizada e da PoC, com
+#   3. `docker compose config` da base, da modernizada (com e sem a camada de
+#      observabilidade) e da PoC, com
 #      .env.example copiado para .env como env dummy (pega regressões das
 #      Issues 1 e 2).
 #
@@ -17,6 +18,9 @@
 #   docker compose --env-file .env -f docker/docker-compose.yml config --quiet
 #   docker compose --env-file .env -f docker/docker-compose.yml \
 #     -f docker/docker-compose.modernized.yml config --quiet
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f docker/docker-compose.modernized.yml \
+#     -f docker/docker-compose.observability.yml config --quiet
 #   docker compose --env-file .env -f docker/docker-compose.yml \
 #     -f poc/docker-compose.poc.yml config --quiet
 # =============================================================================
@@ -91,6 +95,10 @@ compose:
       -f docker/docker-compose.yml config --quiet
     - docker compose --env-file .env
       -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      config --quiet
+    - docker compose --env-file .env
+      -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      -f docker/docker-compose.observability.yml
       config --quiet
     - docker compose --env-file .env
       -f docker/docker-compose.yml -f poc/docker-compose.poc.yml
