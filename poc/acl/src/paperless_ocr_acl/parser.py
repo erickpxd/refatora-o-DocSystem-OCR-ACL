@@ -196,6 +196,21 @@ class AclDocumentParser:
         produce_archive: bool = True,
     ) -> None:
         """Processa via serviço remoto; em falha, usa o Tesseract legado."""
+        try:
+            self._parse(document_path, mime_type, produce_archive=produce_archive)
+        finally:
+            # O worker Celery do Paperless roda 1 tarefa por processo-filho e o
+            # filho sai sem executar `atexit`: sem este flush, os spans que o
+            # exportador em lote ainda guarda seriam perdidos. No-op sem tracing.
+            tracing.flush(timeout_millis=2000)
+
+    def _parse(
+        self,
+        document_path: Path,
+        mime_type: str,
+        *,
+        produce_archive: bool = True,
+    ) -> None:
         path = Path(document_path)
         if mime_type not in SUPPORTED_MIME_TYPES:
             raise _parse_error(f"MIME type não suportado pela ACL: {mime_type}")

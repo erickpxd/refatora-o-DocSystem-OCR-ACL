@@ -408,6 +408,42 @@ def test_the_ocr_fallback_is_visible_on_the_root_span(tmp_path, exporter) -> Non
     assert root.resource.attributes["service.name"] == "paperless-ocr-acl"
 
 
+def test_the_ocr_parser_flushes_its_spans_because_celery_children_exit_hard(
+    tmp_path, exporter, monkeypatch
+) -> None:
+    """Paperless roda 1 tarefa por filho Celery e o filho não executa `atexit`."""
+    flushed: list[int] = []
+    real = ocr_tracing.flush
+
+    def spy(timeout_millis: int = 5000) -> bool:
+        flushed.append(len(exporter.get_finished_spans()))
+        return real(timeout_millis)
+
+    monkeypatch.setattr(ocr_tracing, "flush", spy)
+
+    run_ocr(tmp_path, 200)
+
+    # O flush acontece DEPOIS de a raiz terminar: os dois spans já existem.
+    assert flushed == [2]
+
+
+def test_the_ocr_parser_flushes_even_when_the_parse_fails(
+    tmp_path, monkeypatch
+) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(
+        ocr_tracing, "flush", lambda timeout_millis=5000: calls.append(1) or True
+    )
+    document = tmp_path / "sample.pdf"
+    document.write_bytes(b"x")
+
+    with AclDocumentParser(legacy_parser_factory=lambda _: LegacyParser()) as parser:
+        with pytest.raises(Exception, match="MIME"):
+            parser.parse(document, "application/x-unknown")
+
+    assert calls == [1]
+
+
 def test_the_ocr_acl_keeps_the_synthetic_traceparent_when_tracing_is_off(
     tmp_path,
 ) -> None:
