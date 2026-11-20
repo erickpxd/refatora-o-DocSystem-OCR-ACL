@@ -17,12 +17,21 @@
 #   /metrics do Search Service                      -> Prometheus -> Grafana
 #   spans OTLP do Search Service                    -> Jaeger
 #
-# Só para demonstração e desenvolvimento: as portas ficam em 127.0.0.1, o Loki
-# não tem autenticação e o Alloy lê o socket do Docker (equivale a acesso root
-# ao host). Não use esta camada em produção. Documentação: docs/observability.md
+# Para demonstração e desenvolvimento: as portas ficam em 127.0.0.1 e o Loki não
+# tem autenticação (só é alcançável pela rede interna). O socket do Docker NÃO é
+# montado no Alloy: um proxy (docker-socket-proxy) o lê somente-leitura e libera
+# só a listagem de contêineres e os logs, numa rede interna que só o Alloy
+# enxerga. Não use esta camada em produção. Documentação: docs/observability.md
 # =============================================================================
 
 services:
+  # A ACL de busca e a de OCR rodam no webserver: com um endpoint OTLP elas
+  # exportam spans (raiz da trace) para o Jaeger. Sem OTEL_SERVICE_NAME, cada ACL
+  # usa o próprio nome (paperless-search-acl / paperless-ocr-acl).
+  webserver:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+
   # O Search Service (já definido no overlay modernizado) passa a exportar traces.
   # O trace_id enviado pela ACL (X-Request-ID/traceparent) aparece nos spans.
   search-service:
@@ -39,26 +48,47 @@ services:
     networks:
       - backend
 
+  # Proxy somente-leitura do socket do Docker: só /containers (listar e ler logs)
+  # e /networks (o Alloy lê os rótulos de rede ao descobrir os contêineres).
+  # POST (criar/iniciar/exec) e os demais endpoints ficam bloqueados (403).
+  docker-socket-proxy:
+    image: ${DOCKER_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:0.3.0}
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      NETWORKS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
   alloy:
     image: ${ALLOY_IMAGE:-grafana/alloy:v1.5.1}
     restart: unless-stopped
-    # O socket do Docker pertence ao root (e ao grupo docker do host).
-    user: "0:0"
     command:
       - run
       - /etc/alloy/config.alloy
       - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
       - --disable-reporting
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-paperless_capstone}
     volumes:
       - ./observability/alloy.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloydata:/var/lib/alloy/data
+    # Não-root (uid 473, o usuário `alloy` da imagem, dono de /var/lib/alloy).
+    user: "473:473"
     depends_on:
       - loki
+      - docker-socket-proxy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     networks:
       - backend
+      - docker-api
 
   prometheus:
     image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.55.1}
@@ -108,6 +138,11 @@ services:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     networks:
       - backend
+
+networks:
+  # Só o proxy e o Alloy: sem saída para fora e sem porta publicada.
+  docker-api:
+    internal: true
 
 volumes:
   lokidata:

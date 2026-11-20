@@ -8,8 +8,10 @@
 // O texto livre (`message` do Search Service) também não vira rótulo: teria
 // cardinalidade ilimitada. Só `event` (nome estável de evento da ACL) e `logger`.
 
+// O Docker é lido por um proxy que só libera a leitura de contêineres e logs
+// (docker-socket-proxy): o Alloy não monta o socket e não roda como root.
 discovery.docker "containers" {
-  host = "unix:///var/run/docker.sock"
+  host = "tcp://docker-socket-proxy:2375"
 
   // Só os contêineres deste projeto Compose.
   filter {
@@ -28,7 +30,7 @@ discovery.relabel "containers" {
 }
 
 loki.source.docker "containers" {
-  host       = "unix:///var/run/docker.sock"
+  host       = "tcp://docker-socket-proxy:2375"
   targets    = discovery.relabel.containers.output
   forward_to = [loki.process.json.receiver]
 }
@@ -46,6 +48,7 @@ loki.process "json" {
         event      = "event",
         error_code = "error_code",
         reason     = "reason",
+        latency_ms = "latency_ms",
       }
     }
 
@@ -57,6 +60,38 @@ loki.process "json" {
         event      = "",
         error_code = "",
         reason     = "",
+      }
+    }
+  }
+
+  // Métricas Prometheus derivadas dos eventos das ACLs (o Paperless não tem um
+  // /metrics): contador por evento e histograma da latência das tentativas HTTP.
+  // Os rótulos vêm do stream (service, event, error_code, reason...), todos de
+  // baixa cardinalidade. O Prometheus coleta o Alloy em alloy:12345/metrics.
+  stage.match {
+    selector = "{service=~\"paperless-(ocr|search)-acl\"}"
+
+    stage.metrics {
+      metric.counter {
+        name        = "acl_events_total"
+        description = "Eventos estruturados das ACLs, por evento, código de erro e motivo."
+        prefix      = "capstone_"
+        match_all   = true
+        action      = "inc"
+      }
+    }
+  }
+
+  stage.match {
+    selector = "{event=~\"(acl\\\\.ocr|search\\\\.acl)\\\\.attempt_.*\"}"
+
+    stage.metrics {
+      metric.histogram {
+        name        = "acl_attempt_latency_ms"
+        description = "Latência (ms) de uma tentativa HTTP da ACL ao serviço."
+        prefix      = "capstone_"
+        source      = "latency_ms"
+        buckets     = [10, 50, 100, 250, 500, 1000, 2500, 5000, 15000, 30000]
       }
     }
   }
