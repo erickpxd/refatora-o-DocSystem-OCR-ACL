@@ -55,7 +55,10 @@ ERROR_CODES: dict[str, dict[str, str]] = {
         "request_id_mismatch": "X-Request-ID differs from options.request_id.",
         "empty_document": "The uploaded file is empty.",
         "mime_type_mismatch": (
-            "OCR Mock only: the part's Content-Type differs from options.mime_type."
+            "The Content-Type of the `file` part differs from `options.mime_type` "
+            "(compared as media types: case and parameters such as `; charset=` are "
+            "ignored). Checked before 415, so a contradictory request is never "
+            "reported as unsupported."
         ),
     },
     "401": {"unauthorized": "Bearer token missing or invalid."},
@@ -172,7 +175,8 @@ def _process_operation(operation: dict[str, Any], path: str) -> None:
                         "format": "binary",
                         "description": (
                             f"Document of at most {DEFAULT_MAX_UPLOAD_BYTES} bytes "
-                            f"(15 MiB) and {DEFAULT_MAX_PAGES} pages by default."
+                            f"(15 MiB) and {DEFAULT_MAX_PAGES} pages by default. Its "
+                            "Content-Type must equal `options.mime_type`."
                         ),
                     },
                     "options": {

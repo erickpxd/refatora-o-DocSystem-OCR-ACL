@@ -276,12 +276,19 @@ def _headers(request_id: str = "request-1") -> dict[str, str]:
     }
 
 
-def _post(path: str, *, content: bytes = b"image-bytes", options: str | None = None, headers=None):
+def _post(
+    path: str,
+    *,
+    content: bytes = b"image-bytes",
+    options: str | None = None,
+    headers=None,
+    file_type: str = "image/png",
+):
     return CLIENT.post(
         path,
         headers=_headers() if headers is None else headers,
         files={
-            "file": ("sample.png", content, "image/png"),
+            "file": ("sample.png", content, file_type),
             "options": (None, _options() if options is None else options),
         },
     )
@@ -367,9 +374,14 @@ def test_each_error_code_is_emitted_as_documented(path: str, monkeypatch) -> Non
         "request_id_mismatch",
     )
     _assert_documented_error(_post(path, content=b""), 400, "empty_document")
+    _assert_documented_error(
+        _post(path, file_type="application/pdf"),
+        400,
+        "mime_type_mismatch",
+    )
     _assert_documented_error(_post(path, options="not-json"), 422, "invalid_options")
     _assert_documented_error(
-        _post(path, options=_options(mime_type="text/plain")),
+        _post(path, options=_options(mime_type="text/plain"), file_type="text/plain"),
         415,
         "unsupported_mime_type",
     )

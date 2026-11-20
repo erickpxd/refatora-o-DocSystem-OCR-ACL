@@ -83,7 +83,7 @@ paths:
                   type: string
                   format: binary
                   description: Document of at most 15728640 bytes (15 MiB) and 50 pages by
-                    default.
+                    default. Its Content-Type must equal `options.mime_type`.
                 options:
                   type: string
                   contentMediaType: application/json
@@ -106,7 +106,7 @@ paths:
             - `unsupported_contract_version`: X-Contract-Version missing or different from 1.0.
             - `request_id_mismatch`: X-Request-ID differs from options.request_id.
             - `empty_document`: The uploaded file is empty.
-            - `mime_type_mismatch`: OCR Mock only: the part's Content-Type differs from options.mime_type.
+            - `mime_type_mismatch`: The Content-Type of the `file` part differs from `options.mime_type` (compared as media types: case and parameters such as `; charset=` are ignored). Checked before 415, so a contradictory request is never reported as unsupported.
           content:
             application/problem+json:
               schema:
@@ -202,7 +202,7 @@ paths:
                   type: string
                   format: binary
                   description: Document of at most 15728640 bytes (15 MiB) and 50 pages by
-                    default.
+                    default. Its Content-Type must equal `options.mime_type`.
                 options:
                   type: string
                   contentMediaType: application/json
@@ -225,7 +225,7 @@ paths:
             - `unsupported_contract_version`: X-Contract-Version missing or different from 1.0.
             - `request_id_mismatch`: X-Request-ID differs from options.request_id.
             - `empty_document`: The uploaded file is empty.
-            - `mime_type_mismatch`: OCR Mock only: the part's Content-Type differs from options.mime_type.
+            - `mime_type_mismatch`: The Content-Type of the `file` part differs from `options.mime_type` (compared as media types: case and parameters such as `; charset=` are ignored). Checked before 415, so a contradictory request is never reported as unsupported.
           content:
             application/problem+json:
               schema:
