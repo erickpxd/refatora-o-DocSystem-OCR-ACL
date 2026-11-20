@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import ValidationError
 
+from paperless_search_acl import tracing
 from paperless_search_acl.config import SERVICE_MAX_LIMIT, SearchAclSettings
 from paperless_search_acl.contracts import QueryResponse, ServiceSearchHit
 from paperless_search_acl.observability import log_event, new_trace_id, traceparent
@@ -143,7 +144,7 @@ class SearchServiceClient:
         for attempt in range(1, max_attempts + 1):
             started = self._clock()
             try:
-                hits = self._attempt(text, effective_limit, trace_id)
+                hits = self._attempt(text, effective_limit, trace_id, attempt)
             except SearchClientError as exc:
                 exc.attempts = attempt
                 will_retry = exc.retryable and attempt < max_attempts
@@ -191,12 +192,42 @@ class SearchServiceClient:
         text: str,
         limit: int,
         trace_id: str,
+        attempt: int = 1,
+    ) -> list[ServiceSearchHit]:
+        with tracing.span(
+            "search.acl.request",
+            trace_id=trace_id,
+            kind="client",
+            attributes={
+                "http.request.method": "GET",
+                "server.address": urlsplit(self._settings.endpoint).netloc,
+                "search.attempt": attempt,
+                "search.limit": limit,
+                "search.query_length": len(text),
+            },
+        ) as request_span:
+            try:
+                return self._send(text, limit, trace_id, request_span)
+            except SearchClientError as exc:
+                request_span.set_attribute(
+                    "http.response.status_code", exc.http_status or 0
+                )
+                request_span.set_error(exc.error_code)
+                raise
+
+    def _send(
+        self,
+        text: str,
+        limit: int,
+        trace_id: str,
+        request_span: tracing.SpanHandle,
     ) -> list[ServiceSearchHit]:
         headers = {
             "Authorization": f"Bearer {self._settings.token}",
-            # Correlação com os logs e traces do Search Service.
+            # Correlação com os logs e traces do Search Service. Com tracing, o
+            # traceparent é o do span desta tentativa (o serviço vira filho dele).
             "X-Request-ID": trace_id,
-            "traceparent": traceparent(trace_id),
+            "traceparent": request_span.traceparent() or traceparent(trace_id),
             "Accept": "application/json",
             "User-Agent": USER_AGENT,
         }
@@ -220,6 +251,7 @@ class SearchServiceClient:
                 "Search Service indisponível ou inacessível.",
             ) from exc
 
+        request_span.set_attribute("http.response.status_code", response.status_code)
         self._raise_for_status(response)
         return self._parse_success(response)
 

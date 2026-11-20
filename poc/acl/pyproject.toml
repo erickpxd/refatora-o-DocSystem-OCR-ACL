@@ -12,6 +12,14 @@ dependencies = [
   "pydantic>=2.10,<3",
 ]
 
+[project.optional-dependencies]
+# Spans OpenTelemetry opcionais (só ativos com OTEL_EXPORTER_OTLP_ENDPOINT).
+otel = [
+  "opentelemetry-api>=1.29,<2",
+  "opentelemetry-sdk>=1.29,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.29,<2",
+]
+
 [project.entry-points."paperless_ngx.parsers"]
 ocr_acl = "paperless_ocr_acl.parser:AclDocumentParser"
 

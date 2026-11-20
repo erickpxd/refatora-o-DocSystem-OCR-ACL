@@ -38,6 +38,7 @@ from typing import Any, Final, Protocol, Self
 
 import httpx
 
+from paperless_ocr_acl import tracing
 from paperless_ocr_acl.client import AclClientError, OcrAclClient
 from paperless_ocr_acl.config import (
     AclConfigurationError,
@@ -204,40 +205,49 @@ class AclDocumentParser:
         started = time.perf_counter()
         input_sha256 = _sha256(path)
 
-        try:
-            settings = AclSettings.from_env()
-            if not settings.enabled:
-                raise AclConfigurationError("Parser ACL está desativado.")
-            result = self._call_remote(path, mime_type, produce_archive, settings)
-            self._materialize(result, produce_archive, settings)
-        except (AclClientError, AclConfigurationError, ValueError) as exc:
-            self._handle_remote_failure(
-                exc,
-                path=path,
-                mime_type=mime_type,
-                produce_archive=produce_archive,
-                started=started,
-                input_sha256=input_sha256,
-            )
-            return
-
-        self._ocr_source = OCR_SOURCE_REMOTE
-        metadata = result.metadata
-        log_event(
-            logging.INFO,
-            "acl.ocr.succeeded",
+        with tracing.span(
+            "ocr.acl.process",
             trace_id=trace_id,
-            document_type=mime_type,
-            latency_ms=_elapsed_ms(started),
-            http_status=200,
-            error_code=None,
-            ocr_source=OCR_SOURCE_REMOTE,
-            input_sha256=input_sha256,
-            page_count=result.page_count,
-            mean_confidence=metadata.mean_confidence if metadata else None,
-            engine=metadata.engine if metadata else None,
-            warnings=result.warnings,
-        )
+            attributes={"ocr.document_type": mime_type},
+        ) as process_span:
+            try:
+                settings = AclSettings.from_env()
+                if not settings.enabled:
+                    raise AclConfigurationError("Parser ACL está desativado.")
+                result = self._call_remote(path, mime_type, produce_archive, settings)
+                self._materialize(result, produce_archive, settings)
+            except (AclClientError, AclConfigurationError, ValueError) as exc:
+                process_span.set_attribute("ocr.fallback", True)
+                process_span.set_error(_error_code(exc))
+                self._handle_remote_failure(
+                    exc,
+                    path=path,
+                    mime_type=mime_type,
+                    produce_archive=produce_archive,
+                    started=started,
+                    input_sha256=input_sha256,
+                )
+                process_span.set_attribute("ocr.source", self._ocr_source or "none")
+                return
+
+            self._ocr_source = OCR_SOURCE_REMOTE
+            process_span.set_attribute("ocr.source", OCR_SOURCE_REMOTE)
+            metadata = result.metadata
+            log_event(
+                logging.INFO,
+                "acl.ocr.succeeded",
+                trace_id=trace_id,
+                document_type=mime_type,
+                latency_ms=_elapsed_ms(started),
+                http_status=200,
+                error_code=None,
+                ocr_source=OCR_SOURCE_REMOTE,
+                input_sha256=input_sha256,
+                page_count=result.page_count,
+                mean_confidence=metadata.mean_confidence if metadata else None,
+                engine=metadata.engine if metadata else None,
+                warnings=result.warnings,
+            )
 
     def _call_remote(
         self,

@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import ValidationError
 
+from paperless_ocr_acl import tracing
 from paperless_ocr_acl.config import AclSettings
 from paperless_ocr_acl.contracts import (
     CONTRACT_VERSION,
@@ -134,7 +135,7 @@ class OcrAclClient:
         for attempt in range(1, max_attempts + 1):
             started = self._clock()
             try:
-                result = self._attempt(document_path, options, input_sha256)
+                result = self._attempt(document_path, options, input_sha256, attempt)
             except AclClientError as exc:
                 exc.attempts = attempt
                 will_retry = exc.retryable and attempt < max_attempts
@@ -181,6 +182,36 @@ class OcrAclClient:
         document_path: Path,
         options: OcrOptions,
         input_sha256: str,
+        attempt: int = 1,
+    ) -> OcrResult:
+        trace_id = options.request_id
+        with tracing.span(
+            "ocr.acl.request",
+            trace_id=trace_id,
+            kind="client",
+            attributes={
+                "http.request.method": "POST",
+                "server.address": urlsplit(self._settings.endpoint).netloc,
+                "ocr.attempt": attempt,
+                "ocr.document_type": options.mime_type,
+            },
+        ) as request_span:
+            try:
+                return self._send(document_path, options, input_sha256, request_span)
+            except AclClientError as exc:
+                if exc.http_status:
+                    request_span.set_attribute(
+                        "http.response.status_code", exc.http_status
+                    )
+                request_span.set_error(exc.error_code)
+                raise
+
+    def _send(
+        self,
+        document_path: Path,
+        options: OcrOptions,
+        input_sha256: str,
+        request_span: tracing.SpanHandle,
     ) -> OcrResult:
         headers = {
             "Authorization": f"Bearer {self._settings.token}",
@@ -189,7 +220,9 @@ class OcrAclClient:
             "Accept": "application/json, application/problem+json",
             "User-Agent": USER_AGENT,
         }
-        traceparent = _traceparent(options.request_id)
+        # Com tracing, o traceparent é o do span desta tentativa; sem ele, o
+        # sintético derivado do request_id (UUID).
+        traceparent = request_span.traceparent() or _traceparent(options.request_id)
         if traceparent is not None:
             headers["traceparent"] = traceparent
 
@@ -219,6 +252,7 @@ class OcrAclClient:
                 "Serviço OCR indisponível ou inacessível.",
             ) from exc
 
+        request_span.set_attribute("http.response.status_code", response.status_code)
         self._raise_for_status(response)
         return self._parse_success(response, options, input_sha256)
 

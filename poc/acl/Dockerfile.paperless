@@ -14,7 +14,7 @@ RUN apt-get update \
 RUN uv pip install \
       --system \
       --no-cache \
-      /tmp/paperless-ocr-acl \
-      /tmp/paperless-search-acl \
+      "/tmp/paperless-ocr-acl[otel]" \
+      "/tmp/paperless-search-acl[otel]" \
     && rm -rf /tmp/paperless-ocr-acl /tmp/paperless-search-acl
 

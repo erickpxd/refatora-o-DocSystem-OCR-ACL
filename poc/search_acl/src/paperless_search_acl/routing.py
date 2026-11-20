@@ -29,6 +29,7 @@ import time
 from collections.abc import Callable
 from typing import Final
 
+from paperless_search_acl import tracing
 from paperless_search_acl.client import SearchClientError, SearchServiceClient
 from paperless_search_acl.config import (
     SearchAclConfigurationError,
@@ -208,6 +209,36 @@ class SearchRouter:
             )
             return legacy()
 
+        with tracing.span(
+            "search.route",
+            trace_id=trace_id,
+            attributes={
+                "search.mode": normalize_mode(search_mode),
+                "search.query_length": len(str(query)),
+                "search.phase": "ids",
+            },
+        ) as route_span:
+            return self._route_ids_via_service(
+                settings=settings,
+                trace_id=trace_id,
+                query=query,
+                search_mode=search_mode,
+                limit=limit,
+                legacy=legacy,
+                route_span=route_span,
+            )
+
+    def _route_ids_via_service(
+        self,
+        *,
+        settings: SearchAclSettings,
+        trace_id: str,
+        query: str,
+        search_mode: object,
+        limit: int | None,
+        legacy: Callable[[], list[int]],
+        route_span: tracing.SpanHandle,
+    ) -> list[int]:
         started = self._clock()
         try:
             hits = self._client_for(settings).query(
@@ -216,6 +247,9 @@ class SearchRouter:
                 trace_id=trace_id,
             )
         except SearchClientError as exc:
+            route_span.set_attribute("search.outcome", "fallback_service_error")
+            route_span.set_attribute("search.attempts", exc.attempts)
+            route_span.set_error(exc.error_code)
             self._cache.remember(query, search_mode, _USE_LEGACY)
             log_event(
                 logging.WARNING,
@@ -239,6 +273,7 @@ class SearchRouter:
             # Serviço sem resposta útil (índice vazio/desatualizado ou campo
             # não indexado): devolve ao legado para não "sumir" resultados, e
             # lembra o highlight de ir ao legado junto.
+            route_span.set_attribute("search.outcome", "fallback_empty_result")
             self._cache.remember(query, search_mode, _USE_LEGACY)
             log_event(
                 logging.INFO,
@@ -255,6 +290,8 @@ class SearchRouter:
             return legacy()
 
         self._cache.remember(query, search_mode, hits)
+        route_span.set_attribute("search.outcome", "routed")
+        route_span.set_attribute("search.result_count", len(ordered_ids))
         log_event(
             logging.INFO,
             "search.routing.request_routed",
@@ -311,33 +348,45 @@ class SearchRouter:
             # highlights legados mantêm a página consistente.
             return legacy()
         if hits is None:
-            started = self._clock()
-            try:
-                hits = self._client_for(settings).query(
-                    str(query),
-                    _effective_limit(None, settings),
-                    trace_id=trace_id,
-                )
-            except SearchClientError as exc:
-                self._cache.remember(query, search_mode, _USE_LEGACY)
-                log_event(
-                    logging.WARNING,
-                    "search.routing.fallback_triggered",
-                    trace_id=trace_id,
-                    reason="service_error",
-                    error_code=exc.error_code,
-                    error_message=str(exc),
-                    http_status=exc.http_status,
-                    attempts=exc.attempts,
-                    latency_ms=_elapsed_ms(started, self._clock()),
-                    search_mode=normalize_mode(search_mode),
-                    query_length=len(str(query)),
-                    phase="highlight",
-                )
-                if settings.fallback_enabled:
-                    return legacy()
-                raise
-            self._cache.remember(query, search_mode, hits)
+            with tracing.span(
+                "search.route",
+                trace_id=trace_id,
+                attributes={
+                    "search.mode": normalize_mode(search_mode),
+                    "search.query_length": len(str(query)),
+                    "search.phase": "highlight",
+                },
+            ) as route_span:
+                started = self._clock()
+                try:
+                    hits = self._client_for(settings).query(
+                        str(query),
+                        _effective_limit(None, settings),
+                        trace_id=trace_id,
+                    )
+                except SearchClientError as exc:
+                    route_span.set_attribute("search.outcome", "fallback_service_error")
+                    route_span.set_error(exc.error_code)
+                    self._cache.remember(query, search_mode, _USE_LEGACY)
+                    log_event(
+                        logging.WARNING,
+                        "search.routing.fallback_triggered",
+                        trace_id=trace_id,
+                        reason="service_error",
+                        error_code=exc.error_code,
+                        error_message=str(exc),
+                        http_status=exc.http_status,
+                        attempts=exc.attempts,
+                        latency_ms=_elapsed_ms(started, self._clock()),
+                        search_mode=normalize_mode(search_mode),
+                        query_length=len(str(query)),
+                        phase="highlight",
+                    )
+                    if settings.fallback_enabled:
+                        return legacy()
+                    raise
+                route_span.set_attribute("search.outcome", "routed")
+                self._cache.remember(query, search_mode, hits)
 
         assert isinstance(hits, list)
         return build_search_hits(
