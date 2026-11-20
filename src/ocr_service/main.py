@@ -59,6 +59,11 @@ app.add_middleware(AuthMiddleware, settings=settings)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 
+def _media_type(value: str | None) -> str:
+    """Media type without parameters, lowercased (``Image/PNG; x=y`` -> ``image/png``)."""
+    return (value or "").split(";", 1)[0].strip().lower()
+
+
 def _problem_response(
     status_code: int,
     request_id: str,
@@ -168,6 +173,18 @@ async def process_document(
         )
 
     mime_type = parsed_options.mime_type
+    declared_type = _media_type(file.content_type)
+    if declared_type != _media_type(mime_type):
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            400,
+            request_id,
+            "mime_type_mismatch",
+            f"Content-Type da parte 'file' ('{declared_type or 'ausente'}') diverge de "
+            f"options.mime_type ('{mime_type}').",
+            document_type=mime_type,
+            latency_ms=latency,
+        )
     if mime_type not in SUPPORTED_MIME_TYPES:
         latency = max(0, round((time.perf_counter() - started) * 1000))
         return _problem_response(
