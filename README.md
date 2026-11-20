@@ -116,6 +116,7 @@ make acl-stats SINCE=1h          # sucesso, fallback para o legado e latência d
 make acl-check                   # alerta manual (código de saída 1 fora dos limites)
 make trace ID=<trace_id>         # linha do tempo: monólito + OCR + Search Service
 make observability-up            # Grafana, Loki, Prometheus e Jaeger (127.0.0.1)
+make observability-smoke         # fumaça: a ACL é a raiz da trace no Jaeger
 ```
 
 Consultas prontas (`jq`, LogQL), o painel do Grafana, os limites de alerta e as

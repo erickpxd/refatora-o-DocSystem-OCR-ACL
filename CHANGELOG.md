@@ -10,6 +10,13 @@
   Loki, Alloy, Grafana, Prometheus e Jaeger (`make observability-up`), painel
   provisionado, limites de alerta documentados e validação da camada na CI
   (`docs/observability.md`);
+- fecha as lacunas dessa entrega depois de executar a stack completa: spans
+  opcionais das ACLs (a ACL passa a ser a raiz da trace; `flush` no parser de
+  OCR porque o filho Celery sai sem `atexit`), métricas `capstone_acl_*` e
+  alertas `Acl*` derivados dos logs pelo Alloy, leitura do Docker por um proxy
+  somente-leitura com o Alloy não-root, tratamento do prefixo do Celery nas
+  linhas da ACL de OCR, `make observability-smoke` e testes das regras do
+  GitLab que já recusaram pipelines;
 
 - adiciona a pipeline de CI do repositório monólito (Issue 12): lint e
   formatação com Ruff fixado (`.gitlab-ci.yml`, `ruff.toml`,

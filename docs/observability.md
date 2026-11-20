@@ -13,11 +13,11 @@ num painel e quais limites disparam um alerta. A parte do Search Service
  Paperless (webserver + worker Celery)
    ├─ ACL de OCR   ── X-Request-ID, traceparent ──▶ ocr-service
    └─ ACL de busca ── X-Request-ID, traceparent ──▶ search-service ─▶ SQLite
-        │ logs JSON (stderr)                            │ logs JSON, /metrics, spans OTLP
-        ▼                                               ▼
+        │ logs JSON (stderr) + spans OTLP (raiz da trace)   │ logs JSON, /metrics, spans OTLP
+        ▼                                                    ▼
    make acl-stats / jq / docker compose logs      Alloy ─▶ Loki ─▶ Grafana
-                                                  Prometheus ───▶ Grafana
-                                                  Jaeger (traces)
+                                                  Alloy ─▶ métricas capstone_acl_* ─▶ Prometheus ─▶ Grafana
+                                                  Jaeger (traces)        (Alloy lê o Docker por um proxy somente-leitura)
 ```
 
 Duas camadas, de propósito:
@@ -25,12 +25,13 @@ Duas camadas, de propósito:
 | Camada | O que é | Quando usar |
 | --- | --- | --- |
 | **Sem infraestrutura extra** | `docker compose logs`, `jq` e [`scripts/acl_stats.py`](../scripts/acl_stats.py) (`make acl-stats`, `make acl-check`, `make trace`) | sempre; basta a stack modernizada de pé |
-| **Camada opcional** ([`docker/docker-compose.observability.yml`](../docker/docker-compose.observability.yml)) | Loki + Alloy + Grafana + Prometheus + Jaeger, com o painel pronto | demonstrações e investigação; `make observability-up` |
+| **Camada opcional** ([`docker/docker-compose.observability.yml`](../docker/docker-compose.observability.yml)) | Loki + Alloy + Grafana + Prometheus + Jaeger, com painel, métricas e alertas prontos | demonstrações e investigação; `make observability-up` |
 
-As ACLs rodam **dentro** do processo do Paperless (Django/Celery) e emitem
-**logs JSON**, não métricas. Os contadores delas são, portanto, *derivados dos
-logs* (script e Loki). Já o Search Service expõe `/metrics` (Prometheus) e envia
-spans (OpenTelemetry).
+As ACLs rodam **dentro** do processo do Paperless (Django/Celery): não há um
+`/metrics` nelas. Elas emitem **logs JSON** e, com um endpoint OTLP, **spans**.
+Os contadores vêm dos logs (script e Loki) e, na camada opcional, o Alloy os
+converte em métricas Prometheus (`capstone_acl_*`). O Search Service expõe
+`/metrics` e envia spans (OpenTelemetry).
 
 ## Correlação: um identificador, todos os logs
 
@@ -43,7 +44,8 @@ Cada chamada de uma ACL a um serviço recebe um identificador, que aparece:
 | log de **todo** evento da ACL de busca | `trace_id` (32 hexadecimais) |
 | cabeçalhos para o Search Service | `X-Request-ID: <trace_id>` e `traceparent: 00-<trace_id>-<span>-01` |
 | logs do Search Service | `request_id` e `trace_id` (e o mesmo valor no cabeçalho de resposta `X-Request-ID`) |
-| spans no Jaeger | trace id do `traceparent` |
+| logs do `ocr-service` | `trace_id` = o `X-Request-ID` recebido (o UUID da ACL), conferido no código do serviço e numa execução real |
+| spans no Jaeger | trace id do `traceparent`; a raiz é o span da ACL (ver abaixo) |
 
 Na busca, o `trace_id` nasce em `route_search_ids` e é **reutilizado** pelos
 highlights da mesma requisição (`route_highlight_hits`), então a listagem e os
@@ -78,6 +80,42 @@ O mesmo identificador abre a trace no Jaeger
 (`http://127.0.0.1:16686/trace/<trace_id sem hífens>`) e, no Grafana, o painel
 **Linhas com o identificador** (variável `trace_id`).
 
+## Traces: a ACL como raiz
+
+Sem OpenTelemetry no monólito, o Jaeger mostrava o span do Search Service como
+filho de um span que ninguém exportou (trace sem raiz). Agora as duas ACLs
+exportam spans **quando há um endpoint OTLP** (`OTEL_EXPORTER_OTLP_ENDPOINT`; o
+overlay de observabilidade o define para o webserver). Sem endpoint nada muda:
+nenhum SDK é carregado e o `traceparent` enviado continua o sintético de antes.
+
+```text
+search.route                      paperless-search-acl   (raiz; trace id = o do log)
+  └─ search.acl.request           paperless-search-acl   (uma por tentativa; retries numerados)
+       └─ GET /api/v1/search/query   search-service
+            └─ sqlite search         search-service
+
+ocr.acl.process                   paperless-ocr-acl      (raiz; trace id = UUID do request_id)
+  └─ ocr.acl.request              paperless-ocr-acl      (uma por tentativa)
+```
+
+- O **trace id é o mesmo dos logs** (um gerador de ids próprio da ACL faz a raiz
+  nascer com ele), então `make trace`, o Loki e o Jaeger se cruzam pelo mesmo
+  identificador, e o `traceparent` enviado ao serviço é o do span real da
+  tentativa: o serviço vira filho dele.
+- O resultado fica na raiz: `search.outcome` (`routed`, `fallback_service_error`,
+  `fallback_empty_result`), `search.attempts`, `ocr.source`, `ocr.fallback`;
+  falhas marcam o span com `error.type`. Só identificadores e contagens: nunca o
+  texto da busca, cabeçalhos ou tokens.
+- **Opcional e sem peso:** o SDK vem pelo extra `[otel]` (`pip install
+  paperless-search-acl[otel]`, já na imagem do webserver). Com o endpoint definido
+  e o SDK ausente, a ACL registra um aviso uma vez e segue sem spans.
+- **Celery:** o Paperless roda uma tarefa por processo-filho
+  (`CELERY_WORKER_MAX_TASKS_PER_CHILD = 1`) e o filho sai sem executar `atexit`;
+  sem um `flush` explícito os spans do OCR se perdiam. O parser da ACL de OCR
+  descarrega os spans ao fim de cada `parse` (no-op sem tracing).
+- `make observability-smoke` sobe o Search Service real e um Jaeger real, faz uma
+  busca pela ACL real e **confere a árvore acima** (sai com 1 se faltar a raiz).
+
 ## Contadores derivados dos logs
 
 `make acl-stats` (janela `SINCE=1h`, padrão) lê os logs do `webserver` e calcula:
@@ -109,6 +147,11 @@ ACL de busca
   taxa de falha         12.5%
   ...
 ```
+
+Na camada opcional o Alloy converte esses mesmos eventos em métricas Prometheus
+(coletadas em `alloy:12345`): `capstone_acl_events_total{service,event,error_code,reason}`
+e o histograma `capstone_acl_attempt_latency_ms`. É o que alimenta os alertas
+`Acl*` do Prometheus (abaixo).
 
 `scripts/acl_stats.py --json` devolve o mesmo em JSON; lê também arquivos e
 stdin (`docker compose logs ... | scripts/acl_stats.py`). Os nomes de evento que
@@ -190,22 +233,53 @@ provisionado automaticamente) tem:
 - **Seguir uma busca ou documento:** logs de monólito, OCR e Search Service que contêm o `trace_id` digitado, e os últimos WARNING/ERROR.
 
 Como funciona: o **Alloy** lê os logs dos contêineres do projeto Compose,
-extrai os campos de baixa cardinalidade e envia ao **Loki** (retenção de 72 h);
-o **Prometheus** coleta `search-service:8002/metrics` e avalia
-`docker/observability/alerts.yml`; o Search Service exporta spans ao **Jaeger**
-(`OTEL_EXPORTER_OTLP_ENDPOINT`).
+extrai o JSON de cada linha (as da ACL de OCR chegam do Celery com um prefixo
+`[data] [WARNING] [celery.redirected] [id] {...}`, que é removido: o Loki guarda
+só o objeto), cria rótulos de baixa cardinalidade e envia ao **Loki** (retenção de
+72 h). O mesmo estágio gera as métricas `capstone_acl_*`. O **Prometheus** coleta
+`search-service:8002/metrics` e `alloy:12345/metrics` e avalia
+`docker/observability/alerts.yml`; o Search Service e as ACLs exportam spans ao
+**Jaeger** (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 
-Esta camada foi executada de verdade contra o Loki 3.3, Alloy 1.5, Grafana 11.4,
-Prometheus 2.55 e Jaeger 1.65: cada consulta do painel foi executada na API do
-Loki/Prometheus (as duas que usavam `clamp_min` falhavam no Loki e foram
-corrigidas); o painel carrega provisionado; as taxas calculadas (33,3 % de
-fallback do OCR, 12,5 % de falhas da busca) bateram com `make acl-stats`; e uma
-busca com o mesmo `trace_id` apareceu nas linhas do monólito e do Search Service
-no Loki e como spans do `search-service` no Jaeger.
+### Segurança da camada
 
-> **Só para demonstração.** As portas ficam em `127.0.0.1`, o Loki não tem
-> autenticação e o Alloy monta o socket do Docker (acesso equivalente a root no
-> host). Não use esta camada em produção.
+- O socket do Docker **não** é montado no Alloy. Um `docker-socket-proxy` o lê
+  somente-leitura e libera só `GET /containers/*` e `/networks`; `POST` (criar,
+  iniciar, `exec`), `/images`, `/volumes` e `/info` respondem 403 (verificado). O
+  proxy fica numa rede `internal`, visível só ao Alloy, sem porta publicada.
+- O Alloy roda como usuário não-root (uid 473), sem capabilities e com
+  `no-new-privileges`.
+- Limite que permanece: `GET /containers/<id>/json` mostra o ambiente do contêiner
+  (inclusive tokens). Quem controlar o Alloy lê esses segredos, ainda que não
+  consiga iniciar nada. É um risco aceitável numa demonstração, não em produção.
+- As portas dos painéis ficam em `127.0.0.1`; o Loki não tem autenticação e só é
+  alcançável pela rede interna. **Não use esta camada em produção.**
+
+## Validação
+
+O que foi executado de verdade (não só configurado), numa stack completa — Paperless
+3.2.1, PostgreSQL, Valkey, `ocr-service` e `search-service` reais, mais a camada
+de observabilidade:
+
+- um documento enviado pela API foi processado pelo OCR real através da ACL (e o
+  texto extraído apareceu no Paperless); o backfill real o indexou; uma busca pela
+  API do Paperless foi roteada ao Search Service;
+- o `trace_id` do mesmo documento/busca apareceu nos logs do monólito, do
+  `ocr-service` e do `search-service`, e `make trace ID=...` juntou as três origens;
+- no Jaeger, a trace da busca tem a raiz `search.route` (paperless-search-acl) com
+  o serviço e o SQLite como descendentes, e a do OCR tem `ocr.acl.process` na raiz;
+- `make healthcheck` passou inteiro; com o OCR e o Search Service parados, falhou
+  nas 5 verificações novas e voltou a passar ao religá-los;
+- com os dois serviços parados, as buscas continuaram respondendo (legado) e o
+  upload foi processado pelo Tesseract legado; o fallback apareceu em `make
+  acl-stats` (50 % de falhas de busca, `search_unavailable`, `ocr_unavailable`),
+  nos painéis e nas métricas do Prometheus, e `acl_stats --check` acusou;
+- todas as consultas do painel foram executadas contra o Loki/Prometheus com dados
+  reais, e o painel carregou provisionado no Grafana.
+
+Dois defeitos só apareceram nessa execução real e foram corrigidos: o prefixo do
+Celery nas linhas da ACL de OCR (o Alloy as ignorava) e a perda dos spans do OCR
+(o filho Celery sai sem `atexit`).
 
 ## Healthcheck ponta a ponta
 
@@ -227,17 +301,21 @@ CI/demonstração). O segredo nunca é impresso: a consulta roda dentro do cont�
 
 ## Limites de alerta
 
-O alerta é **manual** no início: `make acl-check` (código de saída 1 quando um
+O alerta pode ser **manual** — `make acl-check` (código de saída 1 quando um
 limite é ultrapassado, ideal para `cron`) e o painel, cujas cores e linhas
-vermelhas usam os mesmos números. O Prometheus avalia sozinho os alertas do
-Search Service.
+vermelhas usam os mesmos números — ou **automático** na camada opcional: o
+Prometheus avalia sozinho os alertas do Search Service e os das ACLs
+(`AclOcrFallbackRateHigh`, `AclSearchFailureRateHigh`, `AclOcrLatencyP95High`,
+`AclSearchLatencyP95High`), calculados sobre as métricas `capstone_acl_*`. O
+Prometheus só **avalia** os alertas: não há Alertmanager, então nada é enviado a
+ninguém (veja-os em http://127.0.0.1:9090/alerts).
 
 | Sinal | Aviso | Crítico | Onde | O que significa / o que fazer |
 | --- | --- | --- | --- | --- |
-| **Fallback do OCR** (documentos no Tesseract ÷ documentos) | > 10 % | > 30 % | `make acl-check`, painel | o serviço OCR está falhando ou lento: ver `make trace`, `make logs SERVICE=ocr-service` |
-| **p95 de uma tentativa ao OCR** | > 15 s | timeout (30 s) | `make acl-check`, painel | OCR sobrecarregado; o timeout padrão é 30 s (`OCR_ACL_TIMEOUT_SECONDS`) |
-| **Falha da busca** (`service_error` ÷ buscas roteadas) | > 5 % | > 15 % | `make acl-check`, painel | Search Service indisponível: o usuário continua vendo resultados (legado), mas sem o novo índice |
-| **p95 de uma tentativa à busca** | > 500 ms | > 2 s | `make acl-check`, painel | SLO da busca; comparar com a latência do serviço no Prometheus |
+| **Fallback do OCR** (documentos no Tesseract ÷ documentos) | > 10 % por 15 min | > 30 % | `make acl-check`, painel, Prometheus `AclOcrFallbackRateHigh` | o serviço OCR está falhando ou lento: ver `make trace`, `make logs SERVICE=ocr-service` |
+| **p95 de uma tentativa ao OCR** | > 15 s por 10 min | timeout (30 s) | `make acl-check`, painel, Prometheus `AclOcrLatencyP95High` | OCR sobrecarregado; o timeout padrão é 30 s (`OCR_ACL_TIMEOUT_SECONDS`) |
+| **Falha da busca** (`service_error` ÷ buscas roteadas) | > 5 % por 10 min | > 15 % | `make acl-check`, painel, Prometheus `AclSearchFailureRateHigh` | Search Service indisponível: o usuário continua vendo resultados (legado), mas sem o novo índice |
+| **p95 de uma tentativa à busca** | > 500 ms por 10 min | > 2 s | `make acl-check`, painel, Prometheus `AclSearchLatencyP95High` | SLO da busca; comparar com a latência do serviço no Prometheus |
 | **5xx do Search Service** | > 5 % por 5 min | — | Prometheus `SearchHighErrorRate` | erro no serviço, não na ACL |
 | **p95 da consulta no Search Service** | > 500 ms por 10 min | — | Prometheus `SearchQueryLatencyP95High` | SLO do serviço |
 | **Storage do Search Service** | `search_storage_up == 0` por 1 min | — | Prometheus `SearchStorageDown` | SQLite inacessível |
@@ -257,20 +335,32 @@ alarme. Os limites são ajustáveis (`--ocr-fallback-rate 0.2`,
 
 ## Limitações conhecidas
 
-- **Sem métricas Prometheus das ACLs.** Elas vivem dentro do Paperless
-  (gunicorn + Celery, vários processos); expor `/metrics` ali exigiria o modo
-  multiprocesso do cliente Prometheus e mudar a imagem. Os contadores saem dos
-  logs, que já são JSON estruturado.
-- **Sem spans da ACL.** O monólito não tem OpenTelemetry: a ACL *propaga* o
-  contexto (`traceparent`) e o registra nos logs, mas o Jaeger mostra o span do
-  Search Service como filho de um span pai que ninguém exportou (trace sem raiz).
-  A correlação por `trace_id` continua válida nos logs e no Jaeger.
-- **OCR:** a ACL envia `X-Request-ID` e `traceparent`; o que o `ocr-service`
-  faz com eles (log de `request_id`, spans) é responsabilidade do repositório
-  `paperless-ocr-service`, que não foi alterado aqui.
+- **O trace do OCR termina na ACL.** O `ocr-service` recebe `X-Request-ID` e
+  `traceparent` e já registra o `trace_id` nos logs (por isso `make trace` o
+  junta), mas não tem OpenTelemetry: não há spans do serviço sob
+  `ocr.acl.request`. Isso é trabalho do repositório `paperless-ocr-service`.
+- **Fallback lento quando o serviço cai.** Com o Search Service parado, cada busca
+  levou ~13 s até cair no legado (três tentativas com timeout de conexão e
+  backoff, sem disjuntor). O painel e `acl_stats --check` mostram o p95 das
+  tentativas, mas reduzir esse custo (menos tentativas, disjuntor) é decisão de
+  roteamento, não de observabilidade.
+- **Primeiro evento de uma série.** Um contador do Prometheus nasce no primeiro
+  evento; `increase()`/`rate()` só enxergam a série a partir do segundo, então a
+  primeira falha de um tipo novo não aparece sozinha nos alertas (os alertas
+  usam janelas de 10–15 min com tráfego contínuo).
+- **Estado do Alloy e do Loki.** As métricas `capstone_acl_*` vivem na memória do
+  Alloy e zeram ao reiniciá-lo; o Loki guarda 72 h. Para histórico, use um
+  armazenamento de verdade.
 - **Janela dos logs.** `make acl-stats` lê o que o Docker ainda guarda (`json-file`
-  com rotação); para histórico, use o Loki (72 h na demo).
+  com rotação) e perde o que estava num contêiner recriado.
+- **Sem Alertmanager.** Os alertas do Prometheus são avaliados, não entregues.
 - **Jaeger no Grafana.** O botão *Save & test* da fonte de dados Jaeger mostra
   "Plugin unavailable" nesta versão do Grafana (o teste de saúde não existe para
-  esse tipo); as consultas pelo proxy da fonte funcionam — foi o que se verificou.
-  O Jaeger também tem a própria interface em http://127.0.0.1:16686.
+  esse tipo); as consultas pelo proxy da fonte funcionam. O Jaeger também tem a
+  própria interface em http://127.0.0.1:16686.
+- **CI.** O pipeline `.gitlab-ci.yml` ainda não rodou no GitLab. Os jobs `lint`,
+  `compose` e `test` foram executados localmente nas imagens da CI (`python:3.13`,
+  `docker:cli`) a partir de um checkout limpo, e `poc/tests/test_gitlab_ci.py`
+  fixa as regras do GitLab que já recusaram pipelines (imagem no topo e em
+  `default:`, `cache:key:files` > 2, nomes reservados), que nem o JSON Schema
+  oficial acusa.
