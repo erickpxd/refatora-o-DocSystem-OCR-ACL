@@ -36,11 +36,19 @@ loki.source.docker "containers" {
 }
 
 loki.process "json" {
-  // Linhas que não são JSON (logs de s6, gunicorn, Celery...) passam intactas.
+  // Linhas que não contêm um evento JSON (logs de s6, gunicorn...) passam intactas.
+  // Os eventos da ACL de OCR saem do worker Celery com um prefixo
+  // (`[data] [WARNING] [celery.redirected] [id-da-tarefa] {...}`), os da ACL de
+  // busca e do Search Service são o JSON puro: `payload` é o objeto, em ambos os casos.
   stage.match {
-    selector = "{compose_service=~\".+\"} |~ \"^\\\\{\""
+    selector = "{compose_service=~\".+\"} |~ \"\\\\{\\\"(timestamp|ts)\\\":\""
+
+    stage.regex {
+      expression = "(?P<payload>\\{\\\"(?:timestamp|ts)\\\":.*\\})\\s*$"
+    }
 
     stage.json {
+      source = "payload"
       expressions = {
         service    = "service",
         level      = "level",
@@ -61,6 +69,12 @@ loki.process "json" {
         error_code = "",
         reason     = "",
       }
+    }
+
+    // A linha guardada no Loki passa a ser só o JSON (sem o prefixo do Celery),
+    // para que `| json` e `unwrap latency_ms` funcionem nas duas ACLs.
+    stage.output {
+      source = "payload"
     }
   }
 
