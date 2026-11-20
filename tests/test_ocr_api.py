@@ -10,9 +10,9 @@ os.environ["OCR_SERVICE_TOKEN"] = "test-ocr-token"
 from ocr_service.engine import ProcessingResult
 from ocr_service.main import app
 from ocr_service.main import engine
+from ocr_service.schemas import ErrorEnvelope
 from ocr_service.schemas import OcrMetadata
 from ocr_service.schemas import OcrPageMetadata
-from ocr_service.schemas import ErrorEnvelope
 from ocr_service.schemas import OcrResult
 
 

@@ -26,7 +26,7 @@ class JsonFormatter(logging.Formatter):
         payload: dict[str, Any] = {
             "timestamp": datetime.datetime.fromtimestamp(
                 record.created,
-                tz=datetime.timezone.utc,
+                tz=datetime.UTC,
             ).isoformat(timespec="milliseconds"),
             "level": record.levelname,
             "service": "ocr-service",

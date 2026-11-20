@@ -54,7 +54,9 @@ ERROR_CODES: dict[str, dict[str, str]] = {
         "unsupported_contract_version": "X-Contract-Version missing or different from 1.0.",
         "request_id_mismatch": "X-Request-ID differs from options.request_id.",
         "empty_document": "The uploaded file is empty.",
-        "mime_type_mismatch": "OCR Mock only: the part's Content-Type differs from options.mime_type.",
+        "mime_type_mismatch": (
+            "OCR Mock only: the part's Content-Type differs from options.mime_type."
+        ),
     },
     "401": {"unauthorized": "Bearer token missing or invalid."},
     "413": {"payload_too_large": "Document above the upload limit."},
