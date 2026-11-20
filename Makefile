@@ -19,7 +19,7 @@ SINCE ?= 1h
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
         modernized-up modernized-down modernized-logs services-test benchmark \
-        observability-up observability-down acl-stats acl-check trace \
+        observability-up observability-down observability-smoke acl-stats acl-check trace \
         search-backfill-dry-run search-backfill search-backfill-rollback
 
 help: ## Lista os comandos disponíveis
@@ -113,6 +113,9 @@ observability-up: ## Sobe a stack modernizada + Loki, Grafana, Prometheus e Jaeg
 
 observability-down: ## Para a camada de observabilidade e a stack modernizada (dados preservados)
 	@$(COMPOSE_OBSERVABILITY) down
+
+observability-smoke: ## Fumaça: ACL de busca real -> Search Service real -> Jaeger (trace com raiz)
+	@./poc/scripts/observability-smoke.sh
 
 acl-stats: ## Contadores das ACLs (sucesso, fallback, latência) dos logs; SINCE=1h
 	@$(COMPOSE) logs --no-color --no-log-prefix --since $(SINCE) webserver \

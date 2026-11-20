@@ -1,0 +1,44 @@
+# Fumaça de observabilidade: o Search Service real + Jaeger, sem o Paperless.
+#
+# A ACL de busca real (paperless_search_acl, no venv da PoC) faz uma consulta HTTP
+# de verdade; `scripts/trace_smoke.py` confere no Jaeger que a trace tem a raiz
+# exportada pela ACL e que o serviço e o SQLite são descendentes dela.
+#
+#   make observability-smoke
+#
+# Portas só em 127.0.0.1; sem volumes persistentes. O repositório
+# `paperless-search-service` deve estar clonado ao lado deste.
+name: capstone_obs_smoke
+
+services:
+  search-service:
+    image: ${SEARCH_SERVICE_IMAGE:-paperless-search-service:1.0.0}
+    build:
+      context: ../../paperless-search-service
+      dockerfile: Dockerfile
+    environment:
+      SEARCH_SERVICE_TOKEN: smoke-token
+      SEARCH_SERVICE_DB_PATH: /tmp/search.db
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports:
+      - "127.0.0.1:${SMOKE_SEARCH_PORT:-18002}:8002"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: ${JAEGER_IMAGE:-jaegertracing/all-in-one:1.65.0}
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      # A ACL (processo do host) exporta para 4318 e a interface lê em 16686.
+      - "127.0.0.1:${SMOKE_OTLP_PORT:-14318}:4318"
+      - "127.0.0.1:${SMOKE_JAEGER_PORT:-16687}:16686"
