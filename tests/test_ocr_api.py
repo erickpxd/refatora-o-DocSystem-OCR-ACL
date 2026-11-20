@@ -146,3 +146,56 @@ def test_openapi_exposes_swagger_and_bearer_auth() -> None:
     operation = schema["paths"]["/api/v1/ocr/process"]["post"]
     assert operation["security"]
     assert "multipart/form-data" in operation["requestBody"]["content"]
+
+
+def _post_with_part_type(part_type: str, options: str | None = None):
+    return TestClient(app).post(
+        "/api/v1/ocr/process",
+        headers=_headers("request-mime"),
+        files={
+            "file": ("sample.png", b"content", part_type),
+            "options": (None, options or _options("request-mime")),
+        },
+    )
+
+
+def test_file_part_type_different_from_options_returns_mime_type_mismatch() -> None:
+    response = _post_with_part_type("application/pdf")
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+    error = ErrorEnvelope.model_validate(response.json())
+    assert error.request_id == "request-mime"
+    assert error.error.code == "mime_type_mismatch"
+    assert error.error.retryable is False
+    assert "application/pdf" in error.error.message
+    assert "image/png" in error.error.message
+
+
+def test_mismatch_is_reported_before_unsupported_mime_type() -> None:
+    options = _options("request-mime").replace("image/png", "text/plain")
+
+    response = _post_with_part_type("image/png", options)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "mime_type_mismatch"
+
+
+def test_matching_types_are_compared_as_media_types(monkeypatch) -> None:
+    monkeypatch.setattr(
+        engine,
+        "process",
+        lambda **_kwargs: ProcessingResult(
+            text="ok",
+            page_count=1,
+            archive=None,
+            warnings=[],
+            metadata=OcrMetadata(engine="tesseract"),
+        ),
+    )
+
+    # Case and parameters of the part's Content-Type do not matter.
+    response = _post_with_part_type("Image/PNG; charset=binary")
+
+    assert response.status_code == 200
+    assert OcrResult.model_validate(response.json()).text == "ok"
