@@ -358,3 +358,54 @@ def test_the_script_understands_the_real_acl_output(
     assert summary["attempts_succeeded"] == 2
     assert summary["attempts_failed"] == 1
     assert summary["error_codes"] == {"unavailable": 1}  # code do corpo de erro
+
+
+# -- formatos reais de log observados na stack -------------------------------
+
+
+CELERY_LINE = (
+    "[2026-11-19 23:57:19,990] [WARNING] [celery.redirected] [5ffa5c35] "
+    + json.dumps(
+        {
+            "timestamp": "2026-11-20T02:57:19.990+00:00",
+            "level": "INFO",
+            "service": OCR_SERVICE,
+            "event": "acl.ocr.attempt_succeeded",
+            "trace_id": "ddfc5928-5bd2-4f80-ba3c-2d3089b01113",
+            "latency_ms": 341,
+            "http_status": 200,
+        }
+    )
+)
+
+
+def test_celery_prefixed_ocr_lines_are_parsed() -> None:
+    """O worker Celery prefixa o stderr das tarefas: o JSON vem depois do prefixo."""
+    events = list(parse_events([CELERY_LINE]))
+
+    assert len(events) == 1
+    assert summarize(events)["ocr"]["attempts_succeeded"] == 1
+    assert summarize(events)["ocr"]["attempt_latency"]["p95_ms"] == 341
+
+
+def test_a_trace_joins_the_ocr_service_acl_and_celery_lines() -> None:
+    """O ocr-service registra o X-Request-ID da ACL como ``trace_id`` (UUID)."""
+    uuid = "ddfc5928-5bd2-4f80-ba3c-2d3089b01113"
+    ocr_service_line = json.dumps(
+        {
+            "timestamp": "2026-11-20T02:57:19.987+00:00",
+            "level": "INFO",
+            "service": "ocr-service",
+            "logger": "ocr_service",
+            "event": "ocr.request.succeeded",
+            "trace_id": uuid,
+            "document_type": "image/png",
+            "latency_ms": 335,
+            "http_status": 200,
+            "error_code": None,
+        }
+    )
+
+    found = timeline(parse_events([CELERY_LINE, ocr_service_line]), uuid)
+
+    assert [e["service"] for e in found] == ["ocr-service", OCR_SERVICE]

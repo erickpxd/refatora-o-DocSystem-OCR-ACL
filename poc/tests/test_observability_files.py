@@ -383,3 +383,27 @@ def test_the_grafana_password_is_documented_in_env_example() -> None:
 )
 def test_the_port_overrides_are_documented(variable: str) -> None:
     assert variable in (ROOT / ".env.example").read_text("utf-8")
+
+
+def test_alloy_extracts_the_json_from_celery_prefixed_lines() -> None:
+    text = (OBS / "alloy.alloy").read_text("utf-8")
+
+    assert "celery.redirected" in text  # o motivo do prefixo está documentado
+    assert 'source = "payload"' in text  # stage.json e stage.output usam o objeto
+    assert "stage.regex" in text and "(?P<payload>" in text
+    assert "stage.output" in text
+    assert "timestamp|ts" in text  # ACLs usam `timestamp`; o serviço usa `ts`
+
+
+def test_the_alloy_payload_regex_handles_both_line_shapes() -> None:
+    """O mesmo padrão do Alloy, em Python: JSON puro e linha com prefixo Celery."""
+    pattern = re.compile(r'(?P<payload>\{"(?:timestamp|ts)":.*\})\s*$')
+    pure = '{"ts": "2026-11-20T02:57:42.471+00:00", "message": "request completed"}'
+    celery = (
+        "[2026-11-19 23:57:19,990] [WARNING] [celery.redirected] [5ffa5c35] "
+        '{"timestamp": "2026-11-20T02:57:19.990+00:00", "event": "acl.ocr.succeeded"}'
+    )
+
+    assert pattern.search(pure)["payload"] == pure
+    assert pattern.search(celery)["payload"].startswith('{"timestamp"')
+    assert pattern.search("s6-rc: service init-start") is None
