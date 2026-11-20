@@ -22,6 +22,14 @@ Eventos emitidos:
 ``search.routing.legacy``                    Pass-through legado (DEBUG).
 ``search.routing.config_error``              Configuração inválida (ERROR).
 ===========================================  ==================================
+
+Correlação
+----------
+Toda consulta roteada recebe um ``trace_id`` (32 dígitos hexadecimais, o formato
+de *trace id* do W3C Trace Context). Ele aparece em **todos** os eventos acima,
+é enviado ao Search Service como ``X-Request-ID`` e dentro de ``traceparent`` e
+volta nos logs do serviço (``request_id`` e ``trace_id``), o que permite seguir
+uma busca do monólito até o SQLite com um único ``grep``/filtro.
 """
 
 from __future__ import annotations
@@ -30,8 +38,10 @@ import datetime
 import json
 import logging
 import os
+import secrets
 import sys
 import threading
+import uuid
 from typing import Any, Final
 
 EVENT_LOGGER_NAME: Final = "paperless_search_acl.events"
@@ -50,6 +60,16 @@ _RESERVED_ATTRIBUTES: Final = frozenset(
 ) | {"message", "asctime"}
 
 _setup_lock = threading.Lock()
+
+
+def new_trace_id() -> str:
+    """Novo identificador de correlação: 32 hexadecimais (W3C trace id)."""
+    return uuid.uuid4().hex
+
+
+def traceparent(trace_id: str) -> str:
+    """Cabeçalho ``traceparent`` (versão 00, amostrado) com um novo span id."""
+    return f"00-{trace_id}-{secrets.token_hex(8)}-01"
 
 
 class JsonFormatter(logging.Formatter):

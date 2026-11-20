@@ -36,7 +36,7 @@ from paperless_search_acl.config import (
     read_enabled_flag,
 )
 from paperless_search_acl.contracts import ServiceSearchHit
-from paperless_search_acl.observability import log_event
+from paperless_search_acl.observability import log_event, new_trace_id
 from paperless_search_acl.policy import normalize_mode, should_route
 from paperless_search_acl.shaping import (
     build_search_hits,
@@ -107,13 +107,29 @@ class SearchRouter:
         self._client_factory = client_factory or SearchServiceClient
         self._clock = clock
         self._cache = _ThreadQueryCache()
+        self._trace = threading.local()
         self._client: SearchServiceClient | None = None
         self._client_key: SearchAclSettings | None = None
         self._client_lock = threading.Lock()
 
     # ------------------------------------------------------------------ setup
 
-    def _load_settings(self) -> SearchAclSettings | None:
+    def _start_trace(self) -> str:
+        """Novo ``trace_id`` para a requisição (thread) corrente."""
+        trace_id = new_trace_id()
+        self._trace.current = trace_id
+        return trace_id
+
+    def _current_trace(self) -> str:
+        """``trace_id`` da requisição corrente; gera um se ainda não houver.
+
+        A listagem (``route_search_ids``) abre o trace e os highlights da mesma
+        requisição (``route_highlight_hits``) o reutilizam, então os dois
+        passos aparecem sob o mesmo identificador nos logs.
+        """
+        return getattr(self._trace, "current", None) or self._start_trace()
+
+    def _load_settings(self, trace_id: str) -> SearchAclSettings | None:
         """Carrega a configuração; ``None`` = seguir legado (nunca quebrar)."""
         if not read_enabled_flag():
             return None
@@ -123,6 +139,7 @@ class SearchRouter:
             log_event(
                 logging.ERROR,
                 "search.routing.config_error",
+                trace_id=trace_id,
                 error_code="search_config_invalid",
                 error_message=str(exc),
             )
@@ -146,11 +163,13 @@ class SearchRouter:
         search_mode: object,
         *,
         reason: str,
+        trace_id: str,
     ) -> None:
         """Registra (DEBUG) por que a consulta não foi ao serviço."""
         log_event(
             logging.DEBUG,
             "search.routing.legacy",
+            trace_id=trace_id,
             reason=reason,
             search_mode=normalize_mode(search_mode),
             query_length=len(str(query)),
@@ -166,12 +185,14 @@ class SearchRouter:
         legacy: Callable[[], list[int]],
     ) -> list[int]:
         """Roteia (ou não) a busca de IDs, com fallback para o legado."""
-        settings = self._load_settings()
+        trace_id = self._start_trace()
+        settings = self._load_settings(trace_id)
         if settings is None:
             self._log_legacy(
                 query,
                 search_mode,
                 reason="disabled_or_config_error",
+                trace_id=trace_id,
             )
             return legacy()
         if not should_route(
@@ -179,7 +200,12 @@ class SearchRouter:
             search_mode=search_mode,
             sort_field=sort_field,
         ):
-            self._log_legacy(query, search_mode, reason="not_routable")
+            self._log_legacy(
+                query,
+                search_mode,
+                reason="not_routable",
+                trace_id=trace_id,
+            )
             return legacy()
 
         started = self._clock()
@@ -187,12 +213,14 @@ class SearchRouter:
             hits = self._client_for(settings).query(
                 str(query),
                 _effective_limit(limit, settings),
+                trace_id=trace_id,
             )
         except SearchClientError as exc:
             self._cache.remember(query, search_mode, _USE_LEGACY)
             log_event(
                 logging.WARNING,
                 "search.routing.fallback_triggered",
+                trace_id=trace_id,
                 reason="service_error",
                 error_code=exc.error_code,
                 error_message=str(exc),
@@ -215,6 +243,7 @@ class SearchRouter:
             log_event(
                 logging.INFO,
                 "search.routing.fallback_triggered",
+                trace_id=trace_id,
                 reason="empty_result",
                 error_code=None,
                 http_status=200,
@@ -229,6 +258,7 @@ class SearchRouter:
         log_event(
             logging.INFO,
             "search.routing.request_routed",
+            trace_id=trace_id,
             result_count=len(ordered_ids),
             http_status=200,
             attempts=1,
@@ -252,12 +282,14 @@ class SearchRouter:
             # Espelha o atalho do legado: nada a destacar, sem HTTP.
             return legacy()
 
-        settings = self._load_settings()
+        trace_id = self._current_trace()
+        settings = self._load_settings(trace_id)
         if settings is None:
             self._log_legacy(
                 query,
                 search_mode,
                 reason="disabled_or_config_error",
+                trace_id=trace_id,
             )
             return legacy()
         if not should_route(
@@ -265,7 +297,12 @@ class SearchRouter:
             search_mode=search_mode,
             sort_field=None,
         ):
-            self._log_legacy(query, search_mode, reason="not_routable")
+            self._log_legacy(
+                query,
+                search_mode,
+                reason="not_routable",
+                trace_id=trace_id,
+            )
             return legacy()
 
         hits = self._cache.recall(query, search_mode)
@@ -279,12 +316,14 @@ class SearchRouter:
                 hits = self._client_for(settings).query(
                     str(query),
                     _effective_limit(None, settings),
+                    trace_id=trace_id,
                 )
             except SearchClientError as exc:
                 self._cache.remember(query, search_mode, _USE_LEGACY)
                 log_event(
                     logging.WARNING,
                     "search.routing.fallback_triggered",
+                    trace_id=trace_id,
                     reason="service_error",
                     error_code=exc.error_code,
                     error_message=str(exc),
