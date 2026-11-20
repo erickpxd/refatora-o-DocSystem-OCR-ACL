@@ -20,7 +20,7 @@ SINCE ?= 1h
         poc-setup poc-up poc-test poc-down \
         modernized-up modernized-down modernized-logs services-test benchmark \
         observability-up observability-down observability-smoke acl-stats acl-check trace \
-        search-backfill-dry-run search-backfill search-backfill-rollback
+        search-backfill-dry-run search-backfill search-backfill-rollback backup
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -140,3 +140,7 @@ search-backfill: ## Aplica o backfill e grava manifesto para rollback
 search-backfill-rollback: ## Remove do Search somente os IDs do manifesto
 	@$(COMPOSE_MODERNIZED) --profile tools run --rm --no-deps search-backfill \
 		python search_backfill.py --rollback --manifest /manifests/search-backfill-manifest.jsonl
+
+## --- Migração: backup pré-índice (docs/migration-runbook.md) ----------------
+backup: ## Backup do banco, media/data e índice do Search em backups/<UTC>/
+	@./scripts/backup.sh

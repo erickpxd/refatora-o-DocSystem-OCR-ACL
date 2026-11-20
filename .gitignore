@@ -38,3 +38,4 @@ htmlcov/
 junit.xml
 migration/*.jsonl
 !migration/.gitkeep
+backups/

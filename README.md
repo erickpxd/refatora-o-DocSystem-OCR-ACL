@@ -147,6 +147,13 @@ monólito. A fronteira completa, a política de roteamento, os diagramas
 C4/de sequência e as limitações estão em
 [docs/search-routing.md](docs/search-routing.md).
 
+## Migração e rollback
+
+O [runbook de migração e rollback](docs/migration-runbook.md) conduz o operador
+por pré-condições e backup (`make backup`), habilitação e validação da ACL de
+OCR, backfill, Search em sombra → canário → pleno e o rollback de cada etapa,
+com os critérios de entrada e de passagem de cada fase.
+
 ## Integração contínua
 
 [![pipeline status](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines/status/main.svg)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines)
