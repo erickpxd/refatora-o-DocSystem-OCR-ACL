@@ -1,0 +1,35 @@
+# Tooling configuration only; the service is deployed from the Dockerfile and is
+# not published as a package.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear.
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares parameters with calls in defaults; they are not mutable state.
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Security"]
+
+[tool.ruff.lint.isort]
+# The codebase imports one name per line.
+force-single-line = true
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+packages = ["ocr_service"]
+
+[[tool.mypy.overrides]]
+# Shipped without type information.
+module = ["pytesseract", "pdf2image", "pdf2image.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
