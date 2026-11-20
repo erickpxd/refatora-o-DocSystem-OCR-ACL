@@ -50,7 +50,7 @@ status: ## Mostra contêineres, estado e saúde
 logs: ## Acompanha logs de todos os serviços ou apenas SERVICE
 	@./scripts/logs.sh $(SERVICE)
 
-healthcheck: ## Verificação ponta a ponta (HTTP, Celery, banco, broker)
+healthcheck: ## Verificação ponta a ponta (HTTP, Celery, banco, broker, OCR e Search Service)
 	@./scripts/healthcheck.sh
 
 config: ## Valida a sintaxe e a interpolação do docker-compose.yml
