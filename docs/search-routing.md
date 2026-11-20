@@ -50,6 +50,14 @@ do `snippet` com as mesmas tags `<b>` do Tantivy (a UI estiliza `b`/`.match` em
 `document-card-large`) e o score é o do serviço (contagem, conceito diferente
 do BM25 — ver limitações).
 
+### Correlação e observabilidade
+
+Cada consulta roteada recebe um `trace_id` (32 hexadecimais) que vai em todos os
+eventos de log da ACL, no cabeçalho `X-Request-ID` e dentro de `traceparent`; o
+Search Service o registra nos próprios logs e spans. Os eventos
+`search.routing.*` e `search.acl.*` alimentam os contadores de sucesso,
+fallback e latência da busca — ver [`observability.md`](observability.md).
+
 ### Permissões continuam no monólito
 
 O Search Service **não tem IAM**: ele devolve todos os IDs que casam a

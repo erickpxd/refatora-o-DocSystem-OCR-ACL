@@ -66,6 +66,8 @@ docker compose --env-file .env -f docker/docker-compose.yml logs --no-log-prefix
 make trace ID=4bf92f3577b34da6a3ce929d0e0e4736
 ```
 
+Exemplo de saída (formato real do `make trace`; os valores são ilustrativos):
+
 ```text
 2026-11-19T10:00:00.050+00:00  paperless-search-acl   search.acl.attempt_succeeded   http_status=200 latency_ms=12
 2026-11-19T10:00:00.052+00:00  search-service         request completed              method=GET path=/api/v1/search/query status=200 latency_ms=3.1
@@ -242,7 +244,8 @@ Search Service.
 | **Serviço sem coleta** | `up == 0` por 2 min | — | Prometheus `SearchServiceDown` | serviço fora do ar ou rede |
 | **Resultado vazio** (`empty_result`) | informativo | — | painel | índice vazio ou desatualizado (rodar o backfill); **não** é falha |
 
-`acl-check` só avalia um limite com **pelo menos 10 amostras** na janela
+`acl-check` usa o limite de **aviso** (primeira coluna); o painel pinta o estado
+crítico. Ele só avalia um limite com **pelo menos 10 amostras** na janela
 (`--min-events`), para que dois erros numa janela quase vazia não disparem falso
 alarme. Os limites são ajustáveis (`--ocr-fallback-rate 0.2`,
 `--search-p95-ms 800`...); `scripts/acl_stats.py --help` lista todos.
@@ -268,4 +271,6 @@ alarme. Os limites são ajustáveis (`--ocr-fallback-rate 0.2`,
 - **Janela dos logs.** `make acl-stats` lê o que o Docker ainda guarda (`json-file`
   com rotação); para histórico, use o Loki (72 h na demo).
 - **Jaeger no Grafana.** O botão *Save & test* da fonte de dados Jaeger mostra
-  "Plugin unavailable" nesta versão do Grafana; a fonte funciona no Explore.
+  "Plugin unavailable" nesta versão do Grafana (o teste de saúde não existe para
+  esse tipo); as consultas pelo proxy da fonte funcionam — foi o que se verificou.
+  O Jaeger também tem a própria interface em http://127.0.0.1:16686.

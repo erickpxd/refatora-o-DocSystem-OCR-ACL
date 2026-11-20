@@ -2,6 +2,15 @@
 
 ## não lançado
 
+- estende a observabilidade da integração modernizada: `trace_id` em todos os
+  eventos das ACLs, `X-Request-ID` e `traceparent` enviados ao OCR e ao Search
+  Service (a ACL de busca não enviava nenhum identificador), contadores
+  derivados dos logs (`scripts/acl_stats.py`, `make acl-stats`, `acl-check`,
+  `trace`), `make healthcheck` com OCR e Search Service, camada opcional com
+  Loki, Alloy, Grafana, Prometheus e Jaeger (`make observability-up`), painel
+  provisionado, limites de alerta documentados e validação da camada na CI
+  (`docs/observability.md`);
+
 - adiciona a pipeline de CI do repositório monólito (Issue 12): lint e
   formatação com Ruff fixado (`.gitlab-ci.yml`, `ruff.toml`,
   `requirements-ci.txt`), suíte da PoC com OCR mockado e
