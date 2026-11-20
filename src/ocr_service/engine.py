@@ -7,8 +7,6 @@ import hashlib
 import io
 import logging
 from dataclasses import dataclass
-from pathlib import Path
-from typing import BinaryIO
 
 import pytesseract
 from pdf2image import convert_from_bytes
@@ -109,7 +107,7 @@ class OcrEngine:
 
         text_pieces: list[str] = []
         confidences: list[float] = []
-        for word, conf in zip(ocr_data["text"], ocr_data["conf"]):
+        for word, conf in zip(ocr_data["text"], ocr_data["conf"], strict=True):
             if str(conf).strip() not in {"-1", ""}:
                 try:
                     c = float(conf)
@@ -231,9 +229,9 @@ class OcrEngine:
                     output_type=pytesseract.Output.DICT,
                     timeout=self._timeout_seconds,
                 )
-                words: list[str] = []
+                page_words: list[str] = []
                 confs: list[float] = []
-                for w, c in zip(ocr_data["text"], ocr_data["conf"]):
+                for w, c in zip(ocr_data["text"], ocr_data["conf"], strict=True):
                     if str(c).strip() not in {"-1", ""}:
                         try:
                             cf = float(c)
@@ -242,9 +240,9 @@ class OcrEngine:
                         except ValueError:
                             pass
                     if w and w.strip():
-                        words.append(w.strip())
+                        page_words.append(w.strip())
 
-                page_text = " ".join(words).strip()
+                page_text = " ".join(page_words).strip()
                 page_texts.append(page_text)
                 p_conf = round(sum(confs) / len(confs), 2) if confs else None
                 if p_conf is not None:
@@ -255,7 +253,7 @@ class OcrEngine:
                         page=idx,
                         source="ocr",
                         mean_confidence=p_conf,
-                        word_count=len(words),
+                        word_count=len(page_words),
                     )
                 )
 
@@ -284,7 +282,9 @@ class OcrEngine:
                 )
 
         full_text = "\n\n".join(page_texts).strip()
-        overall_conf = round(sum(all_confidences) / len(all_confidences), 2) if all_confidences else None
+        overall_conf = (
+            round(sum(all_confidences) / len(all_confidences), 2) if all_confidences else None
+        )
 
         metadata = OcrMetadata(
             engine="tesseract",

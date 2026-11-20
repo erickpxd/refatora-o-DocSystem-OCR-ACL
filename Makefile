@@ -1,4 +1,4 @@
-.PHONY: build test test-image openapi openapi-check interop
+.PHONY: build test test-image openapi openapi-check interop lint typecheck unit check smoke
 
 IMAGE := paperless-ocr-service:local
 TEST_IMAGE := paperless-ocr-service-test:local
@@ -30,3 +30,23 @@ CAPSTONE_DIR ?= $(CURDIR)/../capstone-paperless-ngx
 
 interop:
 	OCR_SERVICE_DIR="$(CURDIR)" "$(CAPSTONE_DIR)/poc/scripts/test-ocr-interop.sh"
+
+# Local equivalents of the CI jobs. Install the tools with:
+#   pip install -r requirements.txt -r requirements-test.txt -r requirements-lint.txt
+lint:
+	python -m ruff check .
+	python -m ruff format --check .
+
+typecheck:
+	python -m mypy
+
+# Needs Tesseract and Poppler on the host for the engine-backed paths; `make test`
+# runs the same suite inside the production image instead.
+unit:
+	python -m pytest -q
+
+check: lint typecheck unit
+
+# Starts the production image and checks its HEALTHCHECK, /health and auth.
+smoke: build
+	scripts/smoke.sh $(IMAGE)

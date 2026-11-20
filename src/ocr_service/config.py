@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-
 DEFAULT_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MiB
 DEFAULT_MAX_PAGES = 50
 
@@ -36,7 +35,9 @@ class Settings:
             port=_as_int(os.getenv("OCR_SERVICE_PORT"), 8001),
             default_language=os.getenv("OCR_SERVICE_DEFAULT_LANGUAGE", "por"),
             available_languages=os.getenv("OCR_SERVICE_AVAILABLE_LANGUAGES", "por,eng"),
-            max_upload_bytes=_as_int(os.getenv("OCR_SERVICE_MAX_UPLOAD_BYTES"), DEFAULT_MAX_UPLOAD_BYTES),
+            max_upload_bytes=_as_int(
+                os.getenv("OCR_SERVICE_MAX_UPLOAD_BYTES"), DEFAULT_MAX_UPLOAD_BYTES
+            ),
             max_pages=_as_int(os.getenv("OCR_SERVICE_MAX_PAGES"), DEFAULT_MAX_PAGES),
             tesseract_timeout_seconds=_as_int(os.getenv("OCR_SERVICE_TIMEOUT_SECONDS"), 30),
             log_level=os.getenv("OCR_SERVICE_LOG_LEVEL", "INFO").upper(),

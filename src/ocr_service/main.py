@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import time
 from typing import Annotated
 
@@ -51,7 +50,9 @@ PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
 app = FastAPI(
     title="OCR Modernization Service",
     version="1.0.0",
-    description="Microsserviço de OCR real com Tesseract (por/eng), Ghostscript e contratos compatíveis.",
+    description=(
+        "Microsserviço de OCR real com Tesseract (por/eng), Ghostscript e contratos compatíveis."
+    ),
 )
 
 app.add_middleware(AuthMiddleware, settings=settings)
@@ -138,7 +139,8 @@ async def process_document(
             400,
             request_id,
             "unsupported_contract_version",
-            f"Versão de contrato '{x_contract_version}' não suportada. Esperado '{CONTRACT_VERSION}'.",
+            f"Versão de contrato '{x_contract_version}' não suportada. "
+            f"Esperado '{CONTRACT_VERSION}'.",
             latency_ms=latency,
         )
 

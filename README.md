@@ -1,5 +1,7 @@
 # OCR Service
 
+[![pipeline](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-ocr-service/badges/develop/pipeline.svg)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-ocr-service/-/pipelines)
+
 Microsserviço FastAPI/Tesseract independente. Aceita PDF, PNG, JPEG e TIFF em
 `POST /api/v1/ocr/process`, exige Bearer token e contrato `1.0` e retorna texto,
 metadados, checksums e, quando solicitado, PDF pesquisável.
@@ -24,6 +26,14 @@ versionado.
 
 Repositório: `paperless-ocr-service`. A orquestração com Paperless/ACL fica no
 repositório `capstone-paperless-ngx`.
+
+## Continuous integration
+
+GitLab CI runs `ruff`, `mypy --strict`, `hadolint`, then builds the production
+image, smoke-tests it (`HEALTHCHECK`, `/health`, auth) and runs the suite in
+`Dockerfile.test`. A red pipeline blocks the merge. Stages, local equivalents
+(`make lint`, `make typecheck`, `make smoke`, `make test`) and the merge rule are
+in [`docs/ci.md`](docs/ci.md).
 
 ## API contract (OpenAPI)
 

@@ -195,7 +195,10 @@ def test_options_limits_are_pinned() -> None:
         "language",
         "produce_archive",
     ]
-    assert (properties["request_id"]["minLength"], properties["request_id"]["maxLength"]) == (1, 128)
+    assert (properties["request_id"]["minLength"], properties["request_id"]["maxLength"]) == (
+        1,
+        128,
+    )
     assert (properties["filename"]["minLength"], properties["filename"]["maxLength"]) == (1, 255)
     assert (properties["language"]["minLength"], properties["language"]["maxLength"]) == (2, 64)
 

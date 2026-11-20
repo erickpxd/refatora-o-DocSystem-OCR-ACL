@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION: Literal["1.0"] = "1.0"
 
 
 class OcrOptions(BaseModel):

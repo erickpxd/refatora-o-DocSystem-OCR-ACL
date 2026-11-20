@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hmac
-import json
 import logging
+
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.responses import Response
+from starlette.types import ASGIApp
 
 from ocr_service.config import Settings
 from ocr_service.schemas import CONTRACT_VERSION
@@ -17,11 +19,11 @@ logger = logging.getLogger("ocr_service")
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, settings: Settings) -> None:
+    def __init__(self, app: ASGIApp, settings: Settings) -> None:
         super().__init__(app)
         self._settings = settings
 
-    async def dispatch(self, request: Request, call_next) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # Endpoints abertos (health e openapi docs)
         path = request.url.path
         if path in {"/health", "/api/v1/ocr/health", "/docs", "/openapi.json"}:
