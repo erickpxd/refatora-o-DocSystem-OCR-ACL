@@ -10,12 +10,16 @@ SHELL         := /usr/bin/env bash
 
 COMPOSE := docker compose --env-file .env -f docker/docker-compose.yml
 COMPOSE_MODERNIZED := docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+COMPOSE_OBSERVABILITY := $(COMPOSE_MODERNIZED) -f docker/docker-compose.observability.yml
 SERVICE ?=
+# Janela dos contadores de ACL (formato do `docker compose logs --since`).
+SINCE ?= 1h
 
 .PHONY: help setup up up-office down restart status logs healthcheck \
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
         modernized-up modernized-down modernized-logs services-test benchmark \
+        observability-up observability-down acl-stats acl-check trace \
         search-backfill-dry-run search-backfill search-backfill-rollback
 
 help: ## Lista os comandos disponíveis
@@ -98,6 +102,30 @@ services-test: ## Executa testes nos repositórios irmãos de OCR e Search
 
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
 	@./scripts/benchmark-baseline.sh
+
+## --- Observabilidade da integração (logs, métricas, traces) -----------------
+observability-up: ## Sobe a stack modernizada + Loki, Grafana, Prometheus e Jaeger (127.0.0.1)
+	@$(COMPOSE_OBSERVABILITY) up --detach --build
+	@printf '\nGrafana    http://127.0.0.1:%s  (admin / GRAFANA_ADMIN_PASSWORD)\nPrometheus http://127.0.0.1:%s\nJaeger     http://127.0.0.1:%s\n\n' \
+	  "$$(./scripts/lib/env-value.sh GRAFANA_PORT 3000)" \
+	  "$$(./scripts/lib/env-value.sh PROMETHEUS_PORT 9090)" \
+	  "$$(./scripts/lib/env-value.sh JAEGER_UI_PORT 16686)"
+
+observability-down: ## Para a camada de observabilidade e a stack modernizada (dados preservados)
+	@$(COMPOSE_OBSERVABILITY) down
+
+acl-stats: ## Contadores das ACLs (sucesso, fallback, latência) dos logs; SINCE=1h
+	@$(COMPOSE) logs --no-color --no-log-prefix --since $(SINCE) webserver \
+	  | python3 scripts/acl_stats.py
+
+acl-check: ## Alerta manual: sai com código 1 se um limite das ACLs for ultrapassado
+	@$(COMPOSE) logs --no-color --no-log-prefix --since $(SINCE) webserver \
+	  | python3 scripts/acl_stats.py --check
+
+trace: ## Segue um trace_id nos logs do monólito, OCR e Search: make trace ID=<id>
+	@test -n "$(ID)" || { echo "Uso: make trace ID=<trace_id>"; exit 2; }
+	@$(COMPOSE_MODERNIZED) logs --no-color --since $(SINCE) webserver search-service ocr-service \
+	  | python3 scripts/acl_stats.py --trace "$(ID)"
 
 search-backfill-dry-run: ## Valida o backfill Paperless -> Search sem escrever
 	@$(COMPOSE_MODERNIZED) --profile tools run --rm --no-deps search-backfill
