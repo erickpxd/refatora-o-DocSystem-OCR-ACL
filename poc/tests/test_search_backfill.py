@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from search_backfill import run_backfill, run_rollback, to_search_payload
+from search_backfill import (
+    ApiResponseError,
+    run_backfill,
+    run_rollback,
+    to_search_payload,
+)
 
 
 class FakeSearchClient:
@@ -58,3 +63,15 @@ def test_apply_is_repeatable_and_manifest_drives_scoped_rollback(
     assert result == {"requested": 1, "removed": 1, "failed": 0}
     deletes = [call for call in client.calls if call[0] == "DELETE"]
     assert deletes == [("DELETE", "/api/v1/search/index/7", None)]
+
+
+def test_repeated_rollback_accepts_an_already_missing_document(tmp_path: Path) -> None:
+    class DeletedSearchClient:
+        def request(self, method, path):
+            code = "document_not_found" if path.endswith("/7") else "unknown_route"
+            raise ApiResponseError("Not found", status=404, code=code)
+
+    manifest = tmp_path / "manifest.jsonl"
+    manifest.write_text('{"document_id": "7"}\n{"document_id": "8"}\n')
+    result = run_rollback(DeletedSearchClient(), manifest)
+    assert result == {"requested": 2, "removed": 0, "failed": 1}

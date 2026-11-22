@@ -214,7 +214,7 @@ class TestSearchServiceContract(unittest.TestCase):
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertIn("/api/v1/search/index", spec["paths"])
         self.assertIn("/api/v1/search/query", spec["paths"])
-        self.assertIn("SearchQueryResponse", spec["components"]["schemas"])
+        self.assertIn("SearchResponse", spec["components"]["schemas"])
 
     def test_ct_search_02_index_and_query_contract_schema(self) -> None:
         """Valida que a indexação e a busca respeitam o contrato {total, results: [{document_id, title, score, snippet}]}."""

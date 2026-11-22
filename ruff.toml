@@ -10,6 +10,7 @@ target-version = "py311"
 
 # Todo o Python do monólito-repo: ACL, Search ACL, OCR mock, scripts e testes.
 include = [
+  "bff/**/*.py",
   "poc/acl/**/*.py",
   "poc/search_acl/**/*.py",
   "poc/ocr-mock/**/*.py",

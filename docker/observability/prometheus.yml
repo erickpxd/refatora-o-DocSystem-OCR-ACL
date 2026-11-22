@@ -22,3 +22,11 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["alloy:12345"]
+
+
+  - job_name: paperless-bff
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: ["bff"]
+        type: A
+        port: 8003

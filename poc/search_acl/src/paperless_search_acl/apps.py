@@ -13,6 +13,7 @@ fallback. Nenhuma escrita de índice é alterada.
 from __future__ import annotations
 
 from django.apps import AppConfig
+from django.conf import settings
 
 
 class SearchAclAppConfig(AppConfig):
@@ -25,3 +26,6 @@ class SearchAclAppConfig(AppConfig):
         from paperless_search_acl.patching import install_search_routing
 
         install_search_routing(TantivyBackend)
+        middleware = "paperless_search_acl.middleware.LegacySearchMiddleware"
+        if middleware not in settings.MIDDLEWARE:
+            settings.MIDDLEWARE = [middleware, *settings.MIDDLEWARE]

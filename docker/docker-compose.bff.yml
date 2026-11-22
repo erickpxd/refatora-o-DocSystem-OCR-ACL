@@ -1,0 +1,45 @@
+services:
+  bff:
+    build:
+      context: ../bff
+    image: paperless-capstone-bff:local
+    restart: unless-stopped
+    depends_on:
+      webserver:
+        condition: service_started
+      search-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${BFF_PORT:-8003}:8003"
+    environment:
+      BFF_PAPERLESS_URL: ${BFF_PAPERLESS_URL:-http://webserver:8000}
+      BFF_SEARCH_URL: ${BFF_SEARCH_URL:-http://search-service:8002}
+      BFF_OCR_URL: ${BFF_OCR_URL:-http://ocr-service:8001}
+      BFF_SEARCH_TOKEN: ${SEARCH_SERVICE_READ_TOKEN:?Configure SEARCH_SERVICE_READ_TOKEN para o BFF}
+      BFF_UPSTREAM_CA: ${BFF_UPSTREAM_CA:-}
+      BFF_UPSTREAM_CERT: ${BFF_UPSTREAM_CERT:-}
+      BFF_UPSTREAM_KEY: ${BFF_UPSTREAM_KEY:-}
+    volumes:
+      - type: bind
+        source: ${BFF_CONFIG_DIR:-../bff-local}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - bff-receipts:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  search-service:
+    environment:
+      SEARCH_SERVICE_READ_TOKEN: ${SEARCH_SERVICE_READ_TOKEN:?Configure SEARCH_SERVICE_READ_TOKEN para o BFF}
+
+volumes:
+  bff-receipts:

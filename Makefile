@@ -1,9 +1,7 @@
-# =============================================================================
-# Paperless Migration Capstone — atalhos operacionais
+# ======================================================================# Paperless Migration Capstone — atalhos operacionais
 # Execute `make` (ou `make help`) para listar os comandos.
 # Os alvos delegam para scripts/ — quem não usa make pode chamá-los direto.
-# =============================================================================
-
+# ======================================================================
 SHELL         := /usr/bin/env bash
 .SHELLFLAGS   := -eu -o pipefail -c
 .DEFAULT_GOAL := help
@@ -11,6 +9,7 @@ SHELL         := /usr/bin/env bash
 COMPOSE := docker compose --env-file .env -f docker/docker-compose.yml
 COMPOSE_MODERNIZED := docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
 COMPOSE_OBSERVABILITY := $(COMPOSE_MODERNIZED) -f docker/docker-compose.observability.yml
+COMPOSE_BFF := $(COMPOSE_MODERNIZED) -f docker/docker-compose.bff.yml
 SERVICE ?=
 # Janela dos contadores de ACL (formato do `docker compose logs --since`).
 SINCE ?= 1h
@@ -19,12 +18,9 @@ SINCE ?= 1h
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
         modernized-up modernized-down modernized-logs services-test benchmark \
-<<<<<<< Updated upstream
         observability-up observability-down observability-smoke acl-stats acl-check trace \
-        search-backfill-dry-run search-backfill search-backfill-rollback backup
-=======
-        toggles-test contract-test e2e-test prototype-test
->>>>>>> Stashed changes
+        search-backfill-dry-run search-backfill search-backfill-rollback backup \
+        bff-up bff-down toggles-test contract-test e2e-test prototype-test
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -107,7 +103,6 @@ services-test: ## Executa testes nos repositórios irmãos de OCR e Search
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
 	@./scripts/benchmark-baseline.sh
 
-<<<<<<< Updated upstream
 ## --- Observabilidade da integração (logs, métricas, traces) -----------------
 observability-up: ## Sobe a stack modernizada + Loki, Grafana, Prometheus e Jaeger (127.0.0.1)
 	@$(COMPOSE_OBSERVABILITY) up --detach --build
@@ -149,7 +144,6 @@ search-backfill-rollback: ## Remove do Search somente os IDs do manifesto
 ## --- Migração: backup pré-índice (docs/migration-runbook.md) ----------------
 backup: ## Backup do banco, media/data e índice do Search em backups/<UTC>/
 	@./scripts/backup.sh
-=======
 ## --- Atividade #2: Feature Toggles, Contrato, E2E & Rollback ----------------
 toggles-test: ## Inspeciona estado dos Feature Toggles (Frontend SPA + Backend Gateway)
 	@python3 -m prototype.toggles.inspect_state
@@ -162,4 +156,10 @@ e2e-test: ## Executa a suíte de testes E2E nos fluxos críticos (OCR, Busca, Vi
 
 prototype-test: ## Executa todos os testes (Contrato + E2E) e gera relatórios JSON/JUnit e métricas
 	@python3 prototype/run_all_tests.py
->>>>>>> Stashed changes
+
+
+bff-up: ## Sobe a stack modernizada e o BFF com a configuração de identidade local
+	@$(COMPOSE_BFF) up --detach --build
+
+bff-down: ## Para a stack BFF preservando documentos, índices e recibos
+	@$(COMPOSE_BFF) down
