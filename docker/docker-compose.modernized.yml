@@ -1,11 +1,25 @@
 # =============================================================================
-# Paperless Migration Capstone — Stack Modernizada (Fase 1 e Fundação Fase 2)
+# Paperless Migration Capstone — Stack Modernizada (Fase 1, Fase 2 e Feature Toggles)
 # =============================================================================
-# Executa o monólito Paperless com a ACL apontando para o microsserviço de OCR real
-# e inicia o Search Service isolado, ambos na rede interna `backend`.
+# Executa o monólito Paperless com a ACL apontando para o microsserviço de OCR real,
+# o Search Service isolado e suporte a Feature Flags (FlagSmith + variáveis de ambiente)
+# para controle de rollout e ensaio de rollback nos fluxos de OCR, Busca e Visualização.
 # =============================================================================
 
 services:
+  flagsmith:
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
+    profiles: ["flagsmith"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${PAPERLESS_DBUSER:-paperless}:${PAPERLESS_DBPASS:-paperless}@db:5432/${PAPERLESS_DBNAME:-paperless}
+      DJANGO_ALLOWED_HOSTS: "*"
+      ALLOW_ADMIN_INITIATED_PASSWORD_RESET: "true"
+    ports:
+      - "${FLAGSMITH_PORT:-8005}:8000"
+    networks:
+      - backend
+
   webserver:
     image: paperless-ocr-acl-modernized:3.2.1
     build:
@@ -14,13 +28,23 @@ services:
       args:
         PAPERLESS_BASE_IMAGE: ghcr.io/paperless-ngx/paperless-ngx:3.2.1
     environment:
+      # --- Feature Toggles (FlagSmith + 12-Factor Environment Fallback) ---
+      FLAGSMITH_API_URL: ${FLAGSMITH_API_URL:-http://flagsmith:8000/api/v1}
+      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-}
       OCR_ACL_ENABLED: ${OCR_ACL_ENABLED:-true}
+      OCR_ACL_FALLBACK_ENABLED: ${OCR_ACL_FALLBACK_ENABLED:-true}
+      FF_SEARCH_MICROSERVICE_ENABLED: ${FF_SEARCH_MICROSERVICE_ENABLED:-true}
+      FF_VIEW_MICROSERVICE_ENABLED: ${FF_VIEW_MICROSERVICE_ENABLED:-true}
+      FF_SEARCH_DUAL_WRITE_ENABLED: ${FF_SEARCH_DUAL_WRITE_ENABLED:-true}
+      # --- Endpoints e Credenciais dos Microsserviços ---
       OCR_ACL_ENDPOINT: ${OCR_ACL_ENDPOINT:-http://ocr-service:8001/api/v1/ocr/process}
       OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?OCR_SERVICE_TOKEN deve ser configurado no .env}
+      SEARCH_SERVICE_ENDPOINT: ${SEARCH_SERVICE_ENDPOINT:-http://search-service:8002/api/v1/search}
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:-change-me-local}
       OCR_ACL_TIMEOUT_SECONDS: ${OCR_ACL_TIMEOUT_SECONDS:-30}
       OCR_ACL_CONNECT_TIMEOUT_SECONDS: ${OCR_ACL_CONNECT_TIMEOUT_SECONDS:-3}
       OCR_ACL_MAX_ATTEMPTS: ${OCR_ACL_MAX_ATTEMPTS:-3}
-      OCR_ACL_FALLBACK_ENABLED: ${OCR_ACL_FALLBACK_ENABLED:-true}
+      OCR_ACL_LOG_LEVEL: ${OCR_ACL_LOG_LEVEL:-INFO}
       PAPERLESS_REMOTE_OCR_MODE: always
       PAPERLESS_ARCHIVE_FILE_GENERATION: always
       # --- Roteamento de busca para o Search Service (Issue 9) ---------------
@@ -57,6 +81,8 @@ services:
       OCR_SERVICE_TIMEOUT_SECONDS: 30
       OCR_SERVICE_DEFAULT_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE:-por}
       OCR_SERVICE_LOG_LEVEL: INFO
+      FLAGSMITH_API_URL: ${FLAGSMITH_API_URL:-http://flagsmith:8000/api/v1}
+      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-}
     networks:
       - backend
     expose:
@@ -77,6 +103,10 @@ services:
     environment:
       SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:?SEARCH_SERVICE_TOKEN deve ser configurado no .env}
       SEARCH_SERVICE_DB_PATH: /data/search.db
+      FF_SEARCH_MICROSERVICE_ENABLED: ${FF_SEARCH_MICROSERVICE_ENABLED:-true}
+      FF_SEARCH_DUAL_WRITE_ENABLED: ${FF_SEARCH_DUAL_WRITE_ENABLED:-true}
+      FLAGSMITH_API_URL: ${FLAGSMITH_API_URL:-http://flagsmith:8000/api/v1}
+      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-}
     volumes:
       - searchdata:/data
     networks:

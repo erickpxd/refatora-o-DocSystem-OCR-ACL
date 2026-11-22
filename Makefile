@@ -19,8 +19,12 @@ SINCE ?= 1h
         createsuperuser shell shell-db export config clean \
         poc-setup poc-up poc-test poc-down \
         modernized-up modernized-down modernized-logs services-test benchmark \
+<<<<<<< Updated upstream
         observability-up observability-down observability-smoke acl-stats acl-check trace \
         search-backfill-dry-run search-backfill search-backfill-rollback backup
+=======
+        toggles-test contract-test e2e-test prototype-test
+>>>>>>> Stashed changes
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -103,6 +107,7 @@ services-test: ## Executa testes nos repositórios irmãos de OCR e Search
 benchmark: ## Executa o benchmark com 3 amostras (PNG, PDF nativo, PDF escaneado)
 	@./scripts/benchmark-baseline.sh
 
+<<<<<<< Updated upstream
 ## --- Observabilidade da integração (logs, métricas, traces) -----------------
 observability-up: ## Sobe a stack modernizada + Loki, Grafana, Prometheus e Jaeger (127.0.0.1)
 	@$(COMPOSE_OBSERVABILITY) up --detach --build
@@ -144,3 +149,17 @@ search-backfill-rollback: ## Remove do Search somente os IDs do manifesto
 ## --- Migração: backup pré-índice (docs/migration-runbook.md) ----------------
 backup: ## Backup do banco, media/data e índice do Search em backups/<UTC>/
 	@./scripts/backup.sh
+=======
+## --- Atividade #2: Feature Toggles, Contrato, E2E & Rollback ----------------
+toggles-test: ## Inspeciona estado dos Feature Toggles (Frontend SPA + Backend Gateway)
+	@python3 -m prototype.toggles.inspect_state
+
+contract-test: ## Executa a suíte de testes de contrato (OpenAPI 3.1 + Schemas HTTP)
+	@python3 prototype/tests/contract/test_contracts.py
+
+e2e-test: ## Executa a suíte de testes E2E nos fluxos críticos (OCR, Busca, Visualização e Rollback)
+	@python3 prototype/tests/e2e/test_critical_flows_e2e.py
+
+prototype-test: ## Executa todos os testes (Contrato + E2E) e gera relatórios JSON/JUnit e métricas
+	@python3 prototype/run_all_tests.py
+>>>>>>> Stashed changes
