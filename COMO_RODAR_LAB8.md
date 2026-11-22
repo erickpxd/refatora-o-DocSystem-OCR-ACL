@@ -159,3 +159,23 @@ docker logs --tail 20 paperless_capstone-search-service-1
 ```
 
 
+
+## Atividade #1 — E2E com navegador e serviços reais
+
+Execute `make browser-e2e` na raiz do repositório com Docker, Docker Compose
+e Python 3 disponíveis. O alvo compila um contêiner Playwright com Chromium
+e sobe Paperless, OCR, Search, PostgreSQL e Valkey em um projeto Compose
+temporário, com credenciais e volumes próprios.
+
+O teste faz login na interface, envia uma imagem sintética pelo widget de
+upload e aguarda a persistência do texto reconhecido. Em seguida, prepara
+uma projeção com um termo exclusivo do índice moderno, pesquisa esse termo
+na interface e abre o documento retornado. O termo exclusivo e o fallback
+desativado comprovam o uso do Search Service. Os logs da ACL confirmam o
+OCR remoto pelo mesmo ID da tarefa retornado no upload.
+
+As evidências ficam em `prototype/reports/browser/`. A pasta contém JUnit,
+eventos JSONL e tempos por etapa, o registro de sucesso do OCR e uma captura
+dos resultados exibidos. `scripts/test-browser-e2e.sh /caminho/da/pasta`
+permite escolher o destino. `make prototype-test` continua executando
+os casos de contrato e os cenários do protótipo.
