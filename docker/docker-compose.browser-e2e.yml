@@ -1,0 +1,63 @@
+# Applied after the base and modernized overlays by scripts/test-browser-e2e.sh.
+services:
+  webserver:
+    env_file: !reset []
+    ports: !reset []
+    healthcheck:
+      interval: 5s
+      start_period: 60s
+    volumes: !override
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+    environment:
+      PAPERLESS_SECRET_KEY: ${E2E_DJANGO_SECRET:?Missing isolated e2e secret}
+      PAPERLESS_ADMIN_USER: ${E2E_USER:?Missing isolated e2e user}
+      PAPERLESS_ADMIN_PASSWORD: ${E2E_PASSWORD:?Missing isolated e2e password}
+      PAPERLESS_ALLOWED_HOSTS: webserver,localhost,127.0.0.1
+      PAPERLESS_OCR_LANGUAGE: eng
+      PAPERLESS_TASK_WORKERS: "1"
+      PAPERLESS_THREADS_PER_WORKER: "1"
+      PAPERLESS_REMOTE_OCR_MODE: always
+      FLAGSMITH_ENVIRONMENT_KEY: ""
+      OCR_ACL_ENDPOINT: http://ocr-service:8001/api/v1/ocr/process
+      OCR_ACL_ENABLED: "true"
+      OCR_ACL_FALLBACK_ENABLED: "false"
+      SEARCH_ACL_ENDPOINT: http://search-service:8002/api/v1/search/query
+      SEARCH_ACL_ENABLED: "true"
+      SEARCH_ACL_FALLBACK_ON_EMPTY: "false"
+      SEARCH_ACL_FALLBACK_ENABLED: "false"
+
+  ocr-service:
+    environment:
+      OCR_SERVICE_DEFAULT_LANGUAGE: eng
+
+  search-service:
+    environment:
+      SEARCH_SERVICE_TOKEN: ""
+      SEARCH_SERVICE_READ_TOKEN: ${SEARCH_SERVICE_TOKEN:?Missing Search read token}
+      SEARCH_SERVICE_WRITE_TOKEN: ${E2E_SEARCH_WRITE_TOKEN:?Missing Search write token}
+
+  browser-e2e:
+    build:
+      context: ../prototype/tests/e2e/browser
+    image: paperless-capstone-browser-test:local
+    profiles: [browser-e2e]
+    init: true
+    shm_size: 256mb
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    environment:
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+      E2E_PAPERLESS_URL: http://webserver:8000
+      E2E_SEARCH_URL: http://search-service:8002
+      E2E_USER: ${E2E_USER:?Missing isolated e2e user}
+      E2E_PASSWORD: ${E2E_PASSWORD:?Missing isolated e2e password}
+      E2E_SEARCH_WRITE_TOKEN: ${E2E_SEARCH_WRITE_TOKEN:?Missing Search write token}
+    volumes:
+      - type: bind
+        source: ${E2E_ARTIFACTS:?Missing browser evidence directory}
+        target: /artifacts
+        bind:
+          create_host_path: false
+    networks:
+      - backend

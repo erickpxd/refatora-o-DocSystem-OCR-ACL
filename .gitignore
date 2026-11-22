@@ -42,3 +42,6 @@ backups/
 
 # Local BFF keys and identity mappings
 /bff-local/
+
+# Evidências geradas pelo teste de navegador
+/prototype/reports/browser/
