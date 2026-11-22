@@ -442,5 +442,4 @@ async def read_upload(request):
 
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("bff").setLevel(logging.INFO)
 app = create_app()

@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -103,7 +104,10 @@ def test_search_hydrates_only_authorized_documents_and_preserves_ranking(make_cl
         }
 
 
-def test_search_retries_then_falls_back_with_metrics_and_safe_logs(make_client, caplog):
+def test_search_retries_then_falls_back_with_metrics_and_safe_logs(
+    make_client, caplog, monkeypatch
+):
+    monkeypatch.setattr(logging.getLogger("bff"), "propagate", True)
     client, headers = make_client
     calls = []
 

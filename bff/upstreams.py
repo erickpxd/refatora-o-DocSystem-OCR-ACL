@@ -15,6 +15,9 @@ from prometheus_client import CollectorRegistry, Counter, Histogram
 from bff.security import ApiError
 
 LOGGER = logging.getLogger("bff")
+LOGGER.setLevel(logging.INFO)
+LOGGER.addHandler(logging.StreamHandler())
+LOGGER.propagate = False
 TRANSIENT = {502, 503, 504}
 TRACE = re.compile(r"00-([a-f0-9]{32})-([a-f0-9]{16})-([a-f0-9]{2})")
 
