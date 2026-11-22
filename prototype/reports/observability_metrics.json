@@ -1,0 +1,309 @@
+{
+  "generated_at": "2026-11-21T01:47:29.330+00:00",
+  "overall": {
+    "total_requests": 32,
+    "success_count": 31,
+    "error_count": 1,
+    "recovered_fallback_count": 1,
+    "error_rate_pct": 3.12,
+    "latency_ms": {
+      "min": 0.16,
+      "p50": 6.13,
+      "p95": 15.09,
+      "p99": 31.15,
+      "avg": 8.99,
+      "max": 38.35
+    }
+  },
+  "by_operation_and_flow": {
+    "ocr.process [fallback-legacy]": {
+      "total_requests": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "recovered_fallback_count": 1,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 38.35,
+        "p50": 38.35,
+        "p95": 38.35,
+        "p99": 38.35,
+        "avg": 38.35,
+        "max": 38.35
+      }
+    },
+    "ocr.process [legacy]": {
+      "total_requests": 3,
+      "success_count": 3,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 11.29,
+        "p50": 11.3,
+        "p95": 11.31,
+        "p99": 11.31,
+        "avg": 11.3,
+        "max": 11.31
+      }
+    },
+    "ocr.process [modern]": {
+      "total_requests": 8,
+      "success_count": 7,
+      "error_count": 1,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 12.5,
+      "latency_ms": {
+        "min": 0.16,
+        "p50": 14.93,
+        "p95": 15.1,
+        "p99": 15.11,
+        "avg": 13.12,
+        "max": 15.11
+      }
+    },
+    "search.index [modern]": {
+      "total_requests": 11,
+      "success_count": 11,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 5.99,
+        "p50": 6.07,
+        "p95": 6.36,
+        "p99": 6.44,
+        "avg": 6.11,
+        "max": 6.46
+      }
+    },
+    "search.query [legacy]": {
+      "total_requests": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 6.25,
+        "p50": 6.25,
+        "p95": 6.25,
+        "p99": 6.25,
+        "avg": 6.25,
+        "max": 6.25
+      }
+    },
+    "search.query [modern]": {
+      "total_requests": 4,
+      "success_count": 4,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 4.1,
+        "p50": 4.22,
+        "p95": 4.39,
+        "p99": 4.41,
+        "avg": 4.24,
+        "max": 4.41
+      }
+    },
+    "search.reconcile [modern]": {
+      "total_requests": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 8.57,
+        "p50": 8.57,
+        "p95": 8.57,
+        "p99": 8.57,
+        "avg": 8.57,
+        "max": 8.57
+      }
+    },
+    "view.document [legacy]": {
+      "total_requests": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 5.0,
+        "p50": 5.0,
+        "p95": 5.0,
+        "p99": 5.0,
+        "avg": 5.0,
+        "max": 5.0
+      }
+    },
+    "view.document [modern]": {
+      "total_requests": 2,
+      "success_count": 2,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 3.18,
+        "p50": 3.19,
+        "p95": 3.19,
+        "p99": 3.19,
+        "avg": 3.19,
+        "max": 3.19
+      }
+    }
+  },
+  "by_phase_and_flow": {
+    "degraded_fault::fallback-legacy": {
+      "total_requests": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "recovered_fallback_count": 1,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 38.35,
+        "p50": 38.35,
+        "p95": 38.35,
+        "p99": 38.35,
+        "avg": 38.35,
+        "max": 38.35
+      }
+    },
+    "degraded_fault::modern": {
+      "total_requests": 5,
+      "success_count": 4,
+      "error_count": 1,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 20.0,
+      "latency_ms": {
+        "min": 0.16,
+        "p50": 4.26,
+        "p95": 13.16,
+        "p99": 14.58,
+        "avg": 5.72,
+        "max": 14.93
+      }
+    },
+    "modern_active::modern": {
+      "total_requests": 12,
+      "success_count": 12,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 3.19,
+        "p50": 6.3,
+        "p95": 15.0,
+        "p99": 15.06,
+        "avg": 9.41,
+        "max": 15.07
+      }
+    },
+    "recovery::modern": {
+      "total_requests": 6,
+      "success_count": 6,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 4.18,
+        "p50": 6.04,
+        "p95": 13.47,
+        "p99": 14.78,
+        "avg": 7.39,
+        "max": 15.11
+      }
+    },
+    "rollback_legacy::legacy": {
+      "total_requests": 5,
+      "success_count": 5,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 5.0,
+        "p50": 11.29,
+        "p95": 11.31,
+        "p99": 11.31,
+        "avg": 9.03,
+        "max": 11.31
+      }
+    },
+    "rollback_legacy::modern": {
+      "total_requests": 3,
+      "success_count": 3,
+      "error_count": 0,
+      "recovered_fallback_count": 0,
+      "error_rate_pct": 0.0,
+      "latency_ms": {
+        "min": 5.99,
+        "p50": 6.05,
+        "p95": 6.24,
+        "p99": 6.26,
+        "avg": 6.1,
+        "max": 6.26
+      }
+    }
+  },
+  "flag_audit_history": [
+    {
+      "timestamp": "2026-11-21T01:47:29.317+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_ocr_microservice",
+      "previous_state": true,
+      "new_state": false,
+      "previous_flow": "modern",
+      "new_flow": "legacy",
+      "reason": "rollback_rehearsal_high_latency_alert"
+    },
+    {
+      "timestamp": "2026-11-21T01:47:29.317+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_search_microservice",
+      "previous_state": true,
+      "new_state": false,
+      "previous_flow": "modern",
+      "new_flow": "legacy",
+      "reason": "rollback_rehearsal_index_lag_alert"
+    },
+    {
+      "timestamp": "2026-11-21T01:47:29.317+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_view_microservice",
+      "previous_state": true,
+      "new_state": false,
+      "previous_flow": "modern",
+      "new_flow": "legacy",
+      "reason": "rollback_rehearsal_ui_consistency"
+    },
+    {
+      "timestamp": "2026-11-21T01:47:29.329+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_ocr_microservice",
+      "previous_state": false,
+      "new_state": true,
+      "previous_flow": "legacy",
+      "new_flow": "modern",
+      "reason": "post_rollback_recovery"
+    },
+    {
+      "timestamp": "2026-11-21T01:47:29.329+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_search_microservice",
+      "previous_state": false,
+      "new_state": true,
+      "previous_flow": "legacy",
+      "new_flow": "modern",
+      "reason": "post_rollback_recovery"
+    },
+    {
+      "timestamp": "2026-11-21T01:47:29.329+00:00",
+      "event": "feature_flag.toggled",
+      "flag_key": "ff_view_microservice",
+      "previous_state": false,
+      "new_state": true,
+      "previous_flow": "legacy",
+      "new_flow": "modern",
+      "reason": "post_rollback_recovery"
+    }
+  ]
+}
