@@ -39,3 +39,6 @@ junit.xml
 migration/*.jsonl
 !migration/.gitkeep
 backups/
+
+# Local BFF keys and identity mappings
+/bff-local/

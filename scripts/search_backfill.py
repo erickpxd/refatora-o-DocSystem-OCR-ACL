@@ -20,6 +20,13 @@ from pathlib import Path
 from typing import Any
 
 
+class ApiResponseError(RuntimeError):
+    def __init__(self, message: str, *, status: int, code: str | None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
 class ApiClient:
     def __init__(self, base_url: str, token: str, auth_scheme: str) -> None:
         self.base_url = base_url.rstrip("/")
@@ -52,8 +59,15 @@ class ApiClient:
         except urllib.error.HTTPError as exc:
             raw = exc.read()
             detail = raw.decode(errors="replace")
-            raise RuntimeError(
-                f"{method} {url} retornou HTTP {exc.code}: {detail}"
+            try:
+                error = json.loads(detail)
+            except ValueError:
+                error = None
+            code = error.get("code") if isinstance(error, dict) else None
+            raise ApiResponseError(
+                f"{method} {url} retornou HTTP {exc.code}: {detail}",
+                status=exc.code,
+                code=code,
             ) from exc
 
 
@@ -158,6 +172,9 @@ def run_rollback(search_client: ApiClient, manifest: Path) -> dict[str, int]:
             if status != 204:
                 raise RuntimeError(f"Exclusão retornou HTTP {status}.")
             counts["removed"] += 1
+        except ApiResponseError as exc:
+            if (exc.status, exc.code) != (404, "document_not_found"):
+                counts["failed"] += 1
         except RuntimeError:
             counts["failed"] += 1
     return counts

@@ -27,6 +27,7 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Any
 
+from paperless_search_acl.middleware import force_legacy_search
 from paperless_search_acl.routing import SearchRouter, get_default_router
 
 ORIGINAL_ATTR = "_search_acl_orig_"
@@ -83,6 +84,16 @@ def install_search_routing(
         mode = (
             search_mode if search_mode is not None else _resolve_default_search_mode()
         )
+        if force_legacy_search.get():
+            return original_search_ids(
+                self,
+                query,
+                user,
+                sort_field=sort_field,
+                sort_reverse=sort_reverse,
+                search_mode=mode,
+                limit=limit,
+            )
         return router.route_search_ids(
             query=query,
             search_mode=mode,
@@ -111,6 +122,10 @@ def install_search_routing(
         mode = (
             search_mode if search_mode is not None else _resolve_default_search_mode()
         )
+        if force_legacy_search.get():
+            return original_highlight_hits(
+                self, query, doc_ids, search_mode=mode, rank_start=rank_start
+            )
         return router.route_highlight_hits(
             query=query,
             doc_ids=list(doc_ids),

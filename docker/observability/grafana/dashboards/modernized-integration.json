@@ -875,12 +875,12 @@
     {
       "id": 19,
       "type": "logs",
-      "title": "Linhas com o identificador $trace_id (monólito, OCR e Search Service)",
+      "title": "Linhas com o identificador $trace_id (BFF, monólito, OCR e Search)",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
-      "description": "Cole o trace_id (busca: 32 hexadecimais; OCR: UUID com hífens). Abre as linhas das três origens que o mencionam. A trace no Jaeger: http://127.0.0.1:16686/trace/<trace_id sem hífens>.",
+      "description": "Cole o trace_id (busca: 32 hexadecimais; OCR: UUID com hífens). Abre as linhas dos componentes que o mencionam. A trace no Jaeger: http://127.0.0.1:16686/trace/<trace_id sem hífens>.",
       "gridPos": {
         "h": 12,
         "w": 24,
@@ -894,7 +894,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{compose_service=~\"webserver|search-service|ocr-service\"} |= \"$trace_id\"",
+          "expr": "{compose_service=~\"bff|webserver|search-service|ocr-service\"} |= \"$trace_id\"",
           "queryType": "range"
         }
       ],
@@ -927,7 +927,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service=~\"paperless-(ocr|search)-acl|search-service\",level=~\"WARNING|ERROR\"}",
+          "expr": "{service=~\"paperless-(ocr|search)-acl|search-service|paperless-bff\",level=~\"WARNING|ERROR\"}",
           "queryType": "range"
         }
       ],
@@ -936,6 +936,79 @@
         "wrapLogMessage": true,
         "sortOrder": "Descending",
         "enableLogDetails": true
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "BFF: latência p95 por upstream",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 70
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, upstream) (rate(bff_upstream_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{upstream}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "BFF: erros e fallbacks por minuto",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 70
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "60 * sum by (upstream) (rate(bff_upstream_errors_total[5m]))",
+          "legendFormat": "{{upstream}} (erros)"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "60 * sum(rate(bff_search_fallback_total[5m]))",
+          "legendFormat": "Search (fallbacks)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
       }
     }
   ]

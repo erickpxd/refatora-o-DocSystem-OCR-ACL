@@ -192,11 +192,14 @@ def test_the_prometheus_files_scrape_the_service_and_the_log_derived_metrics() -
     config = yaml.safe_load((OBS / "prometheus.yml").read_text("utf-8"))
 
     jobs = {job["job_name"]: job for job in config["scrape_configs"]}
-    assert set(jobs) == {"search-service", "acl-logs"}
+    assert set(jobs) == {"search-service", "acl-logs", "paperless-bff"}
     assert jobs["search-service"]["static_configs"][0]["targets"] == [
         "search-service:8002"
     ]
     assert jobs["acl-logs"]["static_configs"][0]["targets"] == ["alloy:12345"]
+    assert jobs["paperless-bff"]["dns_sd_configs"] == [
+        {"names": ["bff"], "type": "A", "port": 8003}
+    ]
 
 
 def _alert_rules() -> list[dict]:

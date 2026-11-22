@@ -82,6 +82,16 @@ test:
   script:
     - ./poc/scripts/test-poc.sh
 
+test-bff:
+  stage: test
+  image: python:3.12
+  cache:
+    paths:
+      - .cache/pip
+  script:
+    - pip install --quiet --requirement bff/requirements-test.txt
+    - python -m pytest -q bff/tests
+
 compose:
   stage: test
   image: docker:cli
@@ -102,4 +112,8 @@ compose:
       config --quiet
     - docker compose --env-file .env
       -f docker/docker-compose.yml -f poc/docker-compose.poc.yml
+      config --quiet
+    - SEARCH_SERVICE_READ_TOKEN=example-only docker compose --env-file .env
+      -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      -f docker/docker-compose.bff.yml -f docker/docker-compose.observability.yml
       config --quiet

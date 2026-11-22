@@ -1,0 +1,538 @@
+openapi: 3.1.0
+info:
+  title: Paperless Capstone BFF
+  version: 0.1.0
+  description: Contrato da implementação da Semana 7. Os endereços OAuth2 são ilustrativos e devem ser
+    substituídos pela configuração do provedor autorizado.
+x-upstream-contracts:
+  paperless:
+    repository: https://github.com/paperless-ngx/paperless-ngx/tree/v3.2.1
+    schemaEndpoint: /api/schema/
+    operations:
+    - GET /api/documents/
+    - GET /api/documents/{id}/
+    - POST /api/documents/post_document/
+  search:
+    openapi: https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-search-service/-/blob/4a02ac4/openapi.yaml
+    operations:
+    - GET /api/v1/search/query
+    - GET /health
+  ocr:
+    openapi: https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/paperless-ocr-service/-/blob/845c8cd/openapi.yaml
+    operations:
+    - POST /api/v1/ocr/process
+    - GET /api/v1/ocr/health
+    caller: ACL de OCR no worker Paperless, após aceitar o upload
+paths:
+  /bff/search:
+    get:
+      operationId: searchDocuments
+      summary: Busca documentos visíveis ao usuário
+      description: Consulta o Search por IDs ranqueados e hidrata somente itens autorizados pelo Paperless.
+        Retorna até limit itens autorizados entre os candidatos examinados, com inspeção limitada a 100
+        candidatos e sem total upstream. Timeout, falha de conexão, 429/500/502/503/504 ou resposta inválida
+        do Search acionam busca diretamente no índice legado com a identidade do usuário. Falhas de credencial
+        upstream retornam 502 e geram alerta. Um 200 sem resultados é válido.
+      security:
+      - oauth2:
+        - bff:search:read
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - name: q
+        in: query
+        required: true
+        description: Consulta textual não vazia após trim, com até 32 termos distintos.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 512
+      - name: limit
+        in: query
+        required: false
+        description: Máximo de documentos autorizados.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: Busca moderna ou em modo degradado.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /bff/documents/{id}:
+    get:
+      operationId: getDocument
+      summary: Lê metadados de um documento autorizado
+      description: Lê o documento pela API do Paperless com o principal do usuário. text_available indica
+        se há texto persistido; a leitura não dispara OCR. Ausência ou falta de acesso ao objeto resulta
+        em 404.
+      security:
+      - oauth2:
+        - bff:documents:read
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - name: id
+        in: path
+        required: true
+        description: Identificador do Paperless.
+        schema: &id003
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Metadados e disponibilidade de texto.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /bff/upload:
+    post:
+      operationId: uploadDocument
+      summary: Aceita um documento para ingestão assíncrona
+      description: Valida a permissão do usuário, encaminha o multipart ao Paperless e devolve o ID de
+        tarefa aceito. O worker executa OCR via ACL. A integração persiste o recibo por (usuário, chave)
+        e hash do conteúdo e dos campos normalizados. Uma repetição idêntica devolve o 202 original se
+        houver recibo. Chave em processamento ou conteúdo diferente retorna 409. Com aceitação indeterminada,
+        retorna 503 e bloqueia reenvios com a mesma chave até reconciliação operacional. Não há retry
+        automático de POST.
+      security:
+      - oauth2:
+        - bff:documents:write
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Chave estável por tentativa lógica.
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._-]+$
+      responses:
+        '202':
+          description: Ingestão aceita; o processamento segue em segundo plano.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '411':
+          $ref: '#/components/responses/LengthRequired'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - document
+              properties:
+                document:
+                  type: string
+                  format: binary
+                  description: PDF, PNG, JPEG ou TIFF de até 25 MiB.
+                title:
+                  type: string
+                  maxLength: 128
+              additionalProperties: false
+            encoding:
+              document:
+                contentType: application/pdf, image/png, image/jpeg, image/tiff
+  /healthz:
+    get:
+      operationId: liveness
+      summary: Verifica o processo do BFF
+      description: Checagem local e independente de upstreams.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      responses:
+        '200':
+          description: Processo vivo.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Live'
+  /readyz:
+    get:
+      operationId: readiness
+      summary: Verifica se o BFF pode receber tráfego
+      description: Paperless, capacidade de validar tokens e armazenamento de recibos são críticos. Search
+        ou OCR indisponível mantém 200 em modo degradado se a rota legada estiver disponível. As sondas
+        são acessíveis apenas pela rede operacional.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      responses:
+        '200':
+          description: BFF pronto.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: Authorization Code com PKCE. O BFF aceita access JWT emitido para sua própria audiência.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://id.example.com/oauth2/authorize
+          tokenUrl: https://id.example.com/oauth2/token
+          scopes:
+            bff:search:read: Buscar documentos visíveis
+            bff:documents:read: Ler detalhes de documentos visíveis
+            bff:documents:write: Enviar documentos
+  headers:
+    RequestID:
+      description: ID estável de correlação da solicitação.
+      required: true
+      schema: &id001
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: ^[A-Za-z0-9._-]+$
+  parameters:
+    RequestID:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Identificador de correlação. O BFF gera um identificador quando ausente.
+      schema: *id001
+  responses:
+    BadRequest:
+      description: Entrada inválida, inclusive consulta fora dos limites.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Token ausente, inválido ou expirado.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        WWW-Authenticate:
+          description: Desafio Bearer ao cliente.
+          schema: &id002
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Escopo ou permissão da operação insuficiente.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        WWW-Authenticate:
+          description: Desafio Bearer ao cliente.
+          schema: *id002
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Documento ausente ou inacessível ao usuário.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Chave idempotente em processamento ou reaproveitada com outro conteúdo.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Tempo em segundos quando a nova tentativa é aplicável.
+          schema: *id003
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    LengthRequired:
+      description: Envie Content-Length para o corpo multipart.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: Arquivo acima de 25 MiB.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMedia:
+      description: Arquivo fora dos tipos aceitos.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadGateway:
+      description: Resposta upstream inválida ou falha de integração sem alternativa segura.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Dependência indispensável indisponível ou recepção do upload ainda indeterminada.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Tempo em segundos quando a nova tentativa é aplicável.
+          schema: *id003
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GatewayTimeout:
+      description: Prazo total excedido.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    DocumentSummary:
+      type: object
+      required:
+      - id
+      - title
+      properties:
+        id: *id003
+        title: *id002
+      additionalProperties: false
+    DocumentDetails:
+      type: object
+      required:
+      - id
+      - title
+      - text_available
+      properties:
+        id: *id003
+        title: *id002
+        text_available:
+          type: boolean
+      additionalProperties: false
+    SearchResult:
+      type: object
+      required:
+      - items
+      - source
+      - degraded
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/DocumentSummary'
+        source:
+          type: string
+          enum:
+          - search
+          - legacy
+        degraded:
+          type: boolean
+      additionalProperties: false
+      oneOf:
+      - properties:
+          source:
+            const: search
+          degraded:
+            const: false
+      - properties:
+          source:
+            const: legacy
+          degraded:
+            const: true
+    UploadReceipt:
+      type: object
+      required:
+      - task_id
+      - status
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: queued
+      additionalProperties: false
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      - request_id
+      properties:
+        code: *id002
+        message: *id002
+        request_id: *id001
+      additionalProperties: false
+    Live:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: ok
+      additionalProperties: false
+    Ready:
+      type: object
+      required:
+      - status
+      - degraded
+      properties:
+        status:
+          type: string
+          const: ready
+        degraded:
+          type: boolean
+      additionalProperties: false
