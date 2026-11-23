@@ -25,6 +25,9 @@ from ocr_service.engine import OcrEngine
 from ocr_service.limits import BodyLimitMiddleware
 from ocr_service.logging import setup_logging
 from ocr_service.openapi import build_openapi
+from ocr_service.ratelimit import IPRateLimitMiddleware
+from ocr_service.ratelimit import RateLimitConfig
+from ocr_service.ratelimit import TokenRateLimitMiddleware
 from ocr_service.schemas import CONTRACT_VERSION
 from ocr_service.schemas import ErrorEnvelope
 from ocr_service.schemas import HealthResponse
@@ -40,6 +43,16 @@ SUPPORTED_MIME_TYPES = {
 
 settings = Settings.from_env()
 logger = setup_logging(settings.log_level)
+if settings.rate_limit_enabled:
+    logger.info(
+        "rate limit: %d/%ds per token, %d/%ds per IP (per worker process)",
+        settings.rate_limit_token_requests,
+        settings.rate_limit_window_seconds,
+        settings.rate_limit_ip_requests,
+        settings.rate_limit_window_seconds,
+    )
+else:
+    logger.warning("rate limit: disabled (OCR_RATE_LIMIT_ENABLED=false)")
 if settings.api_tokens:
     logger.info("auth: %d service token(s) accepted", len(settings.api_tokens))
 else:
@@ -61,9 +74,13 @@ app = FastAPI(
     ),
 )
 
-# Added first = inner: authentication runs first, then the body cap, then the route.
+# Added first = inner. Request path: per-IP limit (counts anonymous floods and token
+# guessing) -> authentication -> per-token limit -> body cap -> route.
+rate_limit = RateLimitConfig.from_settings(settings)
 app.add_middleware(BodyLimitMiddleware, max_upload_bytes=settings.max_upload_bytes)
+app.add_middleware(TokenRateLimitMiddleware, config=rate_limit)
 app.add_middleware(AuthMiddleware, settings=settings)
+app.add_middleware(IPRateLimitMiddleware, config=rate_limit)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 
