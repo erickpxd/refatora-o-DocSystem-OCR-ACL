@@ -64,11 +64,22 @@ ERROR_CODES: dict[str, dict[str, str]] = {
     "401": {"unauthorized": "Bearer token missing or invalid."},
     "413": {"payload_too_large": "Document above the upload limit."},
     "415": {"unsupported_mime_type": "MIME type is not PDF, PNG, JPEG or TIFF."},
-    "422": {"invalid_options": "The `options` part is not a valid OcrOptions JSON."},
+    "422": {
+        "invalid_options": "The `options` part is not a valid OcrOptions JSON.",
+        "too_many_pages": (
+            "PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). "
+            "Deterministic: `retryable` is false."
+        ),
+        "invalid_document": (
+            "The document cannot be read: corrupt or truncated image or PDF, "
+            "encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false."
+        ),
+    },
     "500": {
         "engine_error": (
-            "OCR engine failure (includes a PDF above the page limit). "
-            "Real service only; `retryable` is true."
+            "Infrastructure or engine failure (for example a Tesseract timeout or a "
+            "missing binary), never a problem of the document itself. Real service "
+            "only; `retryable` is true."
         ),
     },
     "503": {"service_misconfigured": "The service token is not configured on the server."},
@@ -79,7 +90,7 @@ ERROR_SUMMARY = {
     "401": "Not authenticated.",
     "413": "Document too large.",
     "415": "Unsupported document type.",
-    "422": "Invalid options.",
+    "422": "Invalid options or a document the service cannot process.",
     "500": "Internal OCR engine failure.",
     "503": "Service misconfigured.",
 }

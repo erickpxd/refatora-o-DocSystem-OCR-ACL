@@ -137,8 +137,10 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '422':
           description: |-
-            Invalid options. Codes:
+            Invalid options or a document the service cannot process. Codes:
             - `invalid_options`: The `options` part is not a valid OcrOptions JSON.
+            - `too_many_pages`: PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
+            - `invalid_document`: The document cannot be read: corrupt or truncated image or PDF, encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false.
           content:
             application/problem+json:
               schema:
@@ -149,7 +151,7 @@ paths:
         '500':
           description: |-
             Internal OCR engine failure. Codes:
-            - `engine_error`: OCR engine failure (includes a PDF above the page limit). Real service only; `retryable` is true.
+            - `engine_error`: Infrastructure or engine failure (for example a Tesseract timeout or a missing binary), never a problem of the document itself. Real service only; `retryable` is true.
           content:
             application/problem+json:
               schema:
@@ -256,8 +258,10 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '422':
           description: |-
-            Invalid options. Codes:
+            Invalid options or a document the service cannot process. Codes:
             - `invalid_options`: The `options` part is not a valid OcrOptions JSON.
+            - `too_many_pages`: PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
+            - `invalid_document`: The document cannot be read: corrupt or truncated image or PDF, encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false.
           content:
             application/problem+json:
               schema:
@@ -268,7 +272,7 @@ paths:
         '500':
           description: |-
             Internal OCR engine failure. Codes:
-            - `engine_error`: OCR engine failure (includes a PDF above the page limit). Real service only; `retryable` is true.
+            - `engine_error`: Infrastructure or engine failure (for example a Tesseract timeout or a missing binary), never a problem of the document itself. Real service only; `retryable` is true.
           content:
             application/problem+json:
               schema:
