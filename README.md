@@ -50,6 +50,17 @@ cd ../capstone-paperless-ngx
 make modernized-up && make e2e-ocr-evidence
 ```
 
+## Security
+
+Service-to-service authentication extends the monolith's shared-secret model (no
+IAM redesign, see [ADR 0001](docs/adr/0001-service-authentication.md)): a Bearer
+secret in `OCR_SERVICE_TOKEN`, constant-time comparison, fail closed (`503`
+when unset). `401` carries the RFC 6750 `WWW-Authenticate` challenge, every
+authentication failure and misconfiguration is written to the audit log
+(`audit.auth_denied`; never the secret), and the secret can be rotated with no
+downtime by listing `old,new` during the window. Runbook, audit fields and the
+redaction policy: [`docs/token-rotation.md`](docs/token-rotation.md).
+
 ## API contract (OpenAPI)
 
 The FastAPI app is the **single source of truth** for the OCR contract. Routes,

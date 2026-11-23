@@ -119,6 +119,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            WWW-Authenticate:
+              description: 'RFC 6750 challenge: `Bearer realm="ocr-service"`, plus `error="invalid_token"`
+                when a credential was sent but is not accepted.'
+              schema:
+                type: string
         '413':
           description: |-
             Document too large. Codes:
@@ -159,7 +165,7 @@ paths:
         '503':
           description: |-
             Service misconfigured. Codes:
-            - `service_misconfigured`: The service token is not configured on the server.
+            - `service_misconfigured`: The service token is not configured on the server (no `WWW-Authenticate`: other credentials cannot help).
           content:
             application/problem+json:
               schema:
@@ -240,6 +246,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            WWW-Authenticate:
+              description: 'RFC 6750 challenge: `Bearer realm="ocr-service"`, plus `error="invalid_token"`
+                when a credential was sent but is not accepted.'
+              schema:
+                type: string
         '413':
           description: |-
             Document too large. Codes:
@@ -280,7 +292,7 @@ paths:
         '503':
           description: |-
             Service misconfigured. Codes:
-            - `service_misconfigured`: The service token is not configured on the server.
+            - `service_misconfigured`: The service token is not configured on the server (no `WWW-Authenticate`: other credentials cannot help).
           content:
             application/problem+json:
               schema:
@@ -609,3 +621,6 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
+      description: 'Shared service secret, sent as `Authorization: Bearer <token>`. `OCR_SERVICE_TOKEN`
+        may list several secrets (comma-separated) during a rotation; every listed one is
+        accepted. Health, `/docs` and `/openapi.json` need no credential.'

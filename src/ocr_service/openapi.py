@@ -82,7 +82,12 @@ ERROR_CODES: dict[str, dict[str, str]] = {
             "only; `retryable` is true."
         ),
     },
-    "503": {"service_misconfigured": "The service token is not configured on the server."},
+    "503": {
+        "service_misconfigured": (
+            "The service token is not configured on the server (no "
+            "`WWW-Authenticate`: other credentials cannot help)."
+        ),
+    },
 }
 
 ERROR_SUMMARY = {
@@ -146,10 +151,21 @@ def _error_response(status: str) -> dict[str, Any]:
         content["application/json"] = {
             "schema": {"$ref": "#/components/schemas/HTTPValidationError"},
         }
-    return {
+    response: dict[str, Any] = {
         "description": f"{ERROR_SUMMARY[status]} Codes:\n{codes}",
         "content": content,
     }
+    if status == "401":
+        response["headers"] = {
+            "WWW-Authenticate": {
+                "description": (
+                    'RFC 6750 challenge: `Bearer realm="ocr-service"`, plus '
+                    '`error="invalid_token"` when a credential was sent but is not accepted.'
+                ),
+                "schema": {"type": "string"},
+            },
+        }
+    return response
 
 
 def _process_operation(operation: dict[str, Any], path: str) -> None:
@@ -248,6 +264,12 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
     )
     schemas["OcrOptions"] = options
     schemas.update(copy.deepcopy(VALIDATION_ERROR_SCHEMAS))
+    schema["components"]["securitySchemes"]["bearerAuth"]["description"] = (
+        "Shared service secret, sent as `Authorization: Bearer <token>`. "
+        "`OCR_SERVICE_TOKEN` may list several secrets (comma-separated) during a "
+        "rotation; every listed one is accepted. Health, `/docs` and `/openapi.json` "
+        "need no credential."
+    )
     for name, optional in ALWAYS_SENT.items():
         schemas[name]["required"] = [
             field for field in schemas[name]["properties"] if field not in optional

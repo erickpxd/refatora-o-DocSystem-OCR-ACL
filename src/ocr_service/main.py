@@ -39,6 +39,10 @@ SUPPORTED_MIME_TYPES = {
 
 settings = Settings.from_env()
 logger = setup_logging(settings.log_level)
+if settings.api_tokens:
+    logger.info("auth: %d service token(s) accepted", len(settings.api_tokens))
+else:
+    logger.error("auth: OCR_SERVICE_TOKEN is not set; every protected request will get 503")
 engine = OcrEngine(
     timeout_seconds=settings.tesseract_timeout_seconds,
     max_pages=settings.max_pages,
