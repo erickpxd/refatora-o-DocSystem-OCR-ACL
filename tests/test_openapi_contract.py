@@ -174,6 +174,7 @@ def test_429_documents_retry_after_and_the_ratelimit_headers(path: str) -> None:
         "RateLimit-Limit",
         "RateLimit-Remaining",
         "RateLimit-Reset",
+        "X-Request-ID",
     }
     assert response["headers"]["Retry-After"]["schema"]["minimum"] == 1
     assert "application/problem+json" in response["content"]
@@ -187,7 +188,27 @@ def test_401_documents_the_rfc_6750_challenge_and_503_has_none(path: str) -> Non
     header = responses["401"]["headers"]["WWW-Authenticate"]
     assert header["schema"] == {"type": "string"}
     assert "invalid_token" in header["description"]
-    assert "headers" not in responses["503"]
+    assert set(responses["503"]["headers"]) == {"X-Request-ID"}  # and no challenge
+    assert set(responses["401"]["headers"]) == {"WWW-Authenticate", "X-Request-ID"}
+
+
+@pytest.mark.parametrize("path", PROCESS_PATHS)
+def test_every_process_response_documents_the_request_id_header(path: str) -> None:
+    operation = _static()["paths"][path]["post"]
+
+    for status, response in operation["responses"].items():
+        header = response["headers"]["X-Request-ID"]
+        assert header["schema"] == {"type": "string", "minLength": 1, "maxLength": 128}, status
+        assert "UUID4" in header["description"]
+    parameter = next(p for p in operation["parameters"] if p["name"] == "X-Request-ID")
+    assert "minted" in parameter["description"]
+
+
+@pytest.mark.parametrize("path", ["/health", "/api/v1/ocr/health"])
+def test_health_documents_the_request_id_header(path: str) -> None:
+    response = _static()["paths"][path]["get"]["responses"]["200"]
+
+    assert set(response["headers"]) == {"X-Request-ID"}
 
 
 @pytest.mark.parametrize("path", PROCESS_PATHS)
