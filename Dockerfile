@@ -35,7 +35,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-eng \
     tesseract-ocr-osd \
     poppler-utils \
-    ghostscript \
     libjpeg62-turbo \
     zlib1g \
     curl \
