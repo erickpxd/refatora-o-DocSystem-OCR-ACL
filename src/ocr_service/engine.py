@@ -6,9 +6,16 @@ import base64
 import hashlib
 import io
 import logging
+from collections.abc import Iterator
+from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pytesseract
+from opentelemetry.trace import Span
+from opentelemetry.trace import Status
+from opentelemetry.trace import StatusCode
+from opentelemetry.util.types import AttributeValue
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFPageCountError
 from pdf2image.exceptions import PDFSyntaxError
@@ -20,6 +27,7 @@ from pypdf import PdfWriter
 from ocr_service.schemas import BinaryArtifact
 from ocr_service.schemas import OcrMetadata
 from ocr_service.schemas import OcrPageMetadata
+from ocr_service.tracing import tracer
 
 logger = logging.getLogger("ocr_service")
 
@@ -48,6 +56,30 @@ class ProcessingResult:
     archive: BinaryArtifact | None
     metadata: OcrMetadata
     warnings: list[str]
+
+
+@contextmanager
+def _step(name: str, attributes: Mapping[str, AttributeValue]) -> Iterator[Span]:
+    """A child span of the current one.
+
+    A rejected document is the caller's problem, so it only gets ``ocr.error_code``;
+    any other exception is recorded and marks the span as failed.
+    """
+    with tracer.start_as_current_span(
+        name,
+        attributes=attributes,
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        try:
+            yield span
+        except DocumentRejectedError as exc:
+            span.set_attribute("ocr.error_code", exc.code)
+            raise
+        except Exception as exc:
+            span.record_exception(exc)
+            span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
+            raise
 
 
 class OcrEngine:
@@ -84,15 +116,42 @@ class OcrEngine:
         language: str = "por",
         produce_archive: bool = True,
     ) -> ProcessingResult:
-        warnings: list[str] = []
-        clean_lang = self._validate_language(language, warnings)
+        with tracer.start_as_current_span(
+            "ocr.engine.process",
+            attributes={"ocr.mime_type": mime_type, "ocr.produce_archive": produce_archive},
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            try:
+                warnings: list[str] = []
+                clean_lang = self._validate_language(language, warnings)
+                span.set_attribute("ocr.language", clean_lang)
 
-        if mime_type == "application/pdf":
-            return self._process_pdf(content, clean_lang, produce_archive, warnings)
-        elif mime_type.startswith("image/"):
-            return self._process_image(content, mime_type, clean_lang, produce_archive, warnings)
-        else:
-            raise ValueError(f"MIME type não suportado: {mime_type}")
+                if mime_type == "application/pdf":
+                    result = self._process_pdf(content, clean_lang, produce_archive, warnings)
+                elif mime_type.startswith("image/"):
+                    result = self._process_image(
+                        content, mime_type, clean_lang, produce_archive, warnings
+                    )
+                else:
+                    raise ValueError(f"MIME type não suportado: {mime_type}")
+            except DocumentRejectedError as exc:
+                # The caller's document, not a fault of the service: no error status.
+                span.set_attribute("ocr.outcome", "rejected")
+                span.set_attribute("ocr.error_code", exc.code)
+                raise
+            except Exception as exc:
+                span.set_attribute("ocr.outcome", "failed")
+                span.set_attribute("ocr.error_code", "engine_error")
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
+                raise
+            span.set_attribute("ocr.outcome", "succeeded")
+            span.set_attribute("ocr.page_count", result.page_count)
+            span.set_attribute("ocr.warning_count", len(result.warnings))
+            if result.metadata.mean_confidence is not None:
+                span.set_attribute("ocr.mean_confidence", result.metadata.mean_confidence)
+            return result
 
     def _validate_language(self, language: str, warnings: list[str]) -> str:
         try:
@@ -117,19 +176,22 @@ class OcrEngine:
         produce_archive: bool,
         warnings: list[str],
     ) -> ProcessingResult:
-        try:
-            img = Image.open(io.BytesIO(content))
-            img.load()  # decode now, so a corrupt image is rejected here
-        except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
-            raise DocumentRejectedError(
-                INVALID_DOCUMENT, f"Imagem ilegível ou corrompida: {exc}"
-            ) from exc
-        ocr_data = pytesseract.image_to_data(
-            img,
-            lang=language,
-            output_type=pytesseract.Output.DICT,
-            timeout=self._timeout_seconds,
-        )
+        with _step("ocr.parse", {"ocr.mime_type": mime_type}) as parse:
+            try:
+                img = Image.open(io.BytesIO(content))
+                img.load()  # decode now, so a corrupt image is rejected here
+            except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+                raise DocumentRejectedError(
+                    INVALID_DOCUMENT, f"Imagem ilegível ou corrompida: {exc}"
+                ) from exc
+            parse.set_attribute("ocr.page_count", 1)
+        with _step("ocr.tesseract", {"ocr.page": 1, "ocr.language": language}):
+            ocr_data = pytesseract.image_to_data(
+                img,
+                lang=language,
+                output_type=pytesseract.Output.DICT,
+                timeout=self._timeout_seconds,
+            )
 
         text_pieces: list[str] = []
         confidences: list[float] = []
@@ -159,18 +221,19 @@ class OcrEngine:
         archive_artifact = None
         if produce_archive:
             try:
-                pdf_bytes = pytesseract.image_to_pdf_or_hocr(
-                    img,
-                    lang=language,
-                    extension="pdf",
-                    timeout=self._timeout_seconds,
-                )
-                sha = hashlib.sha256(pdf_bytes).hexdigest()
-                archive_artifact = BinaryArtifact(
-                    mime_type="application/pdf",
-                    sha256=sha,
-                    content_base64=base64.b64encode(pdf_bytes).decode("ascii"),
-                )
+                with _step("ocr.archive", {"ocr.language": language}):
+                    pdf_bytes = pytesseract.image_to_pdf_or_hocr(
+                        img,
+                        lang=language,
+                        extension="pdf",
+                        timeout=self._timeout_seconds,
+                    )
+                    sha = hashlib.sha256(pdf_bytes).hexdigest()
+                    archive_artifact = BinaryArtifact(
+                        mime_type="application/pdf",
+                        sha256=sha,
+                        content_base64=base64.b64encode(pdf_bytes).decode("ascii"),
+                    )
             except Exception as exc:
                 warnings.append(f"Falha ao gerar PDF/A pesquisável: {exc}")
 
@@ -197,33 +260,36 @@ class OcrEngine:
         produce_archive: bool,
         warnings: list[str],
     ) -> ProcessingResult:
-        try:
-            reader = PdfReader(io.BytesIO(content))
-            total_pages = len(reader.pages)  # also fails for encrypted PDFs
-        except Exception as exc:
-            raise DocumentRejectedError(
-                INVALID_DOCUMENT, f"PDF ilegível, protegido ou corrompido: {exc}"
-            ) from exc
-        if total_pages == 0:
-            raise DocumentRejectedError(INVALID_DOCUMENT, "PDF não contém páginas legíveis.")
-        if total_pages > self._max_pages:
-            raise DocumentRejectedError(
-                TOO_MANY_PAGES,
-                f"PDF contém {total_pages} páginas; limite configurado é {self._max_pages}.",
-            )
+        with _step("ocr.parse", {"ocr.mime_type": "application/pdf"}) as parse:
+            try:
+                reader = PdfReader(io.BytesIO(content))
+                total_pages = len(reader.pages)  # also fails for encrypted PDFs
+            except Exception as exc:
+                raise DocumentRejectedError(
+                    INVALID_DOCUMENT, f"PDF ilegível, protegido ou corrompido: {exc}"
+                ) from exc
+            if total_pages == 0:
+                raise DocumentRejectedError(INVALID_DOCUMENT, "PDF não contém páginas legíveis.")
+            if total_pages > self._max_pages:
+                raise DocumentRejectedError(
+                    TOO_MANY_PAGES,
+                    f"PDF contém {total_pages} páginas; limite configurado é {self._max_pages}.",
+                )
 
-        page_texts: list[str] = []
-        pages_meta: list[OcrPageMetadata] = []
-        all_confidences: list[float] = []
+            page_texts: list[str] = []
+            pages_meta: list[OcrPageMetadata] = []
+            all_confidences: list[float] = []
 
-        # Tenta verificar se o PDF já contém camada de texto nativa extraível
-        has_native_text = False
-        native_texts: list[str] = []
-        for p in reader.pages:
-            t = (p.extract_text() or "").strip()
-            native_texts.append(t)
-            if len(t) > 20:
-                has_native_text = True
+            # Tenta verificar se o PDF já contém camada de texto nativa extraível
+            has_native_text = False
+            native_texts: list[str] = []
+            for p in reader.pages:
+                t = (p.extract_text() or "").strip()
+                native_texts.append(t)
+                if len(t) > 20:
+                    has_native_text = True
+            parse.set_attribute("ocr.page_count", total_pages)
+            parse.set_attribute("ocr.has_text_layer", has_native_text)
 
         archive_artifact = None
 
@@ -243,16 +309,18 @@ class OcrEngine:
                 all_confidences.append(100.0)
 
             if produce_archive:
-                sha = hashlib.sha256(content).hexdigest()
-                archive_artifact = BinaryArtifact(
-                    mime_type="application/pdf",
-                    sha256=sha,
-                    content_base64=base64.b64encode(content).decode("ascii"),
-                )
+                with _step("ocr.archive", {"ocr.source": "text_layer"}):
+                    sha = hashlib.sha256(content).hexdigest()
+                    archive_artifact = BinaryArtifact(
+                        mime_type="application/pdf",
+                        sha256=sha,
+                        content_base64=base64.b64encode(content).decode("ascii"),
+                    )
         else:
             # PDF escaneado (requer renderização das páginas e OCR Tesseract)
             try:
-                images = convert_from_bytes(content)
+                with _step("ocr.render", {"ocr.page_count": total_pages}):
+                    images = convert_from_bytes(content)
             except (PDFPageCountError, PDFSyntaxError) as exc:
                 raise DocumentRejectedError(
                     INVALID_DOCUMENT, f"PDF não pôde ser renderizado: {exc}"
@@ -260,12 +328,13 @@ class OcrEngine:
             pdf_writer = PdfWriter()
 
             for idx, img in enumerate(images, start=1):
-                ocr_data = pytesseract.image_to_data(
-                    img,
-                    lang=language,
-                    output_type=pytesseract.Output.DICT,
-                    timeout=self._timeout_seconds,
-                )
+                with _step("ocr.tesseract", {"ocr.page": idx, "ocr.language": language}):
+                    ocr_data = pytesseract.image_to_data(
+                        img,
+                        lang=language,
+                        output_type=pytesseract.Output.DICT,
+                        timeout=self._timeout_seconds,
+                    )
                 page_words: list[str] = []
                 confs: list[float] = []
                 for w, c in zip(ocr_data["text"], ocr_data["conf"], strict=True):
@@ -296,27 +365,29 @@ class OcrEngine:
 
                 if produce_archive:
                     try:
-                        single_page_pdf = pytesseract.image_to_pdf_or_hocr(
-                            img,
-                            lang=language,
-                            extension="pdf",
-                            timeout=self._timeout_seconds,
-                        )
-                        p_reader = PdfReader(io.BytesIO(single_page_pdf))
-                        for page in p_reader.pages:
-                            pdf_writer.add_page(page)
+                        with _step("ocr.archive.page", {"ocr.page": idx}):
+                            single_page_pdf = pytesseract.image_to_pdf_or_hocr(
+                                img,
+                                lang=language,
+                                extension="pdf",
+                                timeout=self._timeout_seconds,
+                            )
+                            p_reader = PdfReader(io.BytesIO(single_page_pdf))
+                            for page in p_reader.pages:
+                                pdf_writer.add_page(page)
                     except Exception as exc:
                         warnings.append(f"Erro gerando camada pesquisável pág {idx}: {exc}")
 
             if produce_archive and len(pdf_writer.pages) > 0:
-                out_buf = io.BytesIO()
-                pdf_writer.write(out_buf)
-                out_bytes = out_buf.getvalue()
-                archive_artifact = BinaryArtifact(
-                    mime_type="application/pdf",
-                    sha256=hashlib.sha256(out_bytes).hexdigest(),
-                    content_base64=base64.b64encode(out_bytes).decode("ascii"),
-                )
+                with _step("ocr.archive", {"ocr.source": "ocr"}):
+                    out_buf = io.BytesIO()
+                    pdf_writer.write(out_buf)
+                    out_bytes = out_buf.getvalue()
+                    archive_artifact = BinaryArtifact(
+                        mime_type="application/pdf",
+                        sha256=hashlib.sha256(out_bytes).hexdigest(),
+                        content_base64=base64.b64encode(out_bytes).decode("ascii"),
+                    )
 
         full_text = "\n\n".join(page_texts).strip()
         overall_conf = (
