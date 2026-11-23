@@ -18,6 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.security import HTTPBearer
 from pydantic import ValidationError
 
+from ocr_service.access import AccessLogMiddleware
 from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
 from ocr_service.engine import DocumentRejectedError
@@ -74,13 +75,17 @@ app = FastAPI(
     ),
 )
 
-# Added first = inner. Request path: per-IP limit (counts anonymous floods and token
-# guessing) -> authentication -> per-token limit -> body cap -> route.
+# Added first = inner. Request path: access log / request id -> per-IP limit (counts
+# anonymous floods and token guessing) -> authentication -> per-token limit -> body
+# cap -> route.
 rate_limit = RateLimitConfig.from_settings(settings)
 app.add_middleware(BodyLimitMiddleware, max_upload_bytes=settings.max_upload_bytes)
 app.add_middleware(TokenRateLimitMiddleware, config=rate_limit)
 app.add_middleware(AuthMiddleware, settings=settings)
 app.add_middleware(IPRateLimitMiddleware, config=rate_limit)
+# Outermost: resolves the request id for every layer below and logs every request,
+# including the ones refused before they reach a route.
+app.add_middleware(AccessLogMiddleware)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 

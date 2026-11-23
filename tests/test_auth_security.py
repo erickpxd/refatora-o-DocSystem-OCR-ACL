@@ -6,6 +6,7 @@ import dataclasses
 import json
 import logging
 import os
+import uuid
 from collections.abc import Iterator
 from typing import Any
 
@@ -229,17 +230,21 @@ def test_accepted_requests_are_not_audited_as_denials(audit: _Capture) -> None:
     assert audit.lines == []
 
 
-def test_request_id_is_bounded_in_the_event_and_the_answer(audit: _Capture) -> None:
+def test_an_oversized_request_id_is_replaced_in_the_event_and_the_answer(audit: _Capture) -> None:
     response = _post({"X-Request-ID": "r" * 500})
 
-    assert len(response.json()["request_id"]) == 128
-    assert len(_events(audit)[0]["request_id"]) == 128
+    minted = response.headers["x-request-id"]
+    assert uuid.UUID(minted)
+    assert response.json()["request_id"] == minted
+    assert _events(audit)[0]["request_id"] == minted
 
 
-def test_a_missing_request_id_is_logged_as_unknown(audit: _Capture) -> None:
-    _post()
+def test_a_missing_request_id_is_minted_not_logged_as_unknown(audit: _Capture) -> None:
+    response = _post()
 
-    assert _events(audit)[0]["request_id"] == "unknown"
+    event_id = _events(audit)[0]["request_id"]
+    assert event_id != "unknown"
+    assert event_id == response.headers["x-request-id"] == response.json()["request_id"]
 
 
 def test_audit_survives_a_restrictive_log_level(audit: _Capture) -> None:
