@@ -94,6 +94,16 @@ docker compose logs ocr-service | jq -c 'select(.request_id == "<id>")'
 
 Design and trade-offs: [ADR 0004](docs/adr/0004-request-ids-and-access-logs.md).
 
+## Metrics
+
+`GET /metrics` serves Prometheus text (Bearer token required): request count by
+route and status, request and OCR duration histograms, pages processed, the
+confidence distribution, engine errors by `error_code` and an engine
+availability gauge. Labels are bounded (no request ids, filenames or document
+ids) and the two workers are aggregated. Metric reference, a scrape job and
+example alerts (error rate, p95 OCR latency, engine down):
+[`docs/metrics.md`](docs/metrics.md).
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no
