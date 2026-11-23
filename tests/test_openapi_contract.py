@@ -489,3 +489,17 @@ def test_unconfigured_token_is_answered_with_a_documented_503(monkeypatch) -> No
     monkeypatch.setattr(layer, "_settings", dataclasses.replace(layer._settings, api_token=""))
 
     _assert_documented_error(_post("/api/v1/ocr/process"), 503, "service_misconfigured")
+
+
+@pytest.mark.parametrize("path", PROCESS_PATHS)
+def test_a_multi_frame_tiff_is_documented_as_one_page_per_frame(path: str) -> None:
+    operation = _static()["paths"][path]["post"]
+    file_part = operation["requestBody"]["content"]["multipart/form-data"]["schema"]["properties"][
+        "file"
+    ]
+
+    assert "multi-frame TIFF" in file_part["description"]
+    assert "page limit" in file_part["description"]
+    assert "multi-frame TIFF" in operation["responses"]["422"]["description"]
+    page_count = _static()["components"]["schemas"]["OcrResult"]["properties"]["page_count"]
+    assert "frames" in page_count["description"]

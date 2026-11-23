@@ -53,7 +53,13 @@ class OcrResult(BaseModel):
     request_id: str = Field(min_length=1, max_length=128)
     status: Literal["succeeded"]
     text: str
-    page_count: int | None = Field(default=None, ge=1)
+    page_count: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Pages read: PDF pages, or the frames of a multi-frame TIFF (1 for any other image)."
+        ),
+    )
     input_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     archive: BinaryArtifact | None = None
     warnings: list[str] = Field(default_factory=list, max_length=50)
