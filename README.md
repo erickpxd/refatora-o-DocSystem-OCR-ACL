@@ -104,6 +104,16 @@ ids) and the two workers are aggregated. Metric reference, a scrape job and
 example alerts (error rate, p95 OCR latency, engine down):
 [`docs/metrics.md`](docs/metrics.md).
 
+## Tracing
+
+OpenTelemetry traces over OTLP/HTTP, **off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is
+set** (service name `ocr-service`, standard `OTEL_*` variables). A request is a
+server span that continues the caller's W3C `traceparent`, with child spans for
+parsing, page rendering, Tesseract per page and the searchable PDF, carrying page
+count, language, MIME type and outcome. Spans and log lines share the
+`X-Request-ID`/`request_id` and the trace id. Run it with Jaeger, span reference:
+[`docs/tracing.md`](docs/tracing.md).
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no
