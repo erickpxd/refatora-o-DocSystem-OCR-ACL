@@ -18,7 +18,7 @@ REQUIRED_LOG_FIELDS = (
 
 _RESERVED_ATTRS = frozenset(
     vars(logging.LogRecord("", 0, "", 0, "", None, None)),
-) | {"message", "asctime"}
+) | {"message", "asctime", "color_message"}
 
 
 class JsonFormatter(logging.Formatter):
@@ -55,4 +55,20 @@ def setup_logging(level: str = "INFO") -> logging.Logger:
     handler.setFormatter(JsonFormatter())
     logger.addHandler(handler)
     logger.propagate = False
+
+    # uvicorn configures its own plain-text loggers before it imports the app;
+    # take them over so server lifecycle and error lines are JSON too.
+    for name in ("uvicorn", "uvicorn.error"):
+        server_logger = logging.getLogger(name)
+        server_logger.handlers.clear()
+        server_logger.addHandler(handler)
+        server_logger.setLevel(level.upper())
+        server_logger.propagate = False
+
+    # The per-request trail is written by ocr_service.access (it knows the request
+    # id and the credential fingerprint); uvicorn's plain-text line would duplicate it.
+    access = logging.getLogger("uvicorn.access")
+    access.handlers.clear()
+    access.addHandler(logging.NullHandler())
+    access.propagate = False
     return logger
