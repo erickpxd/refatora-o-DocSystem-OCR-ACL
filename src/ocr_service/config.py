@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from dataclasses import field
+
+from ocr_service.preprocess import DEFAULT_RENDER_DPI
+from ocr_service.preprocess import SUPPORTED_PSM
+from ocr_service.preprocess import QualityConfig
 
 DEFAULT_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MiB
 DEFAULT_MAX_PAGES = 50
@@ -41,6 +46,40 @@ def _as_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be true or false, got {raw!r}")
 
 
+def _as_dpi(name: str, default: int, *, allow_off: bool = False) -> int:
+    value = _as_int(os.getenv(name), default)
+    if allow_off and value == 0:
+        return 0
+    if not 72 <= value <= 600:
+        off = " (or 0 to turn it off)" if allow_off else ""
+        raise ValueError(f"{name} must be between 72 and 600{off}, got {value}")
+    return value
+
+
+def _as_psm(name: str) -> int | None:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    value = int(raw)
+    if value not in SUPPORTED_PSM:
+        raise ValueError(f"{name} must be one of {sorted(SUPPORTED_PSM)}, got {value}")
+    return value
+
+
+def quality_from_env() -> QualityConfig:
+    """Output-quality flags. Unset means the pre-preprocessing behaviour."""
+    return QualityConfig(
+        render_dpi=_as_dpi("OCR_PDF_RENDER_DPI", DEFAULT_RENDER_DPI),
+        target_dpi=_as_dpi("OCR_PREPROCESS_TARGET_DPI", 0, allow_off=True),
+        grayscale=_as_bool("OCR_PREPROCESS_GRAYSCALE", False),
+        denoise=_as_bool("OCR_PREPROCESS_DENOISE", False),
+        binarize=_as_bool("OCR_PREPROCESS_BINARIZE", False),
+        deskew=_as_bool("OCR_PREPROCESS_DESKEW", False),
+        preserve_layout=_as_bool("OCR_TEXT_LAYOUT", False),
+        psm=_as_psm("OCR_TESSERACT_PSM"),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     api_token: str
@@ -56,6 +95,7 @@ class Settings:
     rate_limit_window_seconds: int = DEFAULT_RATE_LIMIT_WINDOW_SECONDS
     rate_limit_token_requests: int = DEFAULT_RATE_LIMIT_TOKEN_REQUESTS
     rate_limit_ip_requests: int = DEFAULT_RATE_LIMIT_IP_REQUESTS
+    quality: QualityConfig = field(default_factory=QualityConfig)
 
     @property
     def api_tokens(self) -> tuple[str, ...]:
@@ -92,4 +132,5 @@ class Settings:
             rate_limit_ip_requests=_as_positive_int(
                 "OCR_RATE_LIMIT_IP_REQUESTS", DEFAULT_RATE_LIMIT_IP_REQUESTS
             ),
+            quality=quality_from_env(),
         )

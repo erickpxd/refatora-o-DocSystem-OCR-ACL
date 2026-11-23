@@ -1,0 +1,36 @@
+{
+  "clean-eng.png": {
+    "language": "eng",
+    "text": "The quarterly report shows that revenue grew by twelve percent while operating costs remained stable. Customers renewed their contracts earlier than expected, and the support team closed most tickets within a day. Management plans to open a second office next spring and to hire additional engineers for the new data platform."
+  },
+  "clean-por.png": {
+    "language": "por",
+    "text": "O relatório trimestral mostra que a receita cresceu doze por cento, enquanto os custos operacionais permaneceram estáveis. Os clientes renovaram os contratos antes do previsto e a equipe de suporte resolveu quase todos os chamados em um dia. A direção pretende abrir uma segunda unidade na primavera e contratar mais engenheiros para a nova plataforma."
+  },
+  "skewed-eng.png": {
+    "language": "eng",
+    "text": "The quarterly report shows that revenue grew by twelve percent while operating costs remained stable. Customers renewed their contracts earlier than expected, and the support team closed most tickets within a day. Management plans to open a second office next spring and to hire additional engineers for the new data platform."
+  },
+  "lowres-por.png": {
+    "language": "por",
+    "text": "O relatório trimestral mostra que a receita cresceu doze por cento, enquanto os custos operacionais permaneceram estáveis. Os clientes renovaram os contratos antes do previsto e a equipe de suporte resolveu quase todos os chamados em um dia. A direção pretende abrir uma segunda unidade na primavera e contratar mais engenheiros para a nova plataforma."
+  },
+  "noisy-eng.jpg": {
+    "language": "eng",
+    "text": "The quarterly report shows that revenue grew by twelve percent while operating costs remained stable. Customers renewed their contracts earlier than expected, and the support team closed most tickets within a day. Management plans to open a second office next spring and to hire additional engineers for the new data platform."
+  },
+  "multicolumn-eng.png": {
+    "language": "eng",
+    "text": "Annual Operations Summary Invoice processing Each invoice is scanned and matched with its purchase order before payment is approved by the finance department. Archive retention Signed contracts are kept for ten years and then reviewed by the legal team before they are securely destroyed.",
+    "lines": 7
+  },
+  "native-text.pdf": {
+    "language": "eng",
+    "text": "Service agreement between the supplier and the customer. The supplier delivers the documents within five business days. Payment is due thirty days after the invoice date. Contrato de prestacao de servicos entre as partes."
+  },
+  "multiframe.tiff": {
+    "language": "por+eng",
+    "text": "The quarterly report shows that revenue grew by twelve percent while operating costs remained stable. Customers renewed their contracts earlier than expected, and the support team closed most tickets within a day. Management plans to open a second office next spring and to hire additional engineers for the new data platform. O relatório trimestral mostra que a receita cresceu doze por cento, enquanto os custos operacionais permaneceram estáveis. Os clientes renovaram os contratos antes do previsto e a equipe de suporte resolveu quase todos os chamados em um dia. A direção pretende abrir uma segunda unidade na primavera e contratar mais engenheiros para a nova plataforma. The quarterly report shows that revenue grew by twelve percent while operating costs remained stable. Customers renewed their contracts earlier than expected, and the support team closed most tickets within a day. Management plans to open a second office next spring and to hire additional engineers for the new data platform.",
+    "pages": 3
+  }
+}

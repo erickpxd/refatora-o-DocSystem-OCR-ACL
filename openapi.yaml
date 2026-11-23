@@ -104,8 +104,10 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Document of at most 15728640 bytes (15 MiB) and 50 pages by
-                    default. Its Content-Type must equal `options.mime_type`.
+                  description: 'Document of at most 15728640 bytes (15 MiB) and 50 pages by
+                    default. Its Content-Type must equal `options.mime_type`. Every frame
+                    of a multi-frame TIFF is a page: all are read, in order, and count towards
+                    the page limit.'
                 options:
                   type: string
                   contentMediaType: application/json
@@ -211,7 +213,7 @@ paths:
           description: |-
             Invalid options or a document the service cannot process. Codes:
             - `invalid_options`: The `options` part is not a valid OcrOptions JSON.
-            - `too_many_pages`: PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
+            - `too_many_pages`: PDF, or multi-frame TIFF, above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
             - `invalid_document`: The document cannot be read: corrupt or truncated image or PDF, encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false.
           content:
             application/problem+json:
@@ -338,8 +340,10 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Document of at most 15728640 bytes (15 MiB) and 50 pages by
-                    default. Its Content-Type must equal `options.mime_type`.
+                  description: 'Document of at most 15728640 bytes (15 MiB) and 50 pages by
+                    default. Its Content-Type must equal `options.mime_type`. Every frame
+                    of a multi-frame TIFF is a page: all are read, in order, and count towards
+                    the page limit.'
                 options:
                   type: string
                   contentMediaType: application/json
@@ -445,7 +449,7 @@ paths:
           description: |-
             Invalid options or a document the service cannot process. Codes:
             - `invalid_options`: The `options` part is not a valid OcrOptions JSON.
-            - `too_many_pages`: PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
+            - `too_many_pages`: PDF, or multi-frame TIFF, above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false.
             - `invalid_document`: The document cannot be read: corrupt or truncated image or PDF, encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false.
           content:
             application/problem+json:
@@ -785,6 +789,8 @@ components:
             minimum: 1.0
           - type: 'null'
           title: Page Count
+          description: 'Pages read: PDF pages, or the frames of a multi-frame TIFF (1 for
+            any other image).'
         input_sha256:
           type: string
           pattern: ^[a-f0-9]{64}$

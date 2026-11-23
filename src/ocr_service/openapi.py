@@ -80,8 +80,8 @@ ERROR_CODES: dict[str, dict[str, str]] = {
     "422": {
         "invalid_options": "The `options` part is not a valid OcrOptions JSON.",
         "too_many_pages": (
-            "PDF above the page limit (default 50, `OCR_SERVICE_MAX_PAGES`). "
-            "Deterministic: `retryable` is false."
+            "PDF, or multi-frame TIFF, above the page limit (default 50, "
+            "`OCR_SERVICE_MAX_PAGES`). Deterministic: `retryable` is false."
         ),
         "invalid_document": (
             "The document cannot be read: corrupt or truncated image or PDF, "
@@ -259,7 +259,9 @@ def _process_operation(operation: dict[str, Any], path: str) -> None:
                         "description": (
                             f"Document of at most {DEFAULT_MAX_UPLOAD_BYTES} bytes "
                             f"(15 MiB) and {DEFAULT_MAX_PAGES} pages by default. Its "
-                            "Content-Type must equal `options.mime_type`."
+                            "Content-Type must equal `options.mime_type`. Every frame of a "
+                            "multi-frame TIFF is a page: all are read, in order, and count "
+                            "towards the page limit."
                         ),
                     },
                     "options": {
