@@ -119,7 +119,17 @@ def test_both_process_paths_and_both_health_paths_are_documented() -> None:
 def test_process_documents_every_status_code(path: str) -> None:
     operation = _static()["paths"][path]["post"]
 
-    assert set(operation["responses"]) == {"200", "400", "401", "413", "415", "422", "500", "503"}
+    assert set(operation["responses"]) == {
+        "200",
+        "400",
+        "401",
+        "413",
+        "415",
+        "422",
+        "429",
+        "500",
+        "503",
+    }
     assert operation["security"] == [{"bearerAuth": []}]
     for status in ERROR_CODES:
         assert "application/problem+json" in operation["responses"][status]["content"]
@@ -153,6 +163,21 @@ def test_security_scheme_is_a_named_bearer_token() -> None:
     assert set(schemes) == {"bearerAuth"}
     assert (schemes["bearerAuth"]["type"], schemes["bearerAuth"]["scheme"]) == ("http", "bearer")
     assert "comma-separated" in schemes["bearerAuth"]["description"]  # the rotation window
+
+
+@pytest.mark.parametrize("path", PROCESS_PATHS)
+def test_429_documents_retry_after_and_the_ratelimit_headers(path: str) -> None:
+    response = _static()["paths"][path]["post"]["responses"]["429"]
+
+    assert set(response["headers"]) == {
+        "Retry-After",
+        "RateLimit-Limit",
+        "RateLimit-Remaining",
+        "RateLimit-Reset",
+    }
+    assert response["headers"]["Retry-After"]["schema"]["minimum"] == 1
+    assert "application/problem+json" in response["content"]
+    assert "never limited" in response["description"]  # health stays outside the budgets
 
 
 @pytest.mark.parametrize("path", PROCESS_PATHS)
@@ -257,6 +282,7 @@ def test_every_error_code_is_documented_under_its_status() -> None:
         "413": {"payload_too_large"},
         "415": {"unsupported_mime_type"},
         "422": {"invalid_options", "too_many_pages", "invalid_document"},
+        "429": {"rate_limited"},
         "500": {"engine_error"},
         "503": {"service_misconfigured"},
     }

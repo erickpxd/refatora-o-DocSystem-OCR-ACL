@@ -222,7 +222,8 @@ def test_streaming_exactly_the_cap_is_not_rejected_by_the_limiter(
 def test_real_app_aborts_a_streamed_upload_above_the_limit() -> None:
     limit = main.settings.max_upload_bytes
     total = limit + limits.MULTIPART_OVERHEAD_BYTES + 8 * 1024 * 1024  # well past the cap
-    with serve(main.app) as base:
+    probe = Probe()
+    with serve(CountingApp(main.app, probe)) as base:
         sent = [0]
         started = time.monotonic()
         response = httpx.post(
@@ -243,9 +244,13 @@ def test_real_app_aborts_a_streamed_upload_above_the_limit() -> None:
     error = ErrorEnvelope.model_validate(response.json())
     assert (error.request_id, error.error.code) == ("req-stream", "payload_too_large")
     assert elapsed < 10
-    # The cap is limit + 64 KiB; the client may have a few socket buffers in
-    # flight, but not the extra 8 MiB the body still had to go.
-    assert sent[0] < total
+    # What the *server* handed to the application stopped at the cap (plus the
+    # chunk that crossed it). The client's own count proves nothing: on a fast
+    # runner loopback buffers can swallow the whole body before the server reacts.
+    cap = limit + limits.MULTIPART_OVERHEAD_BYTES
+    assert probe.bytes_delivered > cap
+    assert probe.bytes_delivered <= cap + 1024 * 1024
+    assert probe.bytes_delivered < total - 4 * 1024 * 1024
 
 
 def test_real_app_declared_oversize_is_413_before_any_parsing() -> None:

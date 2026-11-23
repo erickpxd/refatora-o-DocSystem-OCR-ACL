@@ -64,6 +64,18 @@ also set its body limit slightly above the service's (e.g. nginx
 `client_max_body_size 16m;`). Ghostscript was removed from the image, since
 nothing uses it.
 
+## Rate limiting
+
+`POST` on the process endpoints is limited per token and per client IP (fixed
+windows; defaults 120 and 240 per 60 s, `OCR_RATE_LIMIT_*` in `.env.example`).
+Over the limit the answer is `429 rate_limited` with `Retry-After`, without
+reading the upload; health and the docs are never limited. It is defense in depth
+on the internal network, not a perimeter, and the budgets are **per worker
+process** (the image runs 2 workers, so the service-wide ceiling is up to twice
+the configured value). The monolith's ACL retries a `429` and then falls back to
+the legacy parser. Design, sizing and trade-offs:
+[ADR 0003](docs/adr/0003-rate-limiting.md).
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no

@@ -12,6 +12,8 @@ info:
 
     **`metadata` extension.** `OcrResult.metadata` only exists on the real service; the Mock does not send it, so the field is optional and nullable.
 
+    **Rate limit.** `POST` on both process paths is limited per client address (before authentication) and per token (after it), 429 with `Retry-After`; health and the docs are not limited. Defense in depth for an internal network, counted per worker process.
+
     **Paths.** `POST /api/v1/ocr/process` is the one used in production; `POST /v1/ocr` is the Mock's path, which the real service also accepts.
   version: 1.0.0
 servers:
@@ -154,6 +156,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          description: |-
+            Rate limit exceeded. Codes:
+            - `rate_limited`: Too many requests from this client address or this token in the current window (defaults: 120 per token and 240 per address per 60 s, per worker process; `OCR_RATE_LIMIT_*`). `retryable` is true; wait `Retry-After` seconds. Health, `/docs` and `/openapi.json` are never limited.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            Retry-After:
+              description: Whole seconds until the current window rolls over (>= 1).
+              schema:
+                type: integer
+                minimum: 1
+            RateLimit-Limit:
+              description: Requests allowed per window for the exhausted budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same value as `Retry-After`.
+              schema:
+                type: integer
         '500':
           description: |-
             Internal OCR engine failure. Codes:
@@ -281,6 +309,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '429':
+          description: |-
+            Rate limit exceeded. Codes:
+            - `rate_limited`: Too many requests from this client address or this token in the current window (defaults: 120 per token and 240 per address per 60 s, per worker process; `OCR_RATE_LIMIT_*`). `retryable` is true; wait `Retry-After` seconds. Health, `/docs` and `/openapi.json` are never limited.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            Retry-After:
+              description: Whole seconds until the current window rolls over (>= 1).
+              schema:
+                type: integer
+                minimum: 1
+            RateLimit-Limit:
+              description: Requests allowed per window for the exhausted budget.
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Always 0 on a 429.
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Same value as `Retry-After`.
+              schema:
+                type: integer
         '500':
           description: |-
             Internal OCR engine failure. Codes:
