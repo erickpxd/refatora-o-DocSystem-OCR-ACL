@@ -31,6 +31,7 @@ from pypdf import PdfWriter
 from ocr_service import layout
 from ocr_service.preprocess import Prepared
 from ocr_service.preprocess import QualityConfig
+from ocr_service.preprocess import declared_dpi
 from ocr_service.preprocess import prepare
 from ocr_service.schemas import BinaryArtifact
 from ocr_service.schemas import OcrMetadata
@@ -233,13 +234,23 @@ class OcrEngine:
             )
         return _read_page(ocr_data, self._quality.preserve_layout)
 
-    def _searchable_pdf(self, image: Image.Image, language: str) -> bytes:
+    def _searchable_pdf(
+        self, image: Image.Image, language: str, default_dpi: int | None = None
+    ) -> bytes:
+        # pytesseract hands Tesseract a PNG without a resolution, and it then assumes
+        # 70 dpi: an A4 scan became a 28-inch page. Telling it the real resolution only
+        # sets the page size of the PDF (the image and the text layer scale together),
+        # so the text recognised for the response is untouched.
+        dpi = declared_dpi(image) or default_dpi
+        config = " ".join(
+            part for part in (self._quality.tesseract_config, f"--dpi {dpi}" if dpi else "") if part
+        )
         return bytes(
             pytesseract.image_to_pdf_or_hocr(
                 image,
                 lang=language,
                 extension="pdf",
-                config=self._quality.tesseract_config,
+                config=config,
                 timeout=self._timeout_seconds,
             )
         )
@@ -365,6 +376,7 @@ class OcrEngine:
         produce_archive: bool,
         warnings: list[str],
         applied: set[str],
+        default_dpi: int | None = None,
     ) -> tuple[list[str], list[OcrPageMetadata], list[float], BinaryArtifact | None]:
         """OCR of rendered pages or image frames, plus one merged searchable PDF."""
         page_texts: list[str] = []
@@ -390,7 +402,9 @@ class OcrEngine:
             if produce_archive:
                 try:
                     with _step("ocr.archive.page", {"ocr.page": idx}):
-                        single_page_pdf = self._searchable_pdf(prepared.display, language)
+                        single_page_pdf = self._searchable_pdf(
+                            prepared.display, language, default_dpi
+                        )
                         for layer in PdfReader(io.BytesIO(single_page_pdf)).pages:
                             pdf_writer.add_page(layer)
                 except Exception as exc:
@@ -483,7 +497,12 @@ class OcrEngine:
                 ) from exc
             applied: set[str] = set()
             page_texts, pages_meta, all_confidences, archive_artifact = self._read_pages(
-                images, language, produce_archive, warnings, applied
+                images,
+                language,
+                produce_archive,
+                warnings,
+                applied,
+                default_dpi=self._quality.render_dpi,
             )
             self._annotate(applied)
 

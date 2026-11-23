@@ -112,7 +112,55 @@ def test_the_render_dpi_and_the_page_segmentation_mode_are_configurable(
 
     assert fake.render_calls == [{"dpi": 300}]
     assert fake.data_calls[0]["config"] == "--psm 6"
-    assert fake.pdf_calls[0]["config"] == "--psm 6"
+    assert fake.pdf_calls[0]["config"] == "--psm 6 --dpi 300"
+
+
+# -- page size of the searchable PDF -----------------------------------------------------------
+
+
+def png_with_dpi(dpi: int | None, size: tuple[int, int] = (120, 60)) -> bytes:
+    out = io.BytesIO()
+    kwargs = {"dpi": (dpi, dpi)} if dpi else {}
+    Image.new("L", size, 255).save(out, "PNG", **kwargs)
+    return out.getvalue()
+
+
+def test_the_archive_gets_the_declared_resolution_but_the_ocr_call_does_not(
+    fake: FakeTesseract,
+) -> None:
+    run(engine(), png_with_dpi(300), archive=True)
+
+    assert fake.pdf_calls[0]["config"] == "--dpi 300"
+    assert fake.data_calls[0]["config"] == ""  # what is recognised is not influenced
+
+
+def test_an_image_without_a_resolution_is_left_to_tesseract(fake: FakeTesseract) -> None:
+    run(engine(), png_with_dpi(None), archive=True)
+
+    assert fake.pdf_calls[0]["config"] == ""
+
+
+def test_a_junk_resolution_is_ignored(fake: FakeTesseract) -> None:
+    run(engine(), png_with_dpi(1), archive=True)
+
+    assert fake.pdf_calls[0]["config"] == ""
+
+
+def test_rendered_pdf_pages_are_archived_at_the_render_resolution(fake: FakeTesseract) -> None:
+    run(engine(), blank_pdf(2), mime="application/pdf", archive=True)
+
+    assert [c["config"] for c in fake.pdf_calls] == ["--dpi 200", "--dpi 200"]
+
+
+def test_deskew_and_scaling_keep_the_resolution_for_the_archive(fake: FakeTesseract) -> None:
+    tilted = text_lines().rotate(4.0, fillcolor=255)
+    out = io.BytesIO()
+    tilted.save(out, "PNG", dpi=(150, 150))
+
+    run(engine(quality={"deskew": True, "target_dpi": 300}), out.getvalue(), archive=True)
+
+    assert fake.pdf_calls[0]["config"] == "--dpi 300"
+    assert fake.pdf_calls[0]["image"].width > tilted.width * 2 - 50  # scaled and straightened
 
 
 # -- layout -----------------------------------------------------------------------------------

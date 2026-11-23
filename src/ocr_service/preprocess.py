@@ -38,6 +38,8 @@ _SKEW_FINE_STEP = 0.1
 # Below this the correction is noise, and rotating resamples every pixel.
 MIN_SKEW_DEGREES = 0.2
 _DPI_TOLERANCE = 1.0
+# 72 is what many tools write for 'unknown'; below this a declared value is junk.
+MIN_PLAUSIBLE_DPI = 70
 
 SUPPORTED_PSM = frozenset({1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13})
 
@@ -75,9 +77,16 @@ class Prepared:
 
 
 def normalize_mode(image: Image.Image) -> Image.Image:
-    """``L`` or ``RGB``: the two modes every step below handles."""
+    """``L`` or ``RGB``: the two modes every step below handles (resolution kept)."""
     if image.mode in {"L", "RGB"}:
         return image
+    converted = _convert(image)
+    if "dpi" in image.info:
+        converted.info["dpi"] = image.info["dpi"]
+    return converted
+
+
+def _convert(image: Image.Image) -> Image.Image:
     if image.mode in {"RGBA", "LA", "PA"} or "transparency" in image.info:
         rgba = image.convert("RGBA")
         flat = Image.new("RGB", rgba.size, (255, 255, 255))
@@ -188,9 +197,18 @@ def estimate_skew(image: Image.Image) -> float:
 
 def rotate(image: Image.Image, degrees: float) -> Image.Image:
     image = normalize_mode(image)
-    return image.rotate(
+    rotated = image.rotate(
         degrees, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=_white(image)
     )
+    if "dpi" in image.info:
+        rotated.info["dpi"] = image.info["dpi"]
+    return rotated
+
+
+def declared_dpi(image: Image.Image) -> int | None:
+    """The resolution the file declares, rounded; None when absent or implausible."""
+    value = _declared_dpi(image)
+    return round(value) if value is not None and value >= MIN_PLAUSIBLE_DPI else None
 
 
 def prepare(image: Image.Image, config: QualityConfig) -> Prepared:
