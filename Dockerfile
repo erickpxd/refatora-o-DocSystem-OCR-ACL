@@ -42,6 +42,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN useradd -u 10001 -m -s /bin/bash appuser
 
+# The two uvicorn workers share their Prometheus values through files here, so a
+# scrape of /metrics sees both. Emptied at every start (see CMD).
+ENV PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus
+RUN mkdir "$PROMETHEUS_MULTIPROC_DIR" && chown appuser:appuser "$PROMETHEUS_MULTIPROC_DIR"
+
 WORKDIR /app
 
 COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
@@ -54,4 +59,4 @@ EXPOSE 8001
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 --start-period=5s \
     CMD curl -fsS http://localhost:8001/api/v1/ocr/health || exit 1
 
-CMD ["uvicorn", "ocr_service.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2", "--no-access-log"]
+CMD ["sh", "-c", "rm -rf \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn ocr_service.main:app --host 0.0.0.0 --port 8001 --workers 2 --no-access-log"]
