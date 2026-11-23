@@ -27,6 +27,17 @@ class Settings:
     tesseract_timeout_seconds: int = 30
     log_level: str = "INFO"
 
+    @property
+    def api_tokens(self) -> tuple[str, ...]:
+        """Accepted secrets: ``OCR_SERVICE_TOKEN`` may list several, comma-separated.
+
+        A secret must not contain a comma or whitespace (``openssl rand -hex 32``
+        is safe). Several values are the dual-accept window of a rotation.
+        """
+        return tuple(
+            token for token in (part.strip() for part in self.api_token.split(",")) if token
+        )
+
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
