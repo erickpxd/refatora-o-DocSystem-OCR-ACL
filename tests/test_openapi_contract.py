@@ -150,7 +150,19 @@ def test_servers_cover_relative_real_and_mock_urls() -> None:
 def test_security_scheme_is_a_named_bearer_token() -> None:
     schemes = _static()["components"]["securitySchemes"]
 
-    assert schemes == {"bearerAuth": {"type": "http", "scheme": "bearer"}}
+    assert set(schemes) == {"bearerAuth"}
+    assert (schemes["bearerAuth"]["type"], schemes["bearerAuth"]["scheme"]) == ("http", "bearer")
+    assert "comma-separated" in schemes["bearerAuth"]["description"]  # the rotation window
+
+
+@pytest.mark.parametrize("path", PROCESS_PATHS)
+def test_401_documents_the_rfc_6750_challenge_and_503_has_none(path: str) -> None:
+    responses = _static()["paths"][path]["post"]["responses"]
+
+    header = responses["401"]["headers"]["WWW-Authenticate"]
+    assert header["schema"] == {"type": "string"}
+    assert "invalid_token" in header["description"]
+    assert "headers" not in responses["503"]
 
 
 @pytest.mark.parametrize("path", PROCESS_PATHS)
