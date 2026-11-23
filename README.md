@@ -76,6 +76,24 @@ the configured value). The monolith's ACL retries a `429` and then falls back to
 the legacy parser. Design, sizing and trade-offs:
 [ADR 0003](docs/adr/0003-rate-limiting.md).
 
+## Logging and request ids
+
+Every line on stdout is JSON, including uvicorn's. Each HTTP request, whatever
+its outcome (`200`, `401`, `413`, `429`, `404`), writes one `http.access` event
+with `method`, `path` (never the query string), `http_status`, `latency_ms`,
+`request_id`, `client_ip` and `token_fp` (a 12-character fingerprint of the Bearer
+credential, never the credential). A caller's `X-Request-ID` is honored when it is
+1-128 printable ASCII characters; otherwise the service mints a UUID4. Either way
+it is in every log line of the request and in the `X-Request-ID` response header,
+so `unknown` never appears. The reasons live in `audit.auth_denied`,
+`audit.rate_limited` and `ocr.request.failed`, which carry the same `request_id`:
+
+```bash
+docker compose logs ocr-service | jq -c 'select(.request_id == "<id>")'
+```
+
+Design and trade-offs: [ADR 0004](docs/adr/0004-request-ids-and-access-logs.md).
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no
