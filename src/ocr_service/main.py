@@ -262,6 +262,7 @@ async def process_document(
 
     input_sha256 = hashlib.sha256(content).hexdigest()
 
+    engine_started = time.perf_counter()
     try:
         proc_result = engine.process(
             content=content,
@@ -270,6 +271,8 @@ async def process_document(
             produce_archive=parsed_options.produce_archive,
         )
     except DocumentRejectedError as exc:
+        metrics.observe_engine(mime_type, "failed", time.perf_counter() - engine_started)
+        metrics.record_engine_error(exc.code)
         latency = max(0, round((time.perf_counter() - started) * 1000))
         return _problem_response(
             422,
@@ -281,6 +284,8 @@ async def process_document(
             latency_ms=latency,
         )
     except Exception as exc:
+        metrics.observe_engine(mime_type, "failed", time.perf_counter() - engine_started)
+        metrics.record_engine_error("engine_error")
         latency = max(0, round((time.perf_counter() - started) * 1000))
         return _problem_response(
             500,
@@ -292,6 +297,10 @@ async def process_document(
             latency_ms=latency,
         )
 
+    metrics.observe_engine(mime_type, "succeeded", time.perf_counter() - engine_started)
+    metrics.record_processed(
+        mime_type, proc_result.page_count, proc_result.metadata.mean_confidence
+    )
     latency = max(0, round((time.perf_counter() - started) * 1000))
     proc_result.metadata.processing_ms = latency
 
