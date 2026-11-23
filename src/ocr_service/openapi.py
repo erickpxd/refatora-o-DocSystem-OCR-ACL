@@ -46,6 +46,10 @@ DESCRIPTION = (
     "the body is fully received (the connection is then closed).\n\n"
     "**`metadata` extension.** `OcrResult.metadata` only exists on the real "
     "service; the Mock does not send it, so the field is optional and nullable.\n\n"
+    "**Rate limit.** `POST` on both process paths is limited per client address "
+    "(before authentication) and per token (after it), 429 with `Retry-After`; "
+    "health and the docs are not limited. Defense in depth for an internal network, "
+    "counted per worker process.\n\n"
     "**Paths.** `POST /api/v1/ocr/process` is the one used in production; "
     "`POST /v1/ocr` is the Mock's path, which the real service also accepts."
 )
@@ -84,6 +88,14 @@ ERROR_CODES: dict[str, dict[str, str]] = {
             "encrypted PDF, or a PDF without pages. Deterministic: `retryable` is false."
         ),
     },
+    "429": {
+        "rate_limited": (
+            "Too many requests from this client address or this token in the current "
+            "window (defaults: 120 per token and 240 per address per 60 s, per worker "
+            "process; `OCR_RATE_LIMIT_*`). `retryable` is true; wait `Retry-After` "
+            "seconds. Health, `/docs` and `/openapi.json` are never limited."
+        ),
+    },
     "500": {
         "engine_error": (
             "Infrastructure or engine failure (for example a Tesseract timeout or a "
@@ -105,6 +117,7 @@ ERROR_SUMMARY = {
     "413": "Document too large.",
     "415": "Unsupported document type.",
     "422": "Invalid options or a document the service cannot process.",
+    "429": "Rate limit exceeded.",
     "500": "Internal OCR engine failure.",
     "503": "Service misconfigured.",
 }
@@ -164,6 +177,25 @@ def _error_response(status: str) -> dict[str, Any]:
         "description": f"{ERROR_SUMMARY[status]} Codes:\n{codes}",
         "content": content,
     }
+    if status == "429":
+        response["headers"] = {
+            "Retry-After": {
+                "description": "Whole seconds until the current window rolls over (>= 1).",
+                "schema": {"type": "integer", "minimum": 1},
+            },
+            "RateLimit-Limit": {
+                "description": "Requests allowed per window for the exhausted budget.",
+                "schema": {"type": "integer"},
+            },
+            "RateLimit-Remaining": {
+                "description": "Always 0 on a 429.",
+                "schema": {"type": "integer"},
+            },
+            "RateLimit-Reset": {
+                "description": "Same value as `Retry-After`.",
+                "schema": {"type": "integer"},
+            },
+        }
     if status == "401":
         response["headers"] = {
             "WWW-Authenticate": {
