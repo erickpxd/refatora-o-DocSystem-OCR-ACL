@@ -163,6 +163,17 @@ ALWAYS_SENT: dict[str, set[str]] = {
 }
 
 
+def _request_id_header() -> dict[str, Any]:
+    return {
+        "description": (
+            "The request's `X-Request-ID` when it was usable (1-128 printable ASCII "
+            "characters, no spaces); otherwise a UUID4 minted by the service. The same "
+            "value is in every log line of the request."
+        ),
+        "schema": {"type": "string", "minLength": 1, "maxLength": 128},
+    }
+
+
 def _error_response(status: str) -> dict[str, Any]:
     codes = "\n".join(f"- `{code}`: {text}" for code, text in ERROR_CODES[status].items())
     content: dict[str, Any] = {
@@ -230,6 +241,10 @@ def _process_operation(operation: dict[str, Any], path: str) -> None:
         elif parameter["name"] == "x-request-id":
             parameter["name"] = "X-Request-ID"
             parameter["schema"] = {"type": "string", "minLength": 1, "maxLength": 128}
+            parameter["description"] = (
+                "Correlation id, echoed in the response header and the body. A missing "
+                "or unusable value is replaced by a UUID4 minted by the service."
+            )
         parameter["required"] = True
 
     operation["requestBody"]["content"] = {
@@ -263,6 +278,8 @@ def _process_operation(operation: dict[str, Any], path: str) -> None:
     responses["200"]["description"] = "Document processed."
     for status in ERROR_CODES:
         responses[status] = _error_response(status)
+    for response in responses.values():
+        response.setdefault("headers", {})["X-Request-ID"] = _request_id_header()
     operation["responses"] = dict(sorted(responses.items()))
 
 
@@ -273,6 +290,7 @@ def _health_operation(operation: dict[str, Any]) -> None:
         "`status` is then `degraded`."
     )
     operation["responses"]["200"]["description"] = "Service is up."
+    operation["responses"]["200"]["headers"] = {"X-Request-ID": _request_id_header()}
 
 
 def build_openapi(app: FastAPI) -> dict[str, Any]:

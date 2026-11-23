@@ -37,6 +37,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
       description: 'Open (no authentication). Answers 200 even when the engine is degraded:
         `status` is then `degraded`.'
   /health:
@@ -50,6 +59,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
       description: 'Open (no authentication). Answers 200 even when the engine is degraded:
         `status` is then `degraded`.'
   /api/v1/ocr/process:
@@ -71,6 +89,8 @@ paths:
           type: string
           minLength: 1
           maxLength: 128
+        description: Correlation id, echoed in the response header and the body. A missing
+          or unusable value is replaced by a UUID4 minted by the service.
       requestBody:
         required: true
         content:
@@ -102,6 +122,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OcrResult'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '400':
           description: |-
             Invalid request. Codes:
@@ -113,6 +142,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '401':
           description: |-
             Not authenticated. Codes:
@@ -127,6 +165,14 @@ paths:
                 when a credential was sent but is not accepted.'
               schema:
                 type: string
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '413':
           description: |-
             Document too large. Codes:
@@ -135,6 +181,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '415':
           description: |-
             Unsupported document type. Codes:
@@ -143,6 +198,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '422':
           description: |-
             Invalid options or a document the service cannot process. Codes:
@@ -156,6 +220,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '429':
           description: |-
             Rate limit exceeded. Codes:
@@ -182,6 +255,14 @@ paths:
               description: Same value as `Retry-After`.
               schema:
                 type: integer
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '500':
           description: |-
             Internal OCR engine failure. Codes:
@@ -190,6 +271,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '503':
           description: |-
             Service misconfigured. Codes:
@@ -198,6 +288,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
       description: Takes the document and its options as `multipart/form-data` and returns
         the text, the input checksum and, when asked, the searchable PDF. The path used in
         production.
@@ -224,6 +323,8 @@ paths:
           type: string
           minLength: 1
           maxLength: 128
+        description: Correlation id, echoed in the response header and the body. A missing
+          or unusable value is replaced by a UUID4 minted by the service.
       requestBody:
         required: true
         content:
@@ -255,6 +356,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OcrResult'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '400':
           description: |-
             Invalid request. Codes:
@@ -266,6 +376,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '401':
           description: |-
             Not authenticated. Codes:
@@ -280,6 +399,14 @@ paths:
                 when a credential was sent but is not accepted.'
               schema:
                 type: string
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '413':
           description: |-
             Document too large. Codes:
@@ -288,6 +415,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '415':
           description: |-
             Unsupported document type. Codes:
@@ -296,6 +432,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '422':
           description: |-
             Invalid options or a document the service cannot process. Codes:
@@ -309,6 +454,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '429':
           description: |-
             Rate limit exceeded. Codes:
@@ -335,6 +489,14 @@ paths:
               description: Same value as `Retry-After`.
               schema:
                 type: integer
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '500':
           description: |-
             Internal OCR engine failure. Codes:
@@ -343,6 +505,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '503':
           description: |-
             Service misconfigured. Codes:
@@ -351,6 +522,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+          headers:
+            X-Request-ID:
+              description: The request's `X-Request-ID` when it was usable (1-128 printable
+                ASCII characters, no spaces); otherwise a UUID4 minted by the service. The
+                same value is in every log line of the request.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
       description: Takes the document and its options as `multipart/form-data` and returns
         the text, the input checksum and, when asked, the searchable PDF. The OCR Mock's path.
       x-max-upload-bytes-default: 15728640
