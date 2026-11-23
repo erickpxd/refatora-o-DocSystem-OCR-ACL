@@ -14,7 +14,7 @@ test: test-image
 
 # openapi.yaml is generated from the FastAPI app (never edit it by hand). It
 # runs in the test image as the host user so the file does not end up root-owned.
-RUN_EXPORT = docker run --rm --env PYTHONUSERBASE=/home/appuser/.local --user "$$(id -u):$$(id -g)" \
+RUN_EXPORT = docker run --rm --env PYTHONUSERBASE=/home/appuser/.local --env PROMETHEUS_MULTIPROC_DIR= --user "$$(id -u):$$(id -g)" \
 	--volume "$(CURDIR)/openapi.yaml:/app/openapi.yaml" \
 	$(TEST_IMAGE) python /app/scripts/export_openapi.py
 
