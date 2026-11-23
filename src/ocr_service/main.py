@@ -62,6 +62,19 @@ if settings.rate_limit_enabled:
     )
 else:
     logger.warning("rate limit: disabled (OCR_RATE_LIMIT_ENABLED=false)")
+quality = settings.quality
+logger.info(
+    "ocr quality: pdf_render_dpi=%d target_dpi=%s grayscale=%s denoise=%s binarize=%s "
+    "deskew=%s text_layout=%s psm=%s",
+    quality.render_dpi,
+    quality.target_dpi or "off",
+    quality.grayscale,
+    quality.denoise,
+    quality.binarize,
+    quality.deskew,
+    quality.preserve_layout,
+    quality.psm if quality.psm is not None else "default",
+)
 if settings.api_tokens:
     logger.info("auth: %d service token(s) accepted", len(settings.api_tokens))
 else:
@@ -69,6 +82,7 @@ else:
 engine = OcrEngine(
     timeout_seconds=settings.tesseract_timeout_seconds,
     max_pages=settings.max_pages,
+    quality=settings.quality,
 )
 
 PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
