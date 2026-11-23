@@ -50,6 +50,20 @@ cd ../capstone-paperless-ngx
 make modernized-up && make e2e-ocr-evidence
 ```
 
+## Upload limits
+
+`OCR_SERVICE_MAX_UPLOAD_BYTES` (default 15 MiB, `.env.example`) is enforced
+**while the body streams in**, not after it is spooled: a `Content-Length` above
+the limit plus 64 KiB of multipart framing gets `413 payload_too_large` without
+reading the body, and a chunked upload is cut off the moment it crosses the cap.
+Authentication runs first, and the exact check on the file part and the
+file-vs-`options` MIME cross-check (`400 mime_type_mismatch`) stay in the route.
+Choice and alternatives (uvicorn, a proxy) in
+[ADR 0002](docs/adr/0002-upload-limit-at-the-edge.md); behind a reverse proxy,
+also set its body limit slightly above the service's (e.g. nginx
+`client_max_body_size 16m;`). Ghostscript was removed from the image, since
+nothing uses it.
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no

@@ -27,7 +27,7 @@ lint             build
 | build | `build-image` | builds the production image like `make build`; `scripts/smoke.sh` starts it, waits for its own `HEALTHCHECK` to report `healthy`, checks `GET /health` (`status: ok`, Tesseract available, `contract_version: 1.0`) and that an unauthenticated `POST /api/v1/ocr/process` is refused with `401 application/problem+json`; then `make test` builds `Dockerfile.test` on top of the image and runs the unit and contract suite inside it | the build fails, the container never becomes healthy, a smoke check fails, or a test fails (including `openapi.yaml` drifting from the app) |
 
 The tests run in `Dockerfile.test`, i.e. on the production image with real
-Tesseract, Ghostscript and Poppler, so they exercise exactly what is deployed.
+Tesseract and Poppler, so they exercise exactly what is deployed.
 Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and
 `hadolint:v2.12.0` images) so a new release cannot turn the pipeline red on its
 own. Bump them in a normal merge request.

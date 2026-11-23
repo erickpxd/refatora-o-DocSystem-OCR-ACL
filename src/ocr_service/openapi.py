@@ -40,7 +40,10 @@ DESCRIPTION = (
     "**Limits (defaults, configurable through the environment).** Upload: "
     f"{DEFAULT_MAX_UPLOAD_BYTES} bytes (15 MiB, `OCR_SERVICE_MAX_UPLOAD_BYTES`); "
     f"PDF: {DEFAULT_MAX_PAGES} pages (`OCR_SERVICE_MAX_PAGES`). The OCR Mock "
-    "accepts 10 MiB (`OCR_MOCK_MAX_UPLOAD_BYTES`).\n\n"
+    "uses the same default (`OCR_MOCK_MAX_UPLOAD_BYTES`). The limit is enforced "
+    "while the body streams in: a request whose body exceeds the limit plus 64 KiB "
+    "of multipart framing is answered 413 as soon as the limit is crossed, before "
+    "the body is fully received (the connection is then closed).\n\n"
     "**`metadata` extension.** `OcrResult.metadata` only exists on the real "
     "service; the Mock does not send it, so the field is optional and nullable.\n\n"
     "**Paths.** `POST /api/v1/ocr/process` is the one used in production; "
@@ -62,7 +65,13 @@ ERROR_CODES: dict[str, dict[str, str]] = {
         ),
     },
     "401": {"unauthorized": "Bearer token missing or invalid."},
-    "413": {"payload_too_large": "Document above the upload limit."},
+    "413": {
+        "payload_too_large": (
+            "Document above the upload limit. Rejected as early as possible: from "
+            "`Content-Length` when sent, otherwise while the body streams in. The "
+            "answer carries `Connection: close` because the rest of the body is not read."
+        ),
+    },
     "415": {"unsupported_mime_type": "MIME type is not PDF, PNG, JPEG or TIFF."},
     "422": {
         "invalid_options": "The `options` part is not a valid OcrOptions JSON.",

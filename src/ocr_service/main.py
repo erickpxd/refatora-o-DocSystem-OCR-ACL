@@ -22,6 +22,7 @@ from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
 from ocr_service.engine import DocumentRejectedError
 from ocr_service.engine import OcrEngine
+from ocr_service.limits import BodyLimitMiddleware
 from ocr_service.logging import setup_logging
 from ocr_service.openapi import build_openapi
 from ocr_service.schemas import CONTRACT_VERSION
@@ -56,10 +57,12 @@ app = FastAPI(
     title="OCR Modernization Service",
     version="1.0.0",
     description=(
-        "Microsserviço de OCR real com Tesseract (por/eng), Ghostscript e contratos compatíveis."
+        "Microsserviço de OCR real com Tesseract (por/eng), Poppler e contratos compatíveis."
     ),
 )
 
+# Added first = inner: authentication runs first, then the body cap, then the route.
+app.add_middleware(BodyLimitMiddleware, max_upload_bytes=settings.max_upload_bytes)
 app.add_middleware(AuthMiddleware, settings=settings)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
