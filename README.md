@@ -35,6 +35,21 @@ image, smoke-tests it (`HEALTHCHECK`, `/health`, auth) and runs the suite in
 (`make lint`, `make typecheck`, `make smoke`, `make test`) and the merge rule are
 in [`docs/ci.md`](docs/ci.md).
 
+## End-to-end evidence with the Paperless UI
+
+The full path (Paperless upload, the ACL, this service, results in the monolith)
+and the fallback when this service is down were run against the real
+`make modernized-up` stack. The scenario, the throwaway-stack recipe and the
+captured run live in the monolith repository:
+`capstone-paperless-ngx/docs/e2e-evidence.md` and
+`capstone-paperless-ngx/docs/evidence/e2e-ocr-service.txt`. To repeat it:
+
+```bash
+cd ../capstone-paperless-ngx
+# .env with OCR_ACL_ENABLED=true, then:
+make modernized-up && make e2e-ocr-evidence
+```
+
 ## API contract (OpenAPI)
 
 The FastAPI app is the **single source of truth** for the OCR contract. Routes,
