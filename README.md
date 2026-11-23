@@ -114,6 +114,21 @@ count, language, MIME type and outcome. Spans and log lines share the
 `X-Request-ID`/`request_id` and the trace id. Run it with Jaeger, span reference:
 [`docs/tracing.md`](docs/tracing.md).
 
+## OCR quality
+
+Text quality, not just availability, is what Paperless users search on. Optional
+preprocessing (resolution, deskew, grayscale, denoise, binarize), a layout mode that
+keeps lines and reads columns in order, and the PDF render resolution are env flags,
+**all off by default** (`OCR_PREPROCESS_*`, `OCR_TEXT_LAYOUT`, `OCR_PDF_RENDER_DPI`,
+`OCR_TESSERACT_PSM`; see `.env.example`), so the default behaves as before. **Every frame
+of a multi-frame TIFF is read** (one page per frame, within `OCR_SERVICE_MAX_PAGES`). The
+searchable PDF is checked against its picture and has the scan's real page size. On the
+synthetic corpus in `tests/fixtures/ocr` the settings take a skewed page from unreadable
+to 100%, a 75 dpi page from 89% to 100%, a noisy JPEG from 31% to 99% and two columns from
+64% to 100%, for about +0.8 s per A4 page. Results, screenshots and limits:
+[`docs/ocr-quality.md`](docs/ocr-quality.md); decision and trade-offs:
+[ADR 0005](docs/adr/0005-ocr-preprocessing-defaults.md).
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no

@@ -31,6 +31,7 @@ POST /api/v1/ocr/process        server span, one per request
 └── ocr.engine.process          mime type, language, page count, outcome
     ├── ocr.parse               open the image / read the PDF (page count, text layer?)
     ├── ocr.render              PDF → page images (scanned PDFs only)
+    ├── ocr.preprocess          one per page, only when a preprocessing flag is set
     ├── ocr.tesseract           one per page (ocr.page)
     ├── ocr.archive.page        one per page, scanned PDFs with produce_archive
     └── ocr.archive             the searchable PDF
@@ -39,9 +40,10 @@ POST /api/v1/ocr/process        server span, one per request
 | Span | Attributes |
 | --- | --- |
 | `{METHOD} {route}` (server) | `http.request.method`, `url.path`, `http.route`, `http.response.status_code`, `ocr.request_id`, `ocr.outcome` (`succeeded`/`failed`) |
-| `ocr.engine.process` | `ocr.mime_type`, `ocr.language`, `ocr.produce_archive`, `ocr.page_count`, `ocr.mean_confidence`, `ocr.warning_count`, `ocr.outcome`, `ocr.error_code` |
+| `ocr.engine.process` | `ocr.mime_type`, `ocr.language`, `ocr.produce_archive`, `ocr.page_count`, `ocr.mean_confidence`, `ocr.warning_count`, `ocr.outcome`, `ocr.error_code`, `ocr.preprocess` (steps that ran on any page) |
 | `ocr.parse` | `ocr.mime_type`, `ocr.page_count`, `ocr.has_text_layer` (PDF) |
 | `ocr.render` | `ocr.page_count` |
+| `ocr.preprocess` | `ocr.page`, `ocr.steps` (those that changed the page, e.g. `deskew,grayscale`), `ocr.skew_degrees` (the deskew estimate, 0 when none) |
 | `ocr.tesseract` | `ocr.page`, `ocr.language` |
 | `ocr.archive`, `ocr.archive.page` | `ocr.source` (`ocr`/`text_layer`), `ocr.page`, `ocr.language` |
 
