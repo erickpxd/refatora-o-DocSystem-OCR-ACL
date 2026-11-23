@@ -8,6 +8,8 @@ import logging
 import sys
 from typing import Any
 
+from opentelemetry import trace
+
 REQUIRED_LOG_FIELDS = (
     "trace_id",
     "document_type",
@@ -35,6 +37,11 @@ class JsonFormatter(logging.Formatter):
         }
         for field in REQUIRED_LOG_FIELDS:
             payload[field] = getattr(record, field, None)
+
+        span_context = trace.get_current_span().get_span_context()
+        if span_context.is_valid:
+            payload["otel_trace_id"] = trace.format_trace_id(span_context.trace_id)
+            payload["otel_span_id"] = trace.format_span_id(span_context.span_id)
 
         for k, v in record.__dict__.items():
             if k not in _RESERVED_ATTRS and not k.startswith("_") and k not in payload:

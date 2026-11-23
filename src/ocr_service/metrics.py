@@ -43,6 +43,7 @@ __all__ = [
     "CONTENT_TYPE_LATEST",
     "MetricsMiddleware",
     "observe_engine",
+    "route_label",
     "record_engine_error",
     "record_processed",
     "render",
@@ -133,22 +134,26 @@ def render() -> bytes:
     return generate_latest(REGISTRY)
 
 
+def route_label(scope: Scope) -> str:
+    """The request path if it is one of the app's own routes, else ``unmatched``.
+
+    Routing happens after authentication, so ``scope["route"]`` is not set yet for
+    a ``401``: the path is matched against the app's routes instead. Whatever the
+    caller sends outside them collapses into one value.
+    """
+    routes = getattr(scope.get("app"), "routes", ())
+    return (
+        scope["path"]
+        if any(scope["path"] == getattr(r, "path", None) for r in routes)
+        else (UNMATCHED_ROUTE)
+    )
+
+
 class MetricsMiddleware:
     """Counts every HTTP request and times it, outside every other layer."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
-        self._routes: frozenset[str] | None = None
-
-    def _route_label(self, scope: Scope) -> str:
-        # Routing happens after authentication, so scope["route"] is not set yet for
-        # a 401: match the path against the app's own routes instead.
-        if self._routes is None:
-            app = scope.get("app")
-            self._routes = frozenset(
-                path for route in getattr(app, "routes", ()) if (path := getattr(route, "path", ""))
-            )
-        return scope["path"] if scope["path"] in self._routes else UNMATCHED_ROUTE
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -168,6 +173,6 @@ class MetricsMiddleware:
             await self.app(scope, receive, send_capturing_status)
         finally:
             method = scope["method"] if scope["method"] in KNOWN_METHODS else "OTHER"
-            route = self._route_label(scope)
+            route = route_label(scope)
             HTTP_REQUESTS.labels(method, route, str(status)).inc()
             HTTP_DURATION.labels(method, route).observe(time.perf_counter() - started)

@@ -90,6 +90,9 @@ class AccessLogMiddleware:
             ],
         }
         status = 500  # what the caller gets if the application dies before answering
+        # Inner layers add fields the access event should carry (the trace id).
+        log_context: dict[str, str] = {}
+        scope["ocr_log_context"] = log_context
 
         async def send_with_id(message: Message) -> None:
             nonlocal status
@@ -115,5 +118,6 @@ class AccessLogMiddleware:
                     "path": scope["path"],
                     "client_ip": client[0] if client else None,
                     "token_fp": token_fingerprint(_presented_token(headers)),
+                    **log_context,
                 },
             )
