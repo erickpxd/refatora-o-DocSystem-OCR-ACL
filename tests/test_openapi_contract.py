@@ -28,6 +28,7 @@ os.environ["OCR_SERVICE_TOKEN"] = "test-ocr-token"
 
 from fastapi.testclient import TestClient
 
+from documents import blank_pdf
 from ocr_service import main
 from ocr_service.config import DEFAULT_MAX_PAGES
 from ocr_service.config import DEFAULT_MAX_UPLOAD_BYTES
@@ -242,7 +243,7 @@ def test_every_error_code_is_documented_under_its_status() -> None:
         "401": {"unauthorized"},
         "413": {"payload_too_large"},
         "415": {"unsupported_mime_type"},
-        "422": {"invalid_options"},
+        "422": {"invalid_options", "too_many_pages", "invalid_document"},
         "500": {"engine_error"},
         "503": {"service_misconfigured"},
     }
@@ -381,6 +382,26 @@ def test_each_error_code_is_emitted_as_documented(path: str, monkeypatch) -> Non
     )
     _assert_documented_error(_post(path, options="not-json"), 422, "invalid_options")
     _assert_documented_error(
+        _post(
+            path,
+            content=blank_pdf(DEFAULT_MAX_PAGES + 1),
+            options=_options(mime_type="application/pdf"),
+            file_type="application/pdf",
+        ),
+        422,
+        "too_many_pages",
+    )
+    _assert_documented_error(
+        _post(
+            path,
+            content=b"%PDF-1.4 broken",
+            options=_options(mime_type="application/pdf"),
+            file_type="application/pdf",
+        ),
+        422,
+        "invalid_document",
+    )
+    _assert_documented_error(
         _post(path, options=_options(mime_type="text/plain"), file_type="text/plain"),
         415,
         "unsupported_mime_type",
@@ -391,7 +412,7 @@ def test_each_error_code_is_emitted_as_documented(path: str, monkeypatch) -> Non
     monkeypatch.undo()
 
     def explode(**_kwargs: Any) -> ProcessingResult:
-        raise ValueError("PDF has 51 pages; the limit is 50.")
+        raise RuntimeError("Tesseract process timeout")
 
     monkeypatch.setattr(main.engine, "process", explode)
     _assert_documented_error(_post(path), 500, "engine_error")

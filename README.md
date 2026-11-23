@@ -55,7 +55,7 @@ The spec documents what the service really does:
 - every error code per status (`400`, `401`, `413`, `415`, `422`, `500
   engine_error`, `503`) as `application/problem+json`;
 - the default limits: 15 MiB per upload (`OCR_SERVICE_MAX_UPLOAD_BYTES`) and 50
-  PDF pages (`OCR_SERVICE_MAX_PAGES`; a PDF above it fails as `500 engine_error`);
+  PDF pages (`OCR_SERVICE_MAX_PAGES`; a PDF above it is a non-retryable `422 too_many_pages`);
 - `servers` for the real service (`http://ocr-service:8001`), the Mock
   (`http://ocr-mock:8001`), local runs and a relative `/`.
 
@@ -80,8 +80,8 @@ lives in `capstone-paperless-ngx`: `poc/tests/test_acl_ocr_service_interop.py`
 runs the real `OcrAclClient` against this service over HTTP (no mocked
 transport) and checks Bearer auth, `X-Contract-Version`, the `X-Request-ID` echo,
 the `input_sha256` match, `application/json` vs `application/problem+json`, the
-`metadata` extension and the retry classification (`401`, `400`, `413`, `415`
-not retried; `500 engine_error` retried).
+`metadata` extension and the retry classification (`401`, `400`, `413`, `415`,
+`422` not retried; `500 engine_error` retried).
 
 ```bash
 make interop     # builds this service, runs it in Docker, runs the ACL suite
