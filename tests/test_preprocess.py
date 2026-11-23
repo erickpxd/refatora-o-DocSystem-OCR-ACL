@@ -11,25 +11,11 @@ os.environ.setdefault("OCR_SERVICE_TOKEN", "test-ocr-token")
 from PIL import Image
 from PIL import ImageDraw
 
+from documents import text_lines
 from ocr_service import preprocess
 from ocr_service.config import quality_from_env
 from ocr_service.preprocess import QualityConfig
 from ocr_service.preprocess import prepare
-
-
-def text_lines(width: int = 700, height: int = 500, mode: str = "L") -> Image.Image:
-    """White page with rows of dark 'words', like a paragraph seen from far away."""
-    image = Image.new("L", (width, height), 255)
-    draw = ImageDraw.Draw(image)
-    for row in range(10):
-        top = 40 + row * 40
-        x = 40
-        while x < width - 80:
-            word = 20 + (x * 7 + row * 13) % 50
-            draw.rectangle([x, top, x + word, top + 14], fill=20)
-            x += word + 14
-    return image.convert(mode)
-
 
 # -- defaults are the old behaviour ---------------------------------------------------------
 

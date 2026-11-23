@@ -30,7 +30,9 @@ from ocr_service import engine as engine_module
 from ocr_service import main
 from ocr_service.access import access_logger
 from ocr_service.engine import DocumentRejectedError
+from ocr_service.engine import OcrEngine
 from ocr_service.logging import JsonFormatter
+from ocr_service.preprocess import QualityConfig
 from ocr_service.tracing import build_provider
 
 EXPORTER = InMemorySpanExporter()
@@ -154,6 +156,23 @@ def test_a_pdf_with_a_text_layer_skips_render_and_tesseract(
     assert "ocr.render" not in names and "ocr.tesseract" not in names
     assert attrs(named("ocr.parse")[0])["ocr.has_text_layer"] is True
     assert attrs(named("ocr.archive")[0]) == {"ocr.source": "text_layer"}
+
+
+def test_preprocessing_is_spanned_only_when_it_is_enabled(tesseract: None) -> None:
+    process(blank_png(), produce_archive=False)
+    assert named("ocr.preprocess") == []  # the defaults add no span
+
+    EXPORTER.clear()
+    quality = QualityConfig(binarize=True, deskew=True)
+    OcrEngine(quality=quality).process(
+        content=blank_png(), mime_type="image/png", language="por", produce_archive=False
+    )
+
+    (step,) = named("ocr.preprocess")
+    assert attrs(step)["ocr.page"] == 1
+    assert attrs(step)["ocr.skew_degrees"] == 0.0
+    assert attrs(step)["ocr.steps"] == "grayscale,binarize"
+    assert attrs(named("ocr.engine.process")[0])["ocr.preprocess"] == "binarize,grayscale"
 
 
 def test_no_archive_means_no_archive_span(tesseract: None) -> None:
