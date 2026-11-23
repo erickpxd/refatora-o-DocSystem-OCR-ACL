@@ -28,6 +28,7 @@ from PIL import UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf import PdfWriter
 
+from ocr_service import layout
 from ocr_service.preprocess import Prepared
 from ocr_service.preprocess import QualityConfig
 from ocr_service.preprocess import prepare
@@ -97,27 +98,6 @@ class _PageRead:
     confidences: list[float]
 
 
-def _layout_text(ocr_data: Mapping[str, list[Any]], words: list[tuple[int, str]]) -> str:
-    """Words in Tesseract's reading order, with its line, paragraph and block breaks."""
-    blocks, paragraphs, lines = (ocr_data.get(k) for k in ("block_num", "par_num", "line_num"))
-    if not (blocks and paragraphs and lines):
-        return " ".join(word for _, word in words)
-    pieces: list[str] = []
-    previous: tuple[int, int, int] | None = None
-    for index, word in words:
-        key = (blocks[index], paragraphs[index], lines[index])
-        if previous is None:
-            pieces.append(word)
-        elif key == previous:
-            pieces.append(" " + word)
-        elif key[:2] == previous[:2]:
-            pieces.append("\n" + word)  # next line of the same paragraph
-        else:
-            pieces.append("\n\n" + word)  # next paragraph or column block
-        previous = key
-    return "".join(pieces).strip()
-
-
 def _read_page(ocr_data: Mapping[str, list[Any]], preserve_layout: bool) -> _PageRead:
     words: list[tuple[int, str]] = []
     confidences: list[float] = []
@@ -132,7 +112,7 @@ def _read_page(ocr_data: Mapping[str, list[Any]], preserve_layout: bool) -> _Pag
         if word and word.strip():
             words.append((index, word.strip()))
     if preserve_layout:
-        text = _layout_text(ocr_data, words)
+        text = layout.assemble(ocr_data, words)
     else:
         text = " ".join(word for _, word in words).strip()
     mean = round(sum(confidences) / len(confidences), 2) if confidences else None
