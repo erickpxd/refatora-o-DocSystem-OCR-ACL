@@ -14,10 +14,12 @@ from fastapi import Header
 from fastapi import Security
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.security import HTTPBearer
 from pydantic import ValidationError
 
+from ocr_service import metrics
 from ocr_service.access import AccessLogMiddleware
 from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
@@ -86,6 +88,7 @@ app.add_middleware(IPRateLimitMiddleware, config=rate_limit)
 # Outermost: resolves the request id for every layer below and logs every request,
 # including the ones refused before they reach a route.
 app.add_middleware(AccessLogMiddleware)
+app.add_middleware(metrics.MetricsMiddleware)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 
@@ -144,6 +147,13 @@ def health_check() -> dict[str, object]:
         "contract_version": CONTRACT_VERSION,
         "engine": tess_health,
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics() -> Response:
+    """Prometheus text exposition. Not part of the OCR contract, hence not in the spec."""
+    metrics.set_engine_available(bool(engine.check_health().get("available")))
+    return Response(metrics.render(), media_type=metrics.CONTENT_TYPE_LATEST)
 
 
 @app.post(
