@@ -10,7 +10,10 @@ from dataclasses import dataclass
 
 import pytesseract
 from pdf2image import convert_from_bytes
+from pdf2image.exceptions import PDFPageCountError
+from pdf2image.exceptions import PDFSyntaxError
 from PIL import Image
+from PIL import UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf import PdfWriter
 
@@ -19,6 +22,23 @@ from ocr_service.schemas import OcrMetadata
 from ocr_service.schemas import OcrPageMetadata
 
 logger = logging.getLogger("ocr_service")
+
+# Codes of the deterministic rejections below. They map to 422 in the API and are
+# never retryable: the same document fails the same way every time.
+TOO_MANY_PAGES = "too_many_pages"
+INVALID_DOCUMENT = "invalid_document"
+
+
+class DocumentRejectedError(Exception):
+    """The document itself is the problem (limit exceeded, corrupt, unreadable).
+
+    Anything else that escapes the engine (a Tesseract timeout, a missing
+    binary, an unexpected bug) is an engine failure and stays retryable.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(slots=True)
@@ -97,7 +117,13 @@ class OcrEngine:
         produce_archive: bool,
         warnings: list[str],
     ) -> ProcessingResult:
-        img = Image.open(io.BytesIO(content))
+        try:
+            img = Image.open(io.BytesIO(content))
+            img.load()  # decode now, so a corrupt image is rejected here
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+            raise DocumentRejectedError(
+                INVALID_DOCUMENT, f"Imagem ilegível ou corrompida: {exc}"
+            ) from exc
         ocr_data = pytesseract.image_to_data(
             img,
             lang=language,
@@ -171,13 +197,19 @@ class OcrEngine:
         produce_archive: bool,
         warnings: list[str],
     ) -> ProcessingResult:
-        reader = PdfReader(io.BytesIO(content))
-        total_pages = len(reader.pages)
+        try:
+            reader = PdfReader(io.BytesIO(content))
+            total_pages = len(reader.pages)  # also fails for encrypted PDFs
+        except Exception as exc:
+            raise DocumentRejectedError(
+                INVALID_DOCUMENT, f"PDF ilegível, protegido ou corrompido: {exc}"
+            ) from exc
         if total_pages == 0:
-            raise ValueError("PDF não contém páginas legíveis.")
+            raise DocumentRejectedError(INVALID_DOCUMENT, "PDF não contém páginas legíveis.")
         if total_pages > self._max_pages:
-            raise ValueError(
-                f"PDF contém {total_pages} páginas; limite configurado é {self._max_pages}."
+            raise DocumentRejectedError(
+                TOO_MANY_PAGES,
+                f"PDF contém {total_pages} páginas; limite configurado é {self._max_pages}.",
             )
 
         page_texts: list[str] = []
@@ -219,7 +251,12 @@ class OcrEngine:
                 )
         else:
             # PDF escaneado (requer renderização das páginas e OCR Tesseract)
-            images = convert_from_bytes(content)
+            try:
+                images = convert_from_bytes(content)
+            except (PDFPageCountError, PDFSyntaxError) as exc:
+                raise DocumentRejectedError(
+                    INVALID_DOCUMENT, f"PDF não pôde ser renderizado: {exc}"
+                ) from exc
             pdf_writer = PdfWriter()
 
             for idx, img in enumerate(images, start=1):

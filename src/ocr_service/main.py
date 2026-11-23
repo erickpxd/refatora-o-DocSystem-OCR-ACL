@@ -20,6 +20,7 @@ from pydantic import ValidationError
 
 from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
+from ocr_service.engine import DocumentRejectedError
 from ocr_service.engine import OcrEngine
 from ocr_service.logging import setup_logging
 from ocr_service.openapi import build_openapi
@@ -228,6 +229,17 @@ async def process_document(
             mime_type=mime_type,
             language=parsed_options.language,
             produce_archive=parsed_options.produce_archive,
+        )
+    except DocumentRejectedError as exc:
+        latency = max(0, round((time.perf_counter() - started) * 1000))
+        return _problem_response(
+            422,
+            request_id,
+            exc.code,
+            str(exc),
+            retryable=False,
+            document_type=mime_type,
+            latency_ms=latency,
         )
     except Exception as exc:
         latency = max(0, round((time.perf_counter() - started) * 1000))

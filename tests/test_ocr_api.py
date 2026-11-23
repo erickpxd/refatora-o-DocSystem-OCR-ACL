@@ -3,10 +3,13 @@ from __future__ import annotations
 import hashlib
 import os
 
+import pytest
 from fastapi.testclient import TestClient
 
 os.environ["OCR_SERVICE_TOKEN"] = "test-ocr-token"
 
+from documents import blank_pdf
+from documents import blank_png
 from ocr_service.engine import ProcessingResult
 from ocr_service.main import app
 from ocr_service.main import engine
@@ -199,3 +202,85 @@ def test_matching_types_are_compared_as_media_types(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert OcrResult.model_validate(response.json()).text == "ok"
+
+
+def _post_document(content: bytes, mime_type: str, filename: str):
+    options = (
+        _options("request-doc").replace("image/png", mime_type).replace("sample.png", filename)
+    )
+    return TestClient(app).post(
+        "/api/v1/ocr/process",
+        headers=_headers("request-doc"),
+        files={"file": (filename, content, mime_type), "options": (None, options)},
+    )
+
+
+def _assert_rejected(response, code: str) -> None:
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+    error = ErrorEnvelope.model_validate(response.json())
+    assert error.request_id == "request-doc"
+    assert error.error.code == code
+    assert error.error.retryable is False
+
+
+def test_pdf_above_the_page_limit_is_a_non_retryable_422() -> None:
+    limit = engine._max_pages
+
+    response = _post_document(blank_pdf(limit + 1), "application/pdf", "big.pdf")
+
+    _assert_rejected(response, "too_many_pages")
+    assert f"{limit + 1} páginas" in response.json()["error"]["message"]
+
+
+def test_pdf_at_the_page_limit_is_not_rejected_for_its_size(monkeypatch) -> None:
+    monkeypatch.setattr(engine, "_max_pages", 3)
+
+    response = _post_document(blank_pdf(4), "application/pdf", "big.pdf")
+    _assert_rejected(response, "too_many_pages")
+
+    # Three pages are within the lowered limit: the size check lets it through
+    # (the blank pages then go to the OCR engine, which may or may not be present).
+    response = _post_document(blank_pdf(3), "application/pdf", "ok.pdf")
+    assert response.json().get("error", {}).get("code") != "too_many_pages"
+
+
+def test_pdf_without_pages_is_a_non_retryable_422() -> None:
+    _assert_rejected(
+        _post_document(blank_pdf(0), "application/pdf", "none.pdf"), "invalid_document"
+    )
+
+
+def test_corrupt_pdf_is_a_non_retryable_422() -> None:
+    _assert_rejected(
+        _post_document(b"%PDF-1.4 this is not a pdf", "application/pdf", "bad.pdf"),
+        "invalid_document",
+    )
+
+
+def test_corrupt_image_is_a_non_retryable_422() -> None:
+    _assert_rejected(_post_document(b"not an image", "image/png", "bad.png"), "invalid_document")
+    truncated = blank_png(256, 256)[:-40]
+    _assert_rejected(_post_document(truncated, "image/png", "cut.png"), "invalid_document")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        RuntimeError("Tesseract process timeout"),
+        FileNotFoundError("tesseract is not installed"),
+        ValueError("an unexpected bug"),
+    ],
+)
+def test_real_engine_failures_stay_retryable_500s(monkeypatch, failure: Exception) -> None:
+    def explode(**_kwargs):
+        raise failure
+
+    monkeypatch.setattr(engine, "process", explode)
+
+    response = _post_document(blank_png(), "image/png", "sample.png")
+
+    assert response.status_code == 500
+    error = ErrorEnvelope.model_validate(response.json())
+    assert error.error.code == "engine_error"
+    assert error.error.retryable is True
