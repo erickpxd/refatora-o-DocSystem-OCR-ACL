@@ -14,10 +14,12 @@ from fastapi import Header
 from fastapi import Security
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.security import HTTPBearer
 from pydantic import ValidationError
 
+from ocr_service import metrics
 from ocr_service.access import AccessLogMiddleware
 from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
@@ -86,6 +88,7 @@ app.add_middleware(IPRateLimitMiddleware, config=rate_limit)
 # Outermost: resolves the request id for every layer below and logs every request,
 # including the ones refused before they reach a route.
 app.add_middleware(AccessLogMiddleware)
+app.add_middleware(metrics.MetricsMiddleware)
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="bearerAuth")
 
 
@@ -144,6 +147,13 @@ def health_check() -> dict[str, object]:
         "contract_version": CONTRACT_VERSION,
         "engine": tess_health,
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics() -> Response:
+    """Prometheus text exposition. Not part of the OCR contract, hence not in the spec."""
+    metrics.set_engine_available(bool(engine.check_health().get("available")))
+    return Response(metrics.render(), media_type=metrics.CONTENT_TYPE_LATEST)
 
 
 @app.post(
@@ -252,6 +262,7 @@ async def process_document(
 
     input_sha256 = hashlib.sha256(content).hexdigest()
 
+    engine_started = time.perf_counter()
     try:
         proc_result = engine.process(
             content=content,
@@ -260,6 +271,8 @@ async def process_document(
             produce_archive=parsed_options.produce_archive,
         )
     except DocumentRejectedError as exc:
+        metrics.observe_engine(mime_type, "failed", time.perf_counter() - engine_started)
+        metrics.record_engine_error(exc.code)
         latency = max(0, round((time.perf_counter() - started) * 1000))
         return _problem_response(
             422,
@@ -271,6 +284,8 @@ async def process_document(
             latency_ms=latency,
         )
     except Exception as exc:
+        metrics.observe_engine(mime_type, "failed", time.perf_counter() - engine_started)
+        metrics.record_engine_error("engine_error")
         latency = max(0, round((time.perf_counter() - started) * 1000))
         return _problem_response(
             500,
@@ -282,6 +297,10 @@ async def process_document(
             latency_ms=latency,
         )
 
+    metrics.observe_engine(mime_type, "succeeded", time.perf_counter() - engine_started)
+    metrics.record_processed(
+        mime_type, proc_result.page_count, proc_result.metadata.mean_confidence
+    )
     latency = max(0, round((time.perf_counter() - started) * 1000))
     proc_result.metadata.processing_ms = latency
 
