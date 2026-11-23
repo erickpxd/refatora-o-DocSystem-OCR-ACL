@@ -193,7 +193,8 @@ def test_documented_limits_are_the_service_defaults() -> None:
     description = _static()["info"]["description"]
     assert "15728640" in description and "15 MiB" in description
     assert "50 pages" in description
-    assert "10 MiB" in description  # the Mock's own limit
+    assert "same default" in description  # the Mock aligns with the service
+    assert "64 KiB" in description  # the multipart allowance of the streaming cap
 
 
 def test_options_limits_are_pinned() -> None:
