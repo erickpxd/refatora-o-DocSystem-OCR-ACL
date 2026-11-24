@@ -340,7 +340,7 @@ def evaluate(report: dict[str, Any], max_p95: float | None, max_probe_s: float) 
             )
         p95 = scenario["latency"].get("p95")
         if max_p95 is not None and p95 is not None and p95 > max_p95:
-            reasons.append(f"{scenario['name']}: p95 {p95:.1f}s above {max_p95:.0f}s")
+            reasons.append(f"{scenario['name']}: p95 {p95:.1f}s above {max_p95:g}s")
     for name, probe in report["health"].items():
         if probe["failed"]:
             reasons.append(

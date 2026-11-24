@@ -46,7 +46,6 @@ for image in "$SERVICE_IMAGE" "$TEST_IMAGE"; do
   docker image inspect "$image" >/dev/null 2>&1 || { fail "image $image not found: run 'make test-image'"; exit 1; }
 done
 mkdir -p "$OUT"
-chmod 777 "$OUT"
 docker network create "$NET" >/dev/null
 
 worker_pids() { # python processes of the container: the server and its workers
@@ -77,11 +76,15 @@ run_profile() { # profile, then extra service env args
   local limits=()
   [[ -n "${LOAD_MAX_P95:-}" ]] && limits=(--max-p95 "$LOAD_MAX_P95")
 
-  docker run --rm --network "$NET" --user "$(id -u):$(id -g)" --env PYTHONUSERBASE=/home/appuser/.local \
-    -e PROMETHEUS_MULTIPROC_DIR= -v "$OUT:/out" "$TEST_IMAGE" \
+  # No bind mount: under docker-in-docker a mount resolves on the daemon's filesystem, not on
+  # the job's. The client writes inside its container and the results are copied out.
+  local client="load-client-$$"
+  docker run --name "$client" --network "$NET" -e PROMETHEUS_MULTIPROC_DIR= "$TEST_IMAGE" \
     python /app/scripts/loadtest.py --url "http://$SERVICE:8001" --token "$TOKEN" \
-    --profile "$profile" --out /out --meta "$meta" --workers "$WORKERS" \
+    --profile "$profile" --out /tmp/out --meta "$meta" --workers "$WORKERS" \
     --budget "$RATELIMIT_BUDGET" "${limits[@]}" || rc=$?
+  docker cp "$client:/tmp/out/." "$OUT/" >/dev/null 2>&1 || { fail "no results from the client"; rc=1; }
+  docker rm -f "$client" >/dev/null 2>&1 || true
 
   pids_after="$(worker_pids)"
   cpu1="$(cgroup "awk '/usage_usec/{print \$2}' /sys/fs/cgroup/cpu.stat")"
