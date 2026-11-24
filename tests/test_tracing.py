@@ -68,6 +68,11 @@ def tesseract(monkeypatch: pytest.MonkeyPatch) -> None:
         engine_module.pytesseract, "image_to_pdf_or_hocr", lambda *_a, **_k: blank_pdf(1)
     )
     monkeypatch.setattr(
+        engine_module.tesseract,
+        "text_and_pdf",
+        lambda *_a, **_k: ({"text": ["olá", "mundo"], "conf": ["90", "80"]}, blank_pdf(1)),
+    )
+    monkeypatch.setattr(
         engine_module,
         "convert_from_bytes",
         lambda content, **_k: [Image.new("L", (8, 8))] * len(pypdf.PdfReader(_bio(content)).pages),
@@ -122,11 +127,16 @@ def test_an_image_is_spanned_parse_tesseract_archive_under_one_process_span(
     }
     for child in finished()[:-1]:
         assert child.parent is not None and child.parent.span_id == root.context.span_id
-    assert attrs(named("ocr.tesseract")[0]) == {"ocr.page": 1, "ocr.language": "por"}
+    # one run gives the text and the PDF, so there is no separate archive span per page
+    assert attrs(named("ocr.tesseract")[0]) == {
+        "ocr.page": 1,
+        "ocr.language": "por",
+        "ocr.archive": True,
+    }
     assert attrs(named("ocr.parse")[0]) == {"ocr.mime_type": "image/png", "ocr.page_count": 1}
 
 
-def test_a_scanned_pdf_has_render_and_one_tesseract_and_archive_span_per_page(
+def test_a_scanned_pdf_has_render_and_one_tesseract_span_per_page_and_one_archive_span(
     tesseract: None,
 ) -> None:
     process(blank_pdf(3), mime_type="application/pdf", produce_archive=True)
@@ -137,8 +147,9 @@ def test_a_scanned_pdf_has_render_and_one_tesseract_and_archive_span_per_page(
         "ocr.has_text_layer": False,
     }
     assert attrs(named("ocr.render")[0]) == {"ocr.page_count": 3}
-    assert [attrs(s)["ocr.page"] for s in named("ocr.tesseract")] == [1, 2, 3]
-    assert [attrs(s)["ocr.page"] for s in named("ocr.archive.page")] == [1, 2, 3]
+    # pages are read in parallel, so the spans finish in any order
+    assert sorted(attrs(s)["ocr.page"] for s in named("ocr.tesseract")) == [1, 2, 3]
+    assert named("ocr.archive.page") == []  # the same run that read the page built its PDF
     assert attrs(named("ocr.archive")[0]) == {"ocr.source": "ocr"}
     assert attrs(named("ocr.engine.process")[0])["ocr.page_count"] == 3
 
@@ -213,7 +224,7 @@ def test_an_engine_failure_marks_the_spans_as_errors(
     monkeypatch.setattr(engine_module.pytesseract, "image_to_data", boom)
 
     with pytest.raises(RuntimeError):
-        process(blank_png())
+        process(blank_png(), produce_archive=False)  # with an archive the run falls back to text
 
     (root,) = named("ocr.engine.process")
     assert attrs(root)["ocr.outcome"] == "failed"
