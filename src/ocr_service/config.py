@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from dataclasses import field
+from pathlib import Path
 
 from ocr_service.preprocess import DEFAULT_RENDER_DPI
 from ocr_service.preprocess import SUPPORTED_PSM
@@ -20,6 +22,59 @@ DEFAULT_MAX_PAGES = 50
 DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
 DEFAULT_RATE_LIMIT_TOKEN_REQUESTS = 120
 DEFAULT_RATE_LIMIT_IP_REQUESTS = 240
+
+
+# Pages of one document OCR-ed at the same time: bounded, however many CPUs there are.
+MAX_AUTO_PAGE_PARALLELISM = 8
+MAX_PAGE_PARALLELISM = 32
+
+
+def _cgroup_cpu_quota() -> float | None:
+    """The CPU limit of this container in CPUs (``--cpus 2`` is 2.0), or None if unlimited."""
+    try:  # cgroup v2: "<quota> <period>", or "max <period>" when unlimited
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        return None if quota == "max" else int(quota) / int(period)
+    except (OSError, ValueError):
+        pass
+    try:  # cgroup v1
+        base = Path("/sys/fs/cgroup/cpu")
+        quota_us = int((base / "cpu.cfs_quota_us").read_text())
+        period_us = int((base / "cpu.cfs_period_us").read_text())
+        return None if quota_us < 0 else quota_us / period_us
+    except (OSError, ValueError, ZeroDivisionError):
+        return None
+
+
+def available_cpus() -> int:
+    """CPUs this process may really use: the CPU affinity, lowered to the container's quota.
+
+    ``os.cpu_count()`` reports the host's cores even inside a container limited to two of
+    them (``docker run --cpus 2``), which is what made Tesseract start 16 threads on 2 CPUs.
+    """
+    try:
+        count = len(os.sched_getaffinity(0))
+    except AttributeError:  # not on Linux
+        count = os.cpu_count() or 1
+    quota = _cgroup_cpu_quota()
+    if quota is not None:
+        count = min(count, max(1, math.ceil(quota)))
+    return max(1, count)
+
+
+def page_parallelism_from_env() -> int:
+    """``OCR_PAGE_PARALLELISM``: pages of one document read at once; unset or 0 is automatic.
+
+    Automatic follows the CPUs the container may use (see :func:`available_cpus`), up to
+    :data:`MAX_AUTO_PAGE_PARALLELISM`. ``1`` reads the pages one after the other, as before.
+    """
+    raw = os.getenv("OCR_PAGE_PARALLELISM", "").strip()
+    value = int(raw) if raw else 0
+    if not 0 <= value <= MAX_PAGE_PARALLELISM:
+        raise ValueError(
+            f"OCR_PAGE_PARALLELISM must be between 0 (automatic) and {MAX_PAGE_PARALLELISM}, "
+            f"got {value}"
+        )
+    return value or min(available_cpus(), MAX_AUTO_PAGE_PARALLELISM)
 
 
 def _as_int(value: str | None, default: int) -> int:
@@ -96,6 +151,7 @@ class Settings:
     rate_limit_token_requests: int = DEFAULT_RATE_LIMIT_TOKEN_REQUESTS
     rate_limit_ip_requests: int = DEFAULT_RATE_LIMIT_IP_REQUESTS
     quality: QualityConfig = field(default_factory=QualityConfig)
+    page_parallelism: int = 1
 
     @property
     def api_tokens(self) -> tuple[str, ...]:
@@ -133,4 +189,5 @@ class Settings:
                 "OCR_RATE_LIMIT_IP_REQUESTS", DEFAULT_RATE_LIMIT_IP_REQUESTS
             ),
             quality=quality_from_env(),
+            page_parallelism=page_parallelism_from_env(),
         )

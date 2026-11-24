@@ -1,0 +1,53 @@
+{
+ "label": "e2-legacy-p4",
+ "target": "legacy",
+ "config": {
+  "language": "por+eng",
+  "archive": true,
+  "repeat": 5,
+  "clients": 1
+ },
+ "environment": {
+  "python": "3.14.7",
+  "cpu_count": 16,
+  "affinity": 16,
+  "paperless": {
+   "OCR_LANGUAGE": "por+eng",
+   "OCR_MODE": "auto",
+   "OCR_OUTPUT_TYPE": "pdfa",
+   "OCR_CLEAN": "clean",
+   "OCR_DESKEW": "True",
+   "OCR_ROTATE_PAGES": "True",
+   "OCR_IMAGE_DPI": "None",
+   "THREADS_PER_WORKER": "1"
+  }
+ },
+ "throughput": {
+  "clients": 1,
+  "shard": "3/4",
+  "jobs": 2,
+  "ok": 2,
+  "failed": 0,
+  "errors": [],
+  "pages": 10,
+  "wall_s": 65.77169593199869,
+  "started_epoch": 1795536693.8859906,
+  "ended_epoch": 1795536759.6576865,
+  "pages_per_s": 0.1520410848207258,
+  "latency": {
+   "n": 2,
+   "min": 32.86673647799944,
+   "p50": 32.882534574499005,
+   "p95": 32.89675286134862,
+   "max": 32.89833267099857,
+   "mean": 32.882534574499005
+  },
+  "cpu_seconds": 65.14617000000001
+ },
+ "started_epoch": 1795536658.7211285,
+ "ended_epoch": 1795536759.6579921,
+ "resources": {
+  "cpu_seconds": 167.854983,
+  "memory_peak_mib": 1119.6953125
+ }
+}

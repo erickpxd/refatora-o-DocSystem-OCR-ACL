@@ -1,0 +1,43 @@
+{
+ "label": "e2-service-w2-ompunset",
+ "target": "service",
+ "config": {
+  "language": "por+eng",
+  "archive": true,
+  "repeat": 5,
+  "clients": 2
+ },
+ "environment": {
+  "python": "3.14.7",
+  "cpu_count": 16,
+  "affinity": 16
+ },
+ "throughput": {
+  "clients": 2,
+  "shard": "0/1",
+  "jobs": 8,
+  "ok": 8,
+  "failed": 0,
+  "errors": [],
+  "pages": 16,
+  "wall_s": 44.062863232999916,
+  "started_epoch": 1795533143.8026228,
+  "ended_epoch": 1795533187.8654861,
+  "pages_per_s": 0.36311757398500494,
+  "latency": {
+   "n": 8,
+   "min": 4.300249778000762,
+   "p50": 5.093057281500478,
+   "p95": 22.627710731100343,
+   "max": 23.672736711000653,
+   "mean": 9.165784751750266
+  },
+  "cpu_seconds": 0.133899
+ },
+ "started_epoch": 1795533112.4428997,
+ "ended_epoch": 1795533187.8657525,
+ "resources": {
+  "cpu_seconds": 0.227136,
+  "memory_peak_mib": 82.015625
+ }
+}

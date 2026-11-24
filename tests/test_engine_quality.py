@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import os
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -31,6 +32,8 @@ class FakeTesseract:
     def __init__(self) -> None:
         self.data_calls: list[dict[str, Any]] = []
         self.pdf_calls: list[dict[str, Any]] = []
+        self.single_calls: list[dict[str, Any]] = []  # one run that gives text and PDF
+        self.single_error: Exception | None = None
         self.render_calls: list[dict[str, Any]] = []
         self.data: Callable[[Image.Image], dict[str, list[Any]]] = lambda image: {
             "text": ["olá", "mundo"],
@@ -50,6 +53,12 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeTesseract:
         tess.pdf_calls.append({"image": image, **kwargs})
         return PDF_LAYER
 
+    def text_and_pdf(image: Image.Image, **kwargs: Any) -> tuple[dict[str, list[Any]], bytes]:
+        tess.single_calls.append({"image": image, **kwargs})
+        if tess.single_error is not None:
+            raise tess.single_error
+        return tess.data(image), PDF_LAYER
+
     def convert(content: bytes, **kwargs: Any) -> list[Image.Image]:
         tess.render_calls.append(kwargs)
         count = len(pypdf.PdfReader(io.BytesIO(content)).pages)
@@ -58,6 +67,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeTesseract:
     monkeypatch.setattr(engine_module.pytesseract, "get_languages", lambda: ["por", "eng"])
     monkeypatch.setattr(engine_module.pytesseract, "image_to_data", image_to_data)
     monkeypatch.setattr(engine_module.pytesseract, "image_to_pdf_or_hocr", image_to_pdf)
+    monkeypatch.setattr(engine_module.tesseract, "text_and_pdf", text_and_pdf)
     monkeypatch.setattr(engine_module, "convert_from_bytes", convert)
     return tess
 
@@ -85,13 +95,24 @@ def test_with_the_defaults_tesseract_gets_the_decoded_pixels_and_no_extra_config
 ) -> None:
     png = blank_png(80, 40)
 
-    result = run(engine(), png, archive=True)
+    result = run(engine(), png)
 
     (call,) = fake.data_calls
     assert list(call["image"].getdata()) == list(Image.open(io.BytesIO(png)).getdata())
     assert call["config"] == ""
-    assert fake.pdf_calls[0]["config"] == ""
-    assert fake.pdf_calls[0]["image"] is call["image"]  # one image feeds both
+    assert result.text == "olá mundo" and result.page_count == 1
+    assert result.archive is None and not fake.single_calls and not fake.pdf_calls
+
+
+def test_a_document_with_an_archive_is_recognised_once(fake: FakeTesseract) -> None:
+    png = blank_png(80, 40)
+
+    result = run(engine(), png, archive=True)
+
+    (call,) = fake.single_calls
+    assert list(call["image"].getdata()) == list(Image.open(io.BytesIO(png)).getdata())
+    assert call["config"] == ""
+    assert not fake.data_calls and not fake.pdf_calls  # no second Tesseract run
     assert result.text == "olá mundo" and result.page_count == 1
     assert base64.b64decode(result.archive.content_base64) == PDF_LAYER  # type: ignore[union-attr]
 
@@ -111,8 +132,9 @@ def test_the_render_dpi_and_the_page_segmentation_mode_are_configurable(
     run(eng, blank_pdf(1), mime="application/pdf", archive=True)
 
     assert fake.render_calls == [{"dpi": 300}]
+    assert fake.single_calls[0]["config"] == "--psm 6 --dpi 300"
+    run(eng, blank_pdf(1), mime="application/pdf")
     assert fake.data_calls[0]["config"] == "--psm 6"
-    assert fake.pdf_calls[0]["config"] == "--psm 6 --dpi 300"
 
 
 # -- page size of the searchable PDF -----------------------------------------------------------
@@ -125,31 +147,34 @@ def png_with_dpi(dpi: int | None, size: tuple[int, int] = (120, 60)) -> bytes:
     return out.getvalue()
 
 
-def test_the_archive_gets_the_declared_resolution_but_the_ocr_call_does_not(
-    fake: FakeTesseract,
-) -> None:
+def test_the_declared_resolution_goes_to_the_run_that_builds_the_pdf(fake: FakeTesseract) -> None:
     run(engine(), png_with_dpi(300), archive=True)
 
-    assert fake.pdf_calls[0]["config"] == "--dpi 300"
+    assert fake.single_calls[0]["config"] == "--dpi 300"
+
+
+def test_text_only_requests_never_get_a_resolution_hint(fake: FakeTesseract) -> None:
+    run(engine(), png_with_dpi(300))
+
     assert fake.data_calls[0]["config"] == ""  # what is recognised is not influenced
 
 
 def test_an_image_without_a_resolution_is_left_to_tesseract(fake: FakeTesseract) -> None:
     run(engine(), png_with_dpi(None), archive=True)
 
-    assert fake.pdf_calls[0]["config"] == ""
+    assert fake.single_calls[0]["config"] == ""
 
 
 def test_a_junk_resolution_is_ignored(fake: FakeTesseract) -> None:
     run(engine(), png_with_dpi(1), archive=True)
 
-    assert fake.pdf_calls[0]["config"] == ""
+    assert fake.single_calls[0]["config"] == ""
 
 
 def test_rendered_pdf_pages_are_archived_at_the_render_resolution(fake: FakeTesseract) -> None:
     run(engine(), blank_pdf(2), mime="application/pdf", archive=True)
 
-    assert [c["config"] for c in fake.pdf_calls] == ["--dpi 200", "--dpi 200"]
+    assert [c["config"] for c in fake.single_calls] == ["--dpi 200", "--dpi 200"]
 
 
 def test_deskew_and_scaling_keep_the_resolution_for_the_archive(fake: FakeTesseract) -> None:
@@ -159,8 +184,8 @@ def test_deskew_and_scaling_keep_the_resolution_for_the_archive(fake: FakeTesser
 
     run(engine(quality={"deskew": True, "target_dpi": 300}), out.getvalue(), archive=True)
 
-    assert fake.pdf_calls[0]["config"] == "--dpi 300"
-    assert fake.pdf_calls[0]["image"].width > tilted.width * 2 - 50  # scaled and straightened
+    assert fake.single_calls[0]["config"] == "--dpi 300"
+    assert fake.single_calls[0]["image"].width > tilted.width * 2 - 50  # scaled and straightened
 
 
 # -- layout -----------------------------------------------------------------------------------
@@ -226,7 +251,7 @@ def test_a_multi_frame_tiff_gets_one_merged_searchable_pdf(fake: FakeTesseract) 
     assert result.archive is not None
     merged = pypdf.PdfReader(io.BytesIO(base64.b64decode(result.archive.content_base64)))
     assert len(merged.pages) == 3
-    assert len(fake.pdf_calls) == 3
+    assert len(fake.single_calls) == 3 and not fake.data_calls
 
 
 def test_a_single_frame_tiff_is_still_one_page_with_the_untouched_layer(
@@ -271,19 +296,151 @@ def test_deskew_and_binarize_reach_tesseract_but_the_archive_keeps_the_picture(
 
     run(eng, out.getvalue(), archive=True)
 
+    # the text is read from the binarized copy and the PDF built from the colour picture:
+    # two different images, so two runs
     read = fake.data_calls[0]["image"]
     archived = fake.pdf_calls[0]["image"]
+    assert not fake.single_calls
     assert read.mode == "L" and set(read.getdata()) <= {0, 255}
     assert archived.mode == "RGB"  # colour kept for the searchable PDF
     assert archived.size == read.size  # same geometry: the text layer lines up
     assert archived.width > tilted.width  # and it was straightened
 
 
+def test_geometric_steps_alone_still_use_one_run(fake: FakeTesseract) -> None:
+    tilted = text_lines().rotate(3.0, fillcolor=255)
+    out = io.BytesIO()
+    tilted.save(out, "PNG")
+
+    run(engine(quality={"deskew": True}), out.getvalue(), archive=True)
+
+    assert len(fake.single_calls) == 1 and not fake.data_calls and not fake.pdf_calls
+
+
 def test_every_page_of_a_scanned_pdf_is_preprocessed(fake: FakeTesseract) -> None:
     run(engine(quality={"binarize": True}), blank_pdf(3), mime="application/pdf", archive=True)
 
     assert [set(c["image"].getdata()) <= {0, 255} for c in fake.data_calls] == [True] * 3
-    assert len(fake.pdf_calls) == 3
+    assert len(fake.pdf_calls) == 3  # denoise/binarize: the picture is a different image
+
+
+# -- one run, and what happens when it fails ---------------------------------------------------
+
+
+def test_a_failed_combined_run_keeps_the_text_and_drops_the_archive(fake: FakeTesseract) -> None:
+    fake.single_error = RuntimeError("pdf renderer crashed")
+
+    result = run(engine(), blank_png(), archive=True)
+
+    assert result.text == "olá mundo" and result.archive is None
+    assert any("pdf renderer crashed" in w for w in result.warnings)
+    assert len(fake.data_calls) == 1  # the text was read again on its own
+
+
+def test_a_failed_archive_on_one_page_does_not_stop_the_others(
+    fake: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = {"n": 0}
+    original = engine_module.tesseract.text_and_pdf
+
+    def flaky(image: Image.Image, **kwargs: Any):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("page 2 failed")
+        return original(image, **kwargs)
+
+    monkeypatch.setattr(engine_module.tesseract, "text_and_pdf", flaky)
+    result = run(engine(), blank_pdf(3), mime="application/pdf", archive=True)
+
+    assert result.page_count == 3 and [p.page for p in result.metadata.pages] == [1, 2, 3]
+    assert len(result.warnings) == 1 and "pág 2" in result.warnings[0]
+    merged = pypdf.PdfReader(io.BytesIO(base64.b64decode(result.archive.content_base64)))  # type: ignore[union-attr]
+    assert len(merged.pages) == 2
+
+
+# -- pages in parallel -------------------------------------------------------------------------
+
+
+def test_pages_are_read_in_parallel_and_come_back_in_order(
+    fake: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    barrier = threading.Barrier(3, timeout=5)  # all three pages must be in flight together
+    seen_threads: set[str] = set()
+
+    def data(image: Image.Image) -> dict[str, list[Any]]:
+        seen_threads.add(threading.current_thread().name)
+        barrier.wait()
+        return {"text": [f"w{image.width}"], "conf": ["70"]}
+
+    fake.data = data
+    monkeypatch.setattr(
+        engine_module,
+        "convert_from_bytes",
+        lambda content, **_k: [Image.new("L", (100 + n, 10)) for n in range(3)],
+    )
+
+    result = run(engine(page_parallelism=3), blank_pdf(3), mime="application/pdf")
+
+    assert result.text == "w100\n\nw101\n\nw102"
+    assert [p.page for p in result.metadata.pages] == [1, 2, 3]
+    assert len(seen_threads) == 3 and all(n.startswith("ocr-page") for n in seen_threads)
+
+
+def test_parallel_pages_give_the_same_answer_as_sequential_ones(fake: FakeTesseract) -> None:
+    fake.data = lambda image: {"text": ["a", "b"], "conf": ["90", "80"]}
+
+    sequential = run(
+        engine(page_parallelism=1), tiff([(50, 40)] * 6), mime="image/tiff", archive=True
+    )
+    parallel = run(
+        engine(page_parallelism=4), tiff([(50, 40)] * 6), mime="image/tiff", archive=True
+    )
+
+    assert parallel.text == sequential.text
+    assert parallel.metadata == sequential.metadata
+    assert parallel.archive == sequential.archive
+
+
+def test_a_failing_page_fails_the_document_and_stops_the_rest(
+    fake: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: list[int] = []
+
+    def data(image: Image.Image) -> dict[str, list[Any]]:
+        started.append(image.width)
+        if image.width == 101:
+            raise RuntimeError("tesseract died on page 2")
+        return {"text": ["x"], "conf": ["90"]}
+
+    fake.data = data
+    monkeypatch.setattr(
+        engine_module,
+        "convert_from_bytes",
+        lambda content, **_k: [Image.new("L", (100 + n, 10)) for n in range(40)],
+    )
+
+    with pytest.raises(RuntimeError, match="page 2"):
+        run(engine(page_parallelism=2), blank_pdf(40), mime="application/pdf")
+
+    assert len(started) < 40  # pages not yet started were cancelled
+
+
+def test_the_trace_context_follows_a_page_into_its_thread(fake: FakeTesseract) -> None:
+    from opentelemetry import context as otel_context
+
+    marker = otel_context.create_key("page-test")
+    seen: list[object] = []
+    fake.data = lambda image: (
+        seen.append(otel_context.get_value(marker)) or {"text": ["a"], "conf": ["9"]}
+    )
+
+    token = otel_context.attach(otel_context.set_value(marker, "request-1"))
+    try:
+        run(engine(page_parallelism=2), tiff([(50, 40)] * 3), mime="image/tiff")
+    finally:
+        otel_context.detach(token)
+
+    assert seen == ["request-1"] * 3
 
 
 def test_dpi_normalization_scales_an_image_that_declares_its_resolution(

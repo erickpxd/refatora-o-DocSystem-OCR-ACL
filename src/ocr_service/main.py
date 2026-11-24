@@ -23,6 +23,7 @@ from ocr_service import metrics
 from ocr_service.access import AccessLogMiddleware
 from ocr_service.auth import AuthMiddleware
 from ocr_service.config import Settings
+from ocr_service.config import available_cpus
 from ocr_service.engine import DocumentRejectedError
 from ocr_service.engine import OcrEngine
 from ocr_service.limits import BodyLimitMiddleware
@@ -62,6 +63,11 @@ if settings.rate_limit_enabled:
     )
 else:
     logger.warning("rate limit: disabled (OCR_RATE_LIMIT_ENABLED=false)")
+logger.info(
+    "ocr pages: %d at a time per document (OCR_PAGE_PARALLELISM), %d CPU(s) available",
+    settings.page_parallelism,
+    available_cpus(),
+)
 quality = settings.quality
 logger.info(
     "ocr quality: pdf_render_dpi=%d target_dpi=%s grayscale=%s denoise=%s binarize=%s "
@@ -83,6 +89,7 @@ engine = OcrEngine(
     timeout_seconds=settings.tesseract_timeout_seconds,
     max_pages=settings.max_pages,
     quality=settings.quality,
+    page_parallelism=settings.page_parallelism,
 )
 
 PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
@@ -91,7 +98,7 @@ PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
 
 app = FastAPI(
     title="OCR Modernization Service",
-    version="1.0.0",
+    version="1.1.0",
     description=(
         "Microsserviço de OCR real com Tesseract (por/eng), Poppler e contratos compatíveis."
     ),

@@ -118,3 +118,16 @@ digital PDF with a text layer skips OCR and every step. The `ocr.preprocess` spa
 * **Splitting a page into column crops and OCR-ing each.** Would also fix reading order but
   multiplies the Tesseract calls and breaks the single searchable-PDF page; reading the
   order from the word boxes of one pass costs nothing.
+
+## Update for service 1.1.0
+
+The cost table above is for 1.0.0, which ran Tesseract twice per page. In 1.1.0 the default
+path is about 2.4x faster, so the same preprocessing is a much larger share: on A4 pages at
+2 CPUs, deskew costs about +10-13% (2.6 s against 2.3 s) and the recommended profile **about +100%**
+(4.8 s against 2.3 s), not the +5-7% measured in the benchmark of 1.0.0 (see
+[`docs/BENCHMARK.md`](../BENCHMARK.md)). The extra comes from denoise and binarize: they make
+Tesseract read a cleaned copy while the PDF is built from the original picture, two different
+images, so the single-run optimisation does not apply and those pages are still recognised
+twice. The defaults decision stands (everything off); the profile is still faster than the
+legacy parser per page and still the one that fixes damaged scans, but the trade-off is now
+"twice the default" and not "a few percent".

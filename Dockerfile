@@ -59,4 +59,16 @@ EXPOSE 8001
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 --start-period=5s \
     CMD curl -fsS http://localhost:8001/api/v1/ocr/health || exit 1
 
-CMD ["sh", "-c", "rm -rf \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn ocr_service.main:app --host 0.0.0.0 --port 8001 --workers 2 --no-access-log"]
+# OCR_SERVICE_WORKERS (default 2) sets the uvicorn worker processes. The route runs the
+# engine in the event loop, so a worker handles one document at a time: it is the
+# service's concurrency (see docs/BENCHMARK.md). Every limit that is "per worker process"
+# (rate limit budgets) scales with it.
+ENV OCR_SERVICE_WORKERS=2
+
+# Tesseract starts one OpenMP thread per core of the HOST, however small the container's
+# CPU quota, and the threads spin: with 2 CPUs that cost 20-25% latency, and with 4 workers
+# on 4 CPUs it halved throughput (docs/BENCHMARK.md). One thread per Tesseract process; the
+# parallelism comes from the workers and from OCR_PAGE_PARALLELISM instead.
+ENV OMP_THREAD_LIMIT=1
+
+CMD ["sh", "-c", "rm -rf \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn ocr_service.main:app --host 0.0.0.0 --port 8001 --workers \"$OCR_SERVICE_WORKERS\" --no-access-log"]

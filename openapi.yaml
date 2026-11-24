@@ -15,7 +15,7 @@ info:
     **Rate limit.** `POST` on both process paths is limited per client address (before authentication) and per token (after it), 429 with `Retry-After`; health and the docs are not limited. Defense in depth for an internal network, counted per worker process.
 
     **Paths.** `POST /api/v1/ocr/process` is the one used in production; `POST /v1/ocr` is the Mock's path, which the real service also accepts.
-  version: 1.0.0
+  version: 1.1.0
 servers:
 - url: /
   description: Relative to the origin that serves this document.

@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import base64
+import concurrent.futures
+import contextvars
 import hashlib
 import io
 import logging
+from collections import deque
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
@@ -29,6 +33,7 @@ from pypdf import PdfReader
 from pypdf import PdfWriter
 
 from ocr_service import layout
+from ocr_service import tesseract
 from ocr_service.preprocess import Prepared
 from ocr_service.preprocess import QualityConfig
 from ocr_service.preprocess import declared_dpi
@@ -120,15 +125,26 @@ def _read_page(ocr_data: Mapping[str, list[Any]], preserve_layout: bool) -> _Pag
     return _PageRead(text, len(words), mean, confidences)
 
 
+@dataclass(slots=True)
+class _PageOutput:
+    index: int
+    page: _PageRead
+    layer: bytes | None
+    warning: str | None
+    applied: set[str]
+
+
 class OcrEngine:
     def __init__(
         self,
         timeout_seconds: int = 30,
         max_pages: int = 50,
         quality: QualityConfig | None = None,
+        page_parallelism: int = 1,
     ) -> None:
         self._timeout_seconds = timeout_seconds
         self._max_pages = max_pages
+        self._page_parallelism = max(1, page_parallelism)
         self._quality = quality or QualityConfig()
         self._version = self._detect_version()
 
@@ -234,26 +250,74 @@ class OcrEngine:
             )
         return _read_page(ocr_data, self._quality.preserve_layout)
 
+    def _archive_config(self, image: Image.Image, default_dpi: int | None) -> str:
+        # pytesseract hands Tesseract a PNG without a resolution, and it then assumes
+        # 70 dpi: an A4 scan became a 28-inch page. Telling it the real resolution sets
+        # the page size of the PDF (the image and the text layer scale together).
+        dpi = declared_dpi(image) or default_dpi
+        return " ".join(
+            part for part in (self._quality.tesseract_config, f"--dpi {dpi}" if dpi else "") if part
+        )
+
     def _searchable_pdf(
         self, image: Image.Image, language: str, default_dpi: int | None = None
     ) -> bytes:
-        # pytesseract hands Tesseract a PNG without a resolution, and it then assumes
-        # 70 dpi: an A4 scan became a 28-inch page. Telling it the real resolution only
-        # sets the page size of the PDF (the image and the text layer scale together),
-        # so the text recognised for the response is untouched.
-        dpi = declared_dpi(image) or default_dpi
-        config = " ".join(
-            part for part in (self._quality.tesseract_config, f"--dpi {dpi}" if dpi else "") if part
-        )
         return bytes(
             pytesseract.image_to_pdf_or_hocr(
                 image,
                 lang=language,
                 extension="pdf",
-                config=config,
+                config=self._archive_config(image, default_dpi),
                 timeout=self._timeout_seconds,
             )
         )
+
+    def _recognize(
+        self,
+        prepared: Prepared,
+        language: str,
+        page: int,
+        want_archive: bool,
+        default_dpi: int | None,
+    ) -> tuple[_PageRead, bytes | None, str | None]:
+        """The page's text, its searchable PDF (if asked) and a warning if that failed.
+
+        When Tesseract reads the very image the PDF is built from, one run gives both. If
+        denoise or binarize made it read a different copy, the text keeps coming from that
+        copy and the PDF from the picture, two runs, as before. If the combined run fails
+        the text is read again alone: a broken archive must not lose the text.
+        """
+        if not want_archive:
+            return self._read(prepared.ocr, language, page), None, None
+        if prepared.ocr is prepared.display:
+            try:
+                with _step(
+                    "ocr.tesseract",
+                    {"ocr.page": page, "ocr.language": language, "ocr.archive": True},
+                ):
+                    data, layer = tesseract.text_and_pdf(
+                        prepared.display,
+                        language=language,
+                        config=self._archive_config(prepared.display, default_dpi),
+                        timeout=self._timeout_seconds,
+                    )
+                return _read_page(data, self._quality.preserve_layout), layer, None
+            except Exception as exc:
+                return (
+                    self._read(prepared.ocr, language, page),
+                    None,
+                    f"Falha ao gerar a camada pesquisável da pág {page}: {exc}",
+                )
+        page_read = self._read(prepared.ocr, language, page)
+        try:
+            with _step("ocr.archive.page", {"ocr.page": page}):
+                return (
+                    page_read,
+                    self._searchable_pdf(prepared.display, language, default_dpi),
+                    None,
+                )
+        except Exception as exc:
+            return page_read, None, f"Falha ao gerar a camada pesquisável da pág {page}: {exc}"
 
     def _annotate(self, applied: set[str]) -> None:
         """Records the preprocessing that actually ran on the engine span."""
@@ -289,22 +353,19 @@ class OcrEngine:
 
         applied: set[str] = set()
         prepared = self._prepare(img, 1, applied)
-        page = self._read(prepared.ocr, language, 1)
+        page, layer, warning = self._recognize(prepared, language, 1, produce_archive, None)
         self._annotate(applied)
+        if warning:
+            warnings.append(warning)
 
         archive_artifact = None
-        if produce_archive:
-            try:
-                with _step("ocr.archive", {"ocr.language": language}):
-                    pdf_bytes = self._searchable_pdf(prepared.display, language)
-                    sha = hashlib.sha256(pdf_bytes).hexdigest()
-                    archive_artifact = BinaryArtifact(
-                        mime_type="application/pdf",
-                        sha256=sha,
-                        content_base64=base64.b64encode(pdf_bytes).decode("ascii"),
-                    )
-            except Exception as exc:
-                warnings.append(f"Falha ao gerar PDF/A pesquisável: {exc}")
+        if layer is not None:
+            with _step("ocr.archive", {"ocr.language": language}):
+                archive_artifact = BinaryArtifact(
+                    mime_type="application/pdf",
+                    sha256=hashlib.sha256(layer).hexdigest(),
+                    content_base64=base64.b64encode(layer).decode("ascii"),
+                )
 
         metadata = OcrMetadata(
             engine="tesseract",
@@ -369,6 +430,50 @@ class OcrEngine:
             warnings=warnings,
         )
 
+    def _ocr_page(
+        self,
+        idx: int,
+        img: Image.Image,
+        language: str,
+        produce_archive: bool,
+        default_dpi: int | None,
+    ) -> _PageOutput:
+        applied: set[str] = set()
+        prepared = self._prepare(img, idx, applied)
+        page, layer, warning = self._recognize(
+            prepared, language, idx, produce_archive, default_dpi
+        )
+        return _PageOutput(idx, page, layer, warning, applied)
+
+    def _run_pages(
+        self, images: Iterable[Image.Image], work: Callable[[int, Image.Image], _PageOutput]
+    ) -> list[_PageOutput]:
+        """``work`` on every page, in order, ``page_parallelism`` pages at a time.
+
+        Tesseract runs as a subprocess, so threads give real parallelism. The pages come
+        out in page order, at most twice the parallelism is in flight (a 50-frame TIFF is
+        not loaded at once), the caller's trace context follows each page into its thread,
+        and the first failure stops the pages not yet started.
+        """
+        if self._page_parallelism <= 1:
+            return [work(idx, img) for idx, img in enumerate(images, start=1)]
+        done: list[_PageOutput] = []
+        pending: deque[concurrent.futures.Future[_PageOutput]] = deque()
+        pool = concurrent.futures.ThreadPoolExecutor(
+            max_workers=self._page_parallelism, thread_name_prefix="ocr-page"
+        )
+        try:
+            for idx, img in enumerate(images, start=1):
+                pending.append(pool.submit(contextvars.copy_context().run, work, idx, img))
+                if len(pending) >= 2 * self._page_parallelism:
+                    done.append(pending.popleft().result())
+            done.extend(future.result() for future in pending)
+        except BaseException:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+        pool.shutdown(wait=True)
+        return done
+
     def _read_pages(
         self,
         images: Iterable[Image.Image],
@@ -379,36 +484,37 @@ class OcrEngine:
         default_dpi: int | None = None,
     ) -> tuple[list[str], list[OcrPageMetadata], list[float], BinaryArtifact | None]:
         """OCR of rendered pages or image frames, plus one merged searchable PDF."""
+        outputs = self._run_pages(
+            images,
+            lambda idx, img: self._ocr_page(idx, img, language, produce_archive, default_dpi),
+        )
         page_texts: list[str] = []
         pages_meta: list[OcrPageMetadata] = []
         all_confidences: list[float] = []
         pdf_writer = PdfWriter()
 
-        for idx, img in enumerate(images, start=1):
-            prepared = self._prepare(img, idx, applied)
-            page = self._read(prepared.ocr, language, idx)
+        for output in outputs:
+            applied.update(output.applied)
+            page = output.page
             page_texts.append(page.text)
             if page.mean_confidence is not None:
                 all_confidences.append(page.mean_confidence)
             pages_meta.append(
                 OcrPageMetadata(
-                    page=idx,
+                    page=output.index,
                     source="ocr",
                     mean_confidence=page.mean_confidence,
                     word_count=page.word_count,
                 )
             )
-
-            if produce_archive:
+            if output.warning:
+                warnings.append(output.warning)
+            if output.layer is not None:
                 try:
-                    with _step("ocr.archive.page", {"ocr.page": idx}):
-                        single_page_pdf = self._searchable_pdf(
-                            prepared.display, language, default_dpi
-                        )
-                        for layer in PdfReader(io.BytesIO(single_page_pdf)).pages:
-                            pdf_writer.add_page(layer)
+                    for layer in PdfReader(io.BytesIO(output.layer)).pages:
+                        pdf_writer.add_page(layer)
                 except Exception as exc:
-                    warnings.append(f"Erro gerando camada pesquisável pág {idx}: {exc}")
+                    warnings.append(f"Erro gerando camada pesquisável pág {output.index}: {exc}")
 
         archive_artifact = None
         if produce_archive and len(pdf_writer.pages) > 0:
