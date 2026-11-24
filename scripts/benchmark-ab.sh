@@ -1,28 +1,29 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Benchmark A/B: parser legado do monólito x OCR Service (Tesseract)
+# A/B benchmark: the monolith's legacy parser against the OCR Service (Tesseract)
 # =============================================================================
-# Espelha scripts/benchmark-baseline.sh do capstone-paperless-ngx, mas mede o
-# nível do parser (sem Celery, banco ou upload), o que isola o OCR, e roda o MESMO
-# corpus por três caminhos, todos dentro da imagem do monólito:
+# Mirrors capstone-paperless-ngx/scripts/benchmark-baseline.sh, but measures at the
+# parser level (no Celery, database or upload), which isolates the OCR, and runs the SAME
+# corpus through three paths, all inside the monolith's image:
 #
-#   legacy   RasterisedDocumentParser do Paperless-ngx 3.2.1 (OCRmyPDF + Tesseract)
-#   acl      AclDocumentParser chamando o OCR Service (o caminho remoto do monólito,
-#            fallback desligado para que uma falha seja uma falha)
-#   service  cliente HTTP direto no OCR Service
+#   legacy   Paperless-ngx 3.2.1 RasterisedDocumentParser (OCRmyPDF + Tesseract)
+#   acl      AclDocumentParser calling the OCR Service (the monolith's remote path;
+#            fallback disabled so that a failure is a failure)
+#   service  a plain HTTP client against the OCR Service
 #
-# Cada contêiner recebe o mesmo orçamento de CPU (--cpus). Fases:
-#   latency     latência por documento (p50/p95), qualidade, CPU e memória; legacy x acl x service
-#   throughput  páginas/s: workers do serviço x OMP_THREAD_LIMIT x processos do legado
-#   settings    DPI de render, pré-processamento e OMP_THREAD_LIMIT no serviço
+# Every container gets the same CPU budget (--cpus). Phases:
+#   latency     per-document latency (p50/p95), quality, CPU and memory: legacy x acl x service
+#   throughput  pages/s: service workers x OMP_THREAD_LIMIT x legacy processes
+#   settings    render DPI, preprocessing, OMP_THREAD_LIMIT and no-archive on the service
 #
-#   scripts/benchmark-ab.sh [all|latency|throughput|settings]   (padrão: all)
+#   scripts/benchmark-ab.sh [all|latency|throughput|settings]   (default: all)
 #
-# Variáveis: BENCH_OUT, BENCH_CPUS (2), BENCH_CPUS_SCALE (4), SERVICE_IMAGE,
+# Variables: BENCH_OUT, BENCH_CPUS (2), BENCH_CPUS_SCALE (4), SERVICE_IMAGE,
 # PAPERLESS_IMAGE, TEST_IMAGE, BENCH_REPEAT_QUALITY (5), BENCH_REPEAT_A4 (3),
-# BENCH_VARIANTS (fase settings: só essas variantes, ex. "omp1 noarchive").
-# Resultados em $BENCH_OUT/*.json; `python3 scripts/bench_report.py report $BENCH_OUT`
-# gera as tabelas de docs/BENCHMARK.md.
+# BENCH_VARIANTS (settings phase: only these, e.g. "omp1 noarchive"), BENCH_E2 (throughput
+# phase: "service" or "legacy" only).
+# Results land in $BENCH_OUT/*.json; `python3 scripts/bench_report.py report $BENCH_OUT`
+# renders the tables of docs/BENCHMARK.md. See that document for the method.
 # =============================================================================
 
 set -Eeuo pipefail
