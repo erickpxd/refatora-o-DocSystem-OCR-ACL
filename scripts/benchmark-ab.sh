@@ -21,7 +21,8 @@
 # Variables: BENCH_OUT, BENCH_CPUS (2), BENCH_CPUS_SCALE (4), SERVICE_IMAGE,
 # PAPERLESS_IMAGE, TEST_IMAGE, BENCH_REPEAT_QUALITY (5), BENCH_REPEAT_A4 (3),
 # BENCH_VARIANTS (settings phase: only these, e.g. "omp1 noarchive"), BENCH_E2 (throughput
-# phase: "service" or "legacy" only).
+# phase: "service" or "legacy" only), BENCH_PATHS (latency phase: e.g. "service acl"),
+# BENCH_OMP (throughput phase: "unset", "1" or both).
 # Results land in $BENCH_OUT/*.json; `python3 scripts/bench_report.py report $BENCH_OUT`
 # renders the tables of docs/BENCHMARK.md. See that document for the method.
 # =============================================================================
@@ -151,14 +152,20 @@ sequential_service() { # label, target, extra bench_run args
 # -----------------------------------------------------------------------------
 phase_latency() {
   info "== latency: same corpus through legacy, acl and service ($CPUS cpus each)"
-  start_service "$CPUS" 2
-  sequential_service "e1-service" service
-  sequential_service "e1-acl" acl
-  docker rm -f "$SERVICE" >/dev/null
-  run_in_paperless "e1-legacy-quality" legacy "$CPUS" "$CPUS" \
-    --out /out/e1-legacy-quality.json --docs quality --repeat "$REPEAT_QUALITY"
-  run_in_paperless "e1-legacy-a4" legacy "$CPUS" "$CPUS" \
-    --out /out/e1-legacy-a4.json --docs a4 --repeat "$REPEAT_A4"
+  # BENCH_PATHS="service acl" re-measures only those (the legacy parser does not change)
+  local paths=" ${BENCH_PATHS:-service acl legacy} "
+  if [[ $paths == *" service "* || $paths == *" acl "* ]]; then
+    start_service "$CPUS" 2
+    [[ $paths == *" service "* ]] && sequential_service "e1-service" service
+    [[ $paths == *" acl "* ]] && sequential_service "e1-acl" acl
+    docker rm -f "$SERVICE" >/dev/null
+  fi
+  if [[ $paths == *" legacy "* ]]; then
+    run_in_paperless "e1-legacy-quality" legacy "$CPUS" "$CPUS" \
+      --out /out/e1-legacy-quality.json --docs quality --repeat "$REPEAT_QUALITY"
+    run_in_paperless "e1-legacy-a4" legacy "$CPUS" "$CPUS" \
+      --out /out/e1-legacy-a4.json --docs a4 --repeat "$REPEAT_A4"
+  fi
 }
 
 phase_throughput() {
@@ -167,7 +174,7 @@ phase_throughput() {
   # BENCH_E2="legacy" or "service" runs only that half
   for workers in 1 2 4; do
     [[ -n "${BENCH_E2:-}" && "$BENCH_E2" != *service* ]] && break
-    for omp in unset 1; do
+    for omp in ${BENCH_OMP:-unset 1}; do
       local extra=()
       [[ $omp != unset ]] && extra=(-e "OMP_THREAD_LIMIT=$omp")
       start_service "$CPUS_SCALE" "$workers" "${extra[@]}"
@@ -213,6 +220,8 @@ phase_settings() {
   for variant in \
     "default||" \
     "omp1|-e OMP_THREAD_LIMIT=1|" \
+    "omp16|-e OMP_THREAD_LIMIT=16|" \
+    "parallel1|-e OCR_PAGE_PARALLELISM=1|" \
     "omp2|-e OMP_THREAD_LIMIT=2|" \
     "dpi300|-e OCR_PDF_RENDER_DPI=300|" \
     "dpi150|-e OCR_PDF_RENDER_DPI=150|" \
