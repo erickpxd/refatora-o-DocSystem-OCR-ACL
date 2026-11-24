@@ -6,7 +6,7 @@ Microsserviço FastAPI/Tesseract independente. Aceita PDF, PNG, JPEG e TIFF em
 `POST /api/v1/ocr/process`, exige Bearer token e contrato `1.0` e retorna texto,
 metadados, checksums e, quando solicitado, PDF pesquisável.
 
-- Swagger UI: `/docs`
+- Swagger UI: `/docs` (open, like `/openapi.json` and the health endpoints; ReDoc is disabled)
 - OpenAPI: `/openapi.json` (static copy: [`openapi.yaml`](openapi.yaml))
 - Saúde: `/api/v1/ocr/health`
 - Imagem: construída pelo `Dockerfile` deste diretório
@@ -20,7 +20,8 @@ docker run --rm -p 8001:8001 \
   paperless-ocr-service:local
 ```
 
-Execute `make test` para construir o runtime e rodar a suíte no Python 3.12.
+Execute `make test` para construir o runtime e rodar a suíte no Python 3.12, com o Tesseract
+real e um piso de cobertura de 95% (`fail_under` em `pyproject.toml`; ver [`docs/ci.md`](docs/ci.md)).
 A configuração local está em `.env.example`; nenhum segredo deve ser
 versionado.
 
