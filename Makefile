@@ -1,4 +1,4 @@
-.PHONY: build test test-image openapi openapi-check interop lint typecheck unit check smoke benchmark
+.PHONY: build test test-image openapi openapi-check interop lint typecheck unit check smoke benchmark e2e load
 
 IMAGE := paperless-ocr-service:local
 TEST_IMAGE := paperless-ocr-service-test:local
@@ -56,3 +56,15 @@ smoke: build
 PHASE ?= all
 benchmark: test-image
 	scripts/benchmark-ab.sh $(PHASE)
+
+# End to end with the monolith's real ACL client (needs the sibling checkout, see
+# docs/e2e-and-load.md). E2E_MODE=container (Docker, default) or process (no Docker daemon).
+E2E_MODE ?= container
+e2e:
+	scripts/e2e.sh $(E2E_MODE)
+
+# Load and concurrency smoke test; PROFILE=smoke|full|ratelimit|all. Results in
+# loadtest-results/ (LOAD_OUT), a non-zero exit if any check fails.
+PROFILE ?= smoke
+load: test-image
+	scripts/load.sh $(PROFILE)
