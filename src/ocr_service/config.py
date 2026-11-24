@@ -152,6 +152,7 @@ class Settings:
     rate_limit_ip_requests: int = DEFAULT_RATE_LIMIT_IP_REQUESTS
     quality: QualityConfig = field(default_factory=QualityConfig)
     page_parallelism: int = 1
+    worker_concurrency: int = 1
 
     @property
     def api_tokens(self) -> tuple[str, ...]:
@@ -190,4 +191,5 @@ class Settings:
             ),
             quality=quality_from_env(),
             page_parallelism=page_parallelism_from_env(),
+            worker_concurrency=_as_positive_int("OCR_WORKER_CONCURRENCY", 1),
         )

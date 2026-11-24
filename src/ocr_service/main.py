@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import functools
 import hashlib
 import json
 import time
+import weakref
 from typing import Annotated
 
 from fastapi import FastAPI
@@ -18,6 +21,7 @@ from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.security import HTTPBearer
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from ocr_service import metrics
 from ocr_service.access import AccessLogMiddleware
@@ -165,6 +169,24 @@ def _problem_response(
     )
 
 
+_slot_tables: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _ocr_slots() -> asyncio.Semaphore:
+    """Documents this worker process may recognise at the same time (OCR_WORKER_CONCURRENCY).
+
+    One per process by default: CPU is the scarce resource, the workers are the concurrency,
+    and a request that waits here waits in memory, not in the engine. One semaphore per event
+    loop (a worker has one; the test client creates several).
+    """
+    loop = asyncio.get_running_loop()
+    if loop not in _slot_tables:
+        _slot_tables[loop] = asyncio.Semaphore(settings.worker_concurrency)
+    return _slot_tables[loop]
+
+
 @app.get("/health", response_model=HealthResponse, operation_id="health")
 @app.get(
     "/api/v1/ocr/health",
@@ -297,12 +319,19 @@ async def process_document(
 
     engine_started = time.perf_counter()
     try:
-        proc_result = engine.process(
-            content=content,
-            mime_type=mime_type,
-            language=parsed_options.language,
-            produce_archive=parsed_options.produce_archive,
-        )
+        async with _ocr_slots():
+            # The engine is CPU work and blocking: in a thread, so this worker's event loop
+            # keeps answering health checks, metrics and refusals while it recognises text.
+            engine_started = time.perf_counter()  # the OCR time excludes the wait for a slot
+            proc_result = await run_in_threadpool(
+                functools.partial(
+                    engine.process,
+                    content=content,
+                    mime_type=mime_type,
+                    language=parsed_options.language,
+                    produce_archive=parsed_options.produce_archive,
+                )
+            )
     except DocumentRejectedError as exc:
         metrics.observe_engine(mime_type, "failed", time.perf_counter() - engine_started)
         metrics.record_engine_error(exc.code)
