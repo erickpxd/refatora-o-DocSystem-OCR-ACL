@@ -19,7 +19,8 @@
 #   scripts/benchmark-ab.sh [all|latency|throughput|settings]   (padrão: all)
 #
 # Variáveis: BENCH_OUT, BENCH_CPUS (2), BENCH_CPUS_SCALE (4), SERVICE_IMAGE,
-# PAPERLESS_IMAGE, TEST_IMAGE, BENCH_REPEAT_QUALITY (5), BENCH_REPEAT_A4 (3).
+# PAPERLESS_IMAGE, TEST_IMAGE, BENCH_REPEAT_QUALITY (5), BENCH_REPEAT_A4 (3),
+# BENCH_VARIANTS (fase settings: só essas variantes, ex. "omp1 noarchive").
 # Resultados em $BENCH_OUT/*.json; `python3 scripts/bench_report.py report $BENCH_OUT`
 # gera as tabelas de docs/BENCHMARK.md.
 # =============================================================================
@@ -162,7 +163,9 @@ phase_latency() {
 phase_throughput() {
   info "== throughput: pages/s with $CPUS_SCALE cpus"
   local workers omp
+  # BENCH_E2="legacy" or "service" runs only that half
   for workers in 1 2 4; do
+    [[ -n "${BENCH_E2:-}" && "$BENCH_E2" != *service* ]] && break
     for omp in unset 1; do
       local extra=()
       [[ $omp != unset ]] && extra=(-e "OMP_THREAD_LIMIT=$omp")
@@ -172,9 +175,10 @@ phase_throughput() {
         --throughput "$THROUGHPUT_DOCS" --clients "$workers" --batch-repeat 2
     done
   done
-  docker rm -f "$SERVICE" >/dev/null
+  docker rm -f "$SERVICE" >/dev/null 2>&1 || true
   local n
   for n in 1 2 4; do # N concurrent legacy processes: the monolith's Celery workers
+    [[ -n "${BENCH_E2:-}" && "$BENCH_E2" != *legacy* ]] && break
     local threads=$((CPUS_SCALE / n))
     info "[e2-legacy-p$n] $n process(es), $threads thread(s) each"
     docker run --rm --network "$NET" --cpus "$CPUS_SCALE" --user "$(id -u):$(id -g)" \
@@ -186,12 +190,18 @@ phase_throughput() {
       "$PAPERLESS_IMAGE" -c "
         mkdir -p /tmp/data /tmp/media /tmp/consume && cd /usr/src/paperless/src \
           && python manage.py migrate >/dev/null 2>&1
+        cpu0=\$(awk '/usage_usec/{print \$2}' /sys/fs/cgroup/cpu.stat)
         for i in \$(seq 0 $((n - 1))); do
           python /work/scripts/bench_run.py --target legacy --skip-migrate --corpus /corpus \
             --label e2-legacy-p$n --language '$LANGUAGE' --out /out/e2-legacy-p$n.json \
             --throughput '$THROUGHPUT_DOCS' --batch-repeat 2 --shard \$i/$n &
         done
-        wait" 2>"$BENCH_OUT/logs/e2-legacy-p$n.log" | tee -a "$BENCH_OUT/logs/e2-legacy-p$n.out"
+        wait
+        cpu1=\$(awk '/usage_usec/{print \$2}' /sys/fs/cgroup/cpu.stat)
+        peak=\$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0)
+        printf '{\"cpu_seconds\": %s, \"memory_peak_mib\": %s}' \
+          \$(awk -v a=\$cpu0 -v b=\$cpu1 'BEGIN{print (b-a)/1e6}') \$(awk -v p=\$peak 'BEGIN{print p/1048576}') \
+          > /out/e2-legacy-p$n.service-resources.json" 2>"$BENCH_OUT/logs/e2-legacy-p$n.log" | tee -a "$BENCH_OUT/logs/e2-legacy-p$n.out"
   done
 }
 
@@ -200,14 +210,18 @@ phase_settings() {
   local docs="quality,a4-eng.png,a4-eng-scan-1p.pdf,a4-por-scan-5p.pdf"
   local variant
   for variant in \
-    "default|" \
-    "omp1|-e OMP_THREAD_LIMIT=1" \
-    "omp2|-e OMP_THREAD_LIMIT=2" \
-    "dpi300|-e OCR_PDF_RENDER_DPI=300" \
-    "dpi150|-e OCR_PDF_RENDER_DPI=150" \
-    "deskew|-e OCR_PREPROCESS_DESKEW=true" \
-    "recommended|-e OCR_PREPROCESS_TARGET_DPI=300 -e OCR_PREPROCESS_DESKEW=true -e OCR_PREPROCESS_DENOISE=true -e OCR_TEXT_LAYOUT=true"; do
-    local name="${variant%%|*}" flags="${variant#*|}"
+    "default||" \
+    "omp1|-e OMP_THREAD_LIMIT=1|" \
+    "omp2|-e OMP_THREAD_LIMIT=2|" \
+    "dpi300|-e OCR_PDF_RENDER_DPI=300|" \
+    "dpi150|-e OCR_PDF_RENDER_DPI=150|" \
+    "deskew|-e OCR_PREPROCESS_DESKEW=true|" \
+    "recommended|-e OCR_PREPROCESS_TARGET_DPI=300 -e OCR_PREPROCESS_DESKEW=true -e OCR_PREPROCESS_DENOISE=true -e OCR_TEXT_LAYOUT=true|" \
+    "noarchive||--no-archive"; do
+    local name="${variant%%|*}" rest="${variant#*|}"
+    local flags="${rest%%|*}" runner_args="${rest#*|}"
+    # BENCH_VARIANTS="omp1 noarchive" runs only those
+    if [[ -n "${BENCH_VARIANTS:-}" && " $BENCH_VARIANTS " != *" $name "* ]]; then continue; fi
     # shellcheck disable=SC2086
     start_service "$CPUS" 2 $flags
     local selected="$docs"
@@ -220,7 +234,7 @@ print(",".join(names))
 PY
 )"
     with_service_resources "e3-$name" run_in_paperless "e3-$name" service 2 0 \
-      --out "/out/e3-$name.json" --docs "$selected" --repeat "$REPEAT_A4"
+      --out "/out/e3-$name.json" --docs "$selected" --repeat "$REPEAT_A4" $runner_args
   done
 }
 

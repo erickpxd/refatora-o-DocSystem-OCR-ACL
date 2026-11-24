@@ -111,7 +111,7 @@ def load(out: Path) -> dict[str, dict[str, Any]]:
             continue
         payload = json.loads(path.read_text())
         label = re.sub(r"\.shard\d+of\d+$", "", path.stem)
-        resources = path.with_name(path.stem + ".service-resources.json")
+        resources = out / f"{label}.service-resources.json"
         if resources.exists():
             payload["service_resources"] = json.loads(resources.read_text())
         key = re.sub(r"-(quality|a4)$", "", label)
@@ -171,22 +171,22 @@ def latency_tables(runs: dict[str, dict[str, Any]]) -> str:
     for target in targets:
         d = docs[target]
         attempts = ok_runs = 0
-        pages_ok = latency_sum = 0.0
+        pages_ok = latency_all = 0.0
         conf: list[float] = []
         f1s: list[float] = []
         for doc in d.values():
             for r in doc["runs"]:
                 attempts += 1
+                latency_all += r["latency_s"]  # a run that fails still took this long
                 if r["ok"]:
                     ok_runs += 1
                     pages_ok += doc["pages"]
-                    latency_sum += r["latency_s"]
                     f1s.append(r.get("words_f1", 0.0))
                     if r.get("mean_confidence") is not None:
                         conf.append(r["mean_confidence"])
         a4 = {n: v for n, v in d.items() if n.startswith("a4-")}
         a4_pages = sum(v["pages"] * len(ok_latencies(v)) for v in a4.values())
-        a4_time = sum(sum(ok_latencies(v)) for v in a4.values())
+        a4_time = sum(r["latency_s"] for v in a4.values() for r in v["runs"])
         cpu = _cpu_seconds(runs[f"e1-{target}"], target)
         pages_attempted = sum(v["pages"] * (len(v["runs"]) + 1) for v in d.values())
         summary_rows.append(
@@ -194,7 +194,7 @@ def latency_tables(runs: dict[str, dict[str, Any]]) -> str:
                 target,
                 f"{ok_runs}/{attempts}",
                 bench_lib.fmt(100 * ok_runs / attempts if attempts else None, 0, " %"),
-                bench_lib.fmt(pages_ok / latency_sum if latency_sum else None, 2),
+                bench_lib.fmt(pages_ok / latency_all if latency_all else None, 2),
                 bench_lib.fmt(a4_pages / a4_time if a4_time else None, 2),
                 bench_lib.fmt(mean(f1s), 1),
                 bench_lib.fmt(mean(conf), 1) if conf else "n/a (not exposed)",
@@ -272,11 +272,12 @@ def throughput_table(runs: dict[str, dict[str, Any]]) -> str:
         mem = "n/a"
         for part in runs[key]["parts"]:
             if "service_resources" in part:
+                # CPU of the container that did the OCR over the whole run. It also covers
+                # the warm-up pass, which processes each distinct document once: one batch,
+                # half of the measured pages (the batch is run twice). Count those pages too.
                 cpu = part["service_resources"]["cpu_seconds"]
                 mem = bench_lib.fmt(part["service_resources"]["memory_peak_mib"], 0, " MiB")
-            elif part.get("resources", {}).get("cpu_seconds") is not None:
-                cpu = (cpu or 0) + part["resources"]["cpu_seconds"] / len(runs[key]["parts"])
-                mem = bench_lib.fmt(part["resources"].get("memory_peak_mib"), 0, " MiB")
+        pages_for_cpu = pages * 1.5
         rows.append(
             [
                 key.removeprefix("e2-"),
@@ -287,7 +288,7 @@ def throughput_table(runs: dict[str, dict[str, Any]]) -> str:
                 bench_lib.fmt(mean(latencies), 1),
                 bench_lib.fmt(p95, 1),
                 failed,
-                bench_lib.fmt(cpu / pages if cpu and pages else None, 2),
+                bench_lib.fmt(cpu / pages_for_cpu if cpu and pages_for_cpu else None, 2),
                 mem,
             ]
         )
@@ -343,7 +344,18 @@ def settings_table(runs: dict[str, dict[str, Any]]) -> str:
                 if r["ok"] and r.get("mean_confidence") is not None
             ]
         )
-        row += [bench_lib.fmt(f1, 1), bench_lib.fmt(conf, 1)]
+        a4_f1 = [
+            r["words_f1"]
+            for n, d in docs.items()
+            if n.startswith("a4-")
+            for r in d["runs"]
+            if r["ok"] and "words_f1" in r
+        ]
+        row += [
+            bench_lib.fmt(f1, 1),
+            bench_lib.fmt(conf, 1),
+            bench_lib.fmt(min(a4_f1), 1) if a4_f1 else "n/a",
+        ]
         rows.append(row)
     if not rows:
         return ""
@@ -352,6 +364,7 @@ def settings_table(runs: dict[str, dict[str, Any]]) -> str:
         *[f"{label} p50 s" for label in wanted.values()],
         "quality tier F1",
         "quality tier conf",
+        "A4 docs F1 (worst)",
     ]
     return bench_lib.markdown_table(header, rows) + "\n"
 
