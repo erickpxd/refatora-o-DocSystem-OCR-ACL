@@ -96,23 +96,17 @@ build-image:
 # End to end with the monolith's real ACL client, and the load test. See docs/e2e-and-load.md.
 # -----------------------------------------------------------------------------------------
 
-# The real ACL client (capstone-paperless-ngx) against this service built from this commit:
-# the monolith's interop suite plus the scenarios of e2e/. Runs as a plain process, so it needs
-# Tesseract and Poppler but no Docker daemon. Prerequisite (once): in capstone-paperless-ngx >
-# Settings > CI/CD > Job token permissions, allow this project. Without it the clone fails and
-# the job exits 3, which shows as a warning, not a red pipeline; any failing scenario is red.
+# The monolith's ACL client against this service built from this commit: the monolith's interop
+# suite plus the scenarios of e2e/, 19 in all. This pipeline cannot clone the monolith, so the
+# client is the snapshot in e2e/vendor (refresh: scripts/e2e-sync.sh). It runs as a plain
+# process, so it needs Tesseract and Poppler but no Docker daemon and no other repository.
 e2e:
   stage: e2e
-  variables:
-    CAPSTONE_GIT_URL: "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_NAMESPACE}/capstone-paperless-ngx.git"
-    CAPSTONE_REF: "develop"
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-por tesseract-ocr-eng poppler-utils curl git make
   script:
     - make e2e E2E_MODE=process
-  allow_failure:
-    exit_codes: 3
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
