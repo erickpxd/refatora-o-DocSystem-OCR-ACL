@@ -71,6 +71,9 @@ hadolint:
 
 build-image:
   stage: build
+  # `make test` prints "Total coverage: NN.NN%" (pytest-cov); GitLab shows it on the job and
+  # the merge request. The gate itself is `fail_under` in pyproject.toml.
+  coverage: '/Total coverage: \d+\.\d+%/'
   image: docker:27.5.1
   services:
     - docker:27.5.1-dind

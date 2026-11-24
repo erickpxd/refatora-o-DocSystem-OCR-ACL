@@ -33,3 +33,21 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["ocr_service"]
+branch = true
+
+[tool.coverage.report]
+# The gate: `make test` (and so CI) fails below it. It is measured in the test image
+# (Dockerfile.test), where Tesseract and Poppler exist and the real-engine tests run; without
+# them those tests skip and the figure is lower, so no gate is applied outside the image.
+# Statements and branches together; 98% when set, 95% leaves room for a few lines of
+# defensive code but not for an untested feature (the issue suggested at least 80%).
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
