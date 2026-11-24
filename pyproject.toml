@@ -5,6 +5,9 @@
 line-length = 100
 target-version = "py312"
 src = ["src", "tests", "scripts"]
+# The monolith's code, vendored unchanged for the e2e tests (e2e/vendor/SOURCE.md): its style
+# is its own and a reformat would break the recorded hashes.
+extend-exclude = ["e2e/vendor"]
 
 [tool.ruff.lint]
 # E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear.
