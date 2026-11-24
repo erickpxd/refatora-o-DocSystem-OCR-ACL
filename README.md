@@ -129,6 +129,19 @@ to 100%, a 75 dpi page from 89% to 100%, a noisy JPEG from 31% to 99% and two co
 [`docs/ocr-quality.md`](docs/ocr-quality.md); decision and trade-offs:
 [ADR 0005](docs/adr/0005-ocr-preprocessing-defaults.md).
 
+## Performance
+
+Benchmarked against the monolith's own parser (Paperless 3.2.1, OCRmyPDF + Tesseract) on the
+same documents and the same CPU budget: [`docs/BENCHMARK.md`](docs/BENCHMARK.md) has the
+method, the environment, the tables and the analysis. In short, at 2 CPUs the service is
+13-20% faster per scanned page and 12-30x faster on born-digital PDFs, but **40-60% slower on
+multi-page scans** (it reads each page twice and one page at a time), and the ACL's 30 s
+timeout fails above about 5 pages. Two settings matter: **`OCR_SERVICE_WORKERS`** is the
+service's concurrency (one document per worker), and **`OMP_THREAD_LIMIT`** should be set so
+that workers x threads does not exceed the container's CPUs: Tesseract otherwise starts one
+thread per host core, which cost 20-25% latency and halved throughput with 4 workers.
+`make benchmark` reruns it.
+
 ## Security
 
 Service-to-service authentication extends the monolith's shared-secret model (no

@@ -1,4 +1,4 @@
-.PHONY: build test test-image openapi openapi-check interop lint typecheck unit check smoke
+.PHONY: build test test-image openapi openapi-check interop lint typecheck unit check smoke benchmark
 
 IMAGE := paperless-ocr-service:local
 TEST_IMAGE := paperless-ocr-service-test:local
@@ -50,3 +50,9 @@ check: lint typecheck unit
 # Starts the production image and checks its HEALTHCHECK, /health and auth.
 smoke: build
 	scripts/smoke.sh $(IMAGE)
+
+# A/B benchmark against the monolith's legacy parser (about an hour; needs the Paperless
+# image built by the monolith, see docs/BENCHMARK.md). PHASE=latency|throughput|settings.
+PHASE ?= all
+benchmark: test-image
+	scripts/benchmark-ab.sh $(PHASE)
