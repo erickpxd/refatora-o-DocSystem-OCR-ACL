@@ -102,6 +102,11 @@ app = FastAPI(
     description=(
         "Microsserviço de OCR real com Tesseract (por/eng), Poppler e contratos compatíveis."
     ),
+    # One documentation UI, and it is the open one (/docs). ReDoc was served but not listed
+    # among the open paths, so it answered 401 next to an open /docs; and the OAuth redirect
+    # of Swagger UI is pointless without OAuth. Both are off: 404 instead of a confusing 401.
+    redoc_url=None,
+    swagger_ui_oauth2_redirect_url=None,
 )
 
 # Added first = inner. Request path: metrics -> access log / request id -> tracing
