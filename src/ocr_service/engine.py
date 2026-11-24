@@ -28,7 +28,6 @@ from pdf2image.exceptions import PDFPageCountError
 from pdf2image.exceptions import PDFSyntaxError
 from PIL import Image
 from PIL import ImageSequence
-from PIL import UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf import PdfWriter
 
@@ -218,15 +217,21 @@ class OcrEngine:
             available = pytesseract.get_languages()
         except Exception:
             available = ["por", "eng", "osd"]
+        # "osd" is the orientation model, not a language: `-l osd` makes Tesseract fail.
+        available = [name for name in available if name != "osd"]
 
-        # Converte formatos como "por+eng" ou "por"
+        # Accepts "por", "por+eng" and "por,eng"
         parts = [p.strip() for p in language.replace(",", "+").split("+") if p.strip()]
         valid_parts = [p for p in parts if p in available]
         if not valid_parts:
             fallback = "por" if "por" in available else (available[0] if available else "eng")
             warnings.append(f"Idioma(s) '{language}' não instalados; usando '{fallback}'.")
             return fallback
-        return "+".join(valid_parts)
+        chosen = "+".join(valid_parts)
+        dropped = [p for p in parts if p not in available]
+        if dropped:  # a partly unknown request must not be answered silently
+            warnings.append(f"Idioma(s) '{'+'.join(dropped)}' não instalados; usando '{chosen}'.")
+        return chosen
 
     def _prepare(self, image: Image.Image, page: int, applied: set[str]) -> Prepared:
         if not self._quality.preprocessing:
@@ -343,7 +348,12 @@ class OcrEngine:
                         f"{self._max_pages}.",
                     )
                 img.load()  # decode now, so a corrupt image is rejected here
-            except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+            except (DocumentRejectedError, MemoryError):
+                raise  # our own verdict, or a fault of the service and not of the document
+            except Exception as exc:
+                # Pillow signals a damaged file in many ways (OSError, SyntaxError, EOFError,
+                # TypeError "Missing dimensions", struct.error...), and all of them mean the
+                # same: the document cannot be read, and retrying it will not help.
                 raise DocumentRejectedError(
                     INVALID_DOCUMENT, f"Imagem ilegível ou corrompida: {exc}"
                 ) from exc
@@ -404,7 +414,9 @@ class OcrEngine:
                 try:
                     frame.load()
                     yield frame.copy()
-                except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+                except MemoryError:
+                    raise
+                except Exception as exc:
                     raise DocumentRejectedError(
                         INVALID_DOCUMENT, f"Quadro {number} ilegível ou corrompido: {exc}"
                     ) from exc

@@ -13,7 +13,6 @@ import io
 import json
 import os
 import re
-import shutil
 from functools import cache
 from pathlib import Path
 
@@ -22,32 +21,18 @@ import pytest
 os.environ.setdefault("OCR_SERVICE_TOKEN", "test-ocr-token")
 
 import pypdf
-import pytesseract
 
 import pdf_alignment
 from ocr_service.engine import OcrEngine
 from ocr_service.engine import ProcessingResult
 from ocr_service.preprocess import QualityConfig
+from real_engine import needs_tesseract
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ocr"
 EXPECTED = json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".tiff": "image/tiff", ".pdf": "application/pdf"}
 
-
-def _tesseract_ready() -> bool:
-    if not (shutil.which("tesseract") and shutil.which("pdftotext") and shutil.which("pdftoppm")):
-        return False
-    try:
-        return {"por", "eng"} <= set(pytesseract.get_languages())
-    except Exception:
-        return False
-
-
-pytestmark = pytest.mark.skipif(
-    not _tesseract_ready(), reason="needs Tesseract (por, eng) and Poppler"
-)
-
-
+pytestmark = needs_tesseract
 DEFAULTS = QualityConfig()
 
 

@@ -24,7 +24,7 @@ lint             build
 | lint | `ruff` | `ruff check .` (pycodestyle, pyflakes, isort, pyupgrade, bugbear) and `ruff format --check .` | a lint finding, or a file that `ruff format` would change |
 | lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` (rules in `.hadolint.yaml`) | a hadolint finding |
-| build | `build-image` | builds the production image like `make build`; `scripts/smoke.sh` starts it, waits for its own `HEALTHCHECK` to report `healthy`, checks `GET /health` (`status: ok`, Tesseract available, `contract_version: 1.0`) and that an unauthenticated `POST /api/v1/ocr/process` is refused with `401 application/problem+json`; then `make test` builds `Dockerfile.test` on top of the image and runs the unit and contract suite inside it | the build fails, the container never becomes healthy, a smoke check fails, or a test fails (including `openapi.yaml` drifting from the app) |
+| build | `build-image` | builds the production image like `make build`; `scripts/smoke.sh` starts it, waits for its own `HEALTHCHECK` to report `healthy`, checks `GET /health` (`status: ok`, Tesseract available, `contract_version: 1.0`) and that an unauthenticated `POST /api/v1/ocr/process` is refused with `401 application/problem+json`; then `make test` builds `Dockerfile.test` on top of the image and runs the unit and contract suite inside it | the build fails, the container never becomes healthy, a smoke check fails, a test fails (including `openapi.yaml` drifting from the app), or **coverage of `src/ocr_service` falls below the gate** (see below) |
 
 The tests run in `Dockerfile.test`, i.e. on the production image with real
 Tesseract and Poppler, so they exercise exactly what is deployed.
@@ -51,11 +51,38 @@ pip install -r requirements.txt -r requirements-test.txt -r requirements-lint.tx
 make lint        # ruff check + ruff format --check
 make typecheck   # mypy --strict on src/
 make smoke       # build the image, start it, check HEALTHCHECK, /health and auth
-make test        # Docker: production image + the suite inside it
+make test        # Docker: production image + the suite inside it, with the coverage gate
 make check       # lint + typecheck + unit (unit needs Tesseract/Poppler on the host)
 ```
 
 To fix lint findings automatically: `ruff check --fix . && ruff format .`.
+
+## Tests and the coverage gate
+
+`make test` runs the whole suite **inside the test image**, which has the real Tesseract (por,
+eng) and Poppler, and measures coverage there with `pytest-cov` (statements and branches of
+`src/ocr_service`). The pipeline fails if the total is below **`fail_under` in
+`pyproject.toml`: 95%** (the suite measures about 98%; the issue that introduced the gate
+suggested at least 80%). The report lists the lines each file misses, and GitLab reads the
+`Total coverage: NN.NN%` line (the `coverage:` regex of `build-image`) for the job and merge
+request badge.
+
+Why the image and not a plain `pytest` on the runner: the tests that use the real engine
+(`tests/test_real_engine_smoke.py` through the HTTP API, `tests/test_ocr_corpus.py` on the quality
+corpus) skip when Tesseract is missing, so outside the image they do not run and the number
+would be lower. A bare `make unit` therefore has no gate; to see coverage there:
+`python -m pytest -q --cov --cov-report=term-missing`.
+
+| Layer | Where | What it proves |
+| --- | --- | --- |
+| Real engine | `test_real_engine_smoke.py`, `test_ocr_corpus.py` | a PNG, a scanned PDF, a native PDF, accented Portuguese, a multi-frame TIFF and the searchable PDF go through the HTTP API and the real Tesseract and come out read, with their metadata |
+| Error contract | `test_error_matrix.py`, `test_openapi_contract.py` | every status and error code, the page and size limits at their boundaries, health ok and degraded |
+| Engine behaviour | `test_engine_quality.py`, `test_engine_failures.py`, `test_languages.py` | one Tesseract run per page, parallel pages in order, damaged documents as `invalid_document`, language fallback warnings |
+| Cross-cutting | `test_auth_security.py`, `test_rate_limit.py`, `test_body_limit.py`, `test_access_log.py`, `test_metrics.py`, `test_tracing.py` | authentication, limits, logs, metrics and traces |
+
+There are no async tests, so `pytest-asyncio` is not a dependency (it was installed, then
+disabled with `-p no:asyncio`). Its removal and that of `httpx` from the production image,
+where nothing imports it, are in the changelog.
 
 ## Merge rule: red pipelines do not merge
 

@@ -9,7 +9,9 @@ RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 COPY --chown=appuser:appuser tests /app/tests
 COPY --chown=appuser:appuser scripts /app/scripts
 COPY --chown=appuser:appuser openapi.yaml /app/openapi.yaml
+COPY --chown=appuser:appuser pyproject.toml /app/pyproject.toml
 
 USER appuser
 WORKDIR /tmp
-CMD ["python", "-m", "pytest", "-q", "-p", "no:asyncio", "/app/tests"]
+# Coverage is measured here, with the real Tesseract, and gated by fail_under in pyproject.toml.
+CMD ["python", "-m", "pytest", "-q", "--cov", "--cov-config=/app/pyproject.toml", "--cov-report=term-missing:skip-covered", "--cov-report=xml:/tmp/coverage.xml", "/app/tests"]

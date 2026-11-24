@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+Fixes found while writing the test suite (see `docs/ci.md`, "Tests and the coverage gate").
+
+- **A corrupt image no longer becomes a retryable `500`.** A damaged TIFF made Pillow raise a bare
+  `TypeError` ("Missing dimensions"), which escaped the engine and answered `500 engine_error`
+  with `retryable: true`, so the monolith retried a document that can never succeed. Any decoding
+  failure of the image (or of one frame of a multi-frame TIFF) is now `422 invalid_document`;
+  only running out of memory is still the service's fault.
+- **A partly unknown `language` is reported.** `por+klingon` used to be read as `por` silently;
+  the response now carries the warning `Idioma(s) 'klingon' não instalados; usando 'por'`.
+  `osd` (Tesseract's orientation model, listed with the languages) is no longer accepted as one.
+- **`/redoc` and `/docs/oauth2-redirect` are off.** They answered `401` next to an open `/docs`.
+  `/docs` (Swagger UI), `/openapi.json` and the health endpoints are unchanged.
+- **Tests and tooling:** `pytest-cov` with a coverage gate of 95% (statements and branches of
+  `src/ocr_service`) enforced by `make test` and so by CI; real-engine smoke tests through the
+  HTTP API; an error-code matrix; `pytest-asyncio` removed (there are no async tests); `httpx`
+  removed from the production image (only the tests use it).
+
 ## 1.1.0
 
 Performance release, from the findings of [`docs/BENCHMARK.md`](docs/BENCHMARK.md). The API
