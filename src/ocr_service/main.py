@@ -98,7 +98,7 @@ PROCESS_RESPONSES: dict[int | str, dict[str, object]] = {
 
 app = FastAPI(
     title="OCR Modernization Service",
-    version="1.0.0",
+    version="1.1.0",
     description=(
         "Microsserviço de OCR real com Tesseract (por/eng), Poppler e contratos compatíveis."
     ),
