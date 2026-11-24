@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import struct
 import zlib
 
 from PIL import Image
 from PIL import ImageDraw
+from PIL import ImageFont
 
 
 def blank_pdf(pages: int) -> bytes:
@@ -91,3 +93,23 @@ def text_pdf(lines: list[str], font_size: int = 12) -> bytes:
         f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     )
     return bytes(pdf)
+
+
+def ocr_png(text: str = "HELLO OCR 2026", size: int = 56) -> bytes:
+    """A tiny, sharp 300 dpi image of ``text`` that Tesseract reads: the real-engine smoke input."""
+    font = ImageFont.load_default(size=size)
+    probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    left, top, right, bottom = probe.textbbox((0, 0), text, font=font)
+    image = Image.new("L", (right - left + 120, bottom - top + 100), 255)
+    ImageDraw.Draw(image).text((60 - left, 50 - top), text, fill=0, font=font)
+    out = io.BytesIO()
+    image.save(out, "PNG", dpi=(300, 300))
+    return out.getvalue()
+
+
+def scanned_pdf(text: str = "HELLO OCR 2026") -> bytes:
+    """An image-only PDF (no text layer) of ``text``: it has to go through rendering and OCR."""
+    image = Image.open(io.BytesIO(ocr_png(text)))
+    out = io.BytesIO()
+    image.save(out, "PDF", resolution=300.0)
+    return out.getvalue()
