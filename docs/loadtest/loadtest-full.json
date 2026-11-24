@@ -1,0 +1,177 @@
+{
+ "profile": "full",
+ "started_utc": "2026-11-24T18:44:25Z",
+ "meta": {
+  "cpus": 2,
+  "workers": 2,
+  "image": "paperless-ocr-service:local"
+ },
+ "scenarios": [
+  {
+   "name": "steady: 4 clients, tiny image",
+   "clients": 4,
+   "requests": 36,
+   "ok": 36,
+   "failed": 0,
+   "statuses": {
+    "200": 36
+   },
+   "problems": {},
+   "wall_s": 2.367671768999571,
+   "requests_per_s": 15.204810257636062,
+   "latency": {
+    "n": 36,
+    "min": 0.12707071700060624,
+    "p50": 0.2615517184985947,
+    "p95": 0.3903816502497648,
+    "max": 0.39496703799886745,
+    "mean": 0.2551906124442919
+   }
+  },
+  {
+   "name": "overload: 16 clients on 2 workers",
+   "clients": 16,
+   "requests": 72,
+   "ok": 72,
+   "failed": 0,
+   "statuses": {
+    "200": 72
+   },
+   "problems": {},
+   "wall_s": 5.408301003000815,
+   "requests_per_s": 13.312868488653006,
+   "latency": {
+    "n": 72,
+    "min": 0.1544656070000201,
+    "p50": 1.107542977499179,
+    "p95": 1.44181516414792,
+    "max": 1.4678267170020263,
+    "mean": 1.0228104166945338
+   }
+  },
+  {
+   "name": "mixed documents, 6 clients",
+   "clients": 6,
+   "requests": 36,
+   "ok": 36,
+   "failed": 0,
+   "statuses": {
+    "200": 36
+   },
+   "problems": {},
+   "wall_s": 7.865297766002186,
+   "requests_per_s": 4.577067654782288,
+   "latency": {
+    "n": 36,
+    "min": 0.019417505998717388,
+    "p50": 1.1546407749992795,
+    "p95": 2.0164374252508424,
+    "max": 2.169130023001344,
+    "mean": 1.1787530344445258
+   }
+  },
+  {
+   "name": "heavy: 3-page A4 scans, 6 clients",
+   "clients": 6,
+   "requests": 18,
+   "ok": 18,
+   "failed": 0,
+   "statuses": {
+    "200": 18
+   },
+   "problems": {},
+   "wall_s": 65.00097957500111,
+   "requests_per_s": 0.27691890364868693,
+   "latency": {
+    "n": 18,
+    "min": 6.9473224410030525,
+    "p50": 20.88677346050099,
+    "p95": 28.028254170849685,
+    "max": 28.109517127999425,
+    "mean": 18.62292687755568
+   }
+  },
+  {
+   "name": "hostile traffic beside real work",
+   "clients": 12,
+   "requests": 48,
+   "ok": 48,
+   "failed": 0,
+   "statuses": {
+    "200": 24,
+    "401": 20,
+    "413": 4
+   },
+   "problems": {},
+   "wall_s": 1.7975903020014812,
+   "requests_per_s": 26.702413751651655,
+   "latency": {
+    "n": 48,
+    "min": 0.0013544309986173175,
+    "p50": 0.07993997249832319,
+    "p95": 0.9806552565989477,
+    "max": 0.986556855001254,
+    "mean": 0.33545538068756287
+   }
+  }
+ ],
+ "health": {
+  "overload: 16 clients on 2 workers": {
+   "probes": 11,
+   "failed": 0,
+   "latency": {
+    "n": 11,
+    "min": 0.014091385000938317,
+    "p50": 0.01802556300026481,
+    "p95": 0.019822031001240248,
+    "max": 0.01987500700124656,
+    "mean": 0.017574094182319557
+   }
+  },
+  "mixed documents, 6 clients": {
+   "probes": 16,
+   "failed": 0,
+   "latency": {
+    "n": 16,
+    "min": 0.015411229996971088,
+    "p50": 0.01640163800038863,
+    "p95": 0.04941953824891243,
+    "max": 0.0498941570003808,
+    "mean": 0.02108438343702801
+   }
+  },
+  "heavy: 3-page A4 scans, 6 clients": {
+   "probes": 123,
+   "failed": 0,
+   "latency": {
+    "n": 123,
+    "min": 0.0152692189985828,
+    "p50": 0.01722067900118418,
+    "p95": 0.07169690139853628,
+    "max": 0.08200648700221791,
+    "mean": 0.028845093959339797
+   }
+  },
+  "hostile traffic beside real work": {
+   "probes": 4,
+   "failed": 0,
+   "latency": {
+    "n": 4,
+    "min": 0.016459948998090113,
+    "p50": 0.016658076498060836,
+    "p95": 0.018021892049728195,
+    "max": 0.01825120200010133,
+    "mean": 0.01700682599857828
+   }
+  }
+ },
+ "metrics_check": {
+  "sent": 210,
+  "counted": 210.0,
+  "consistent": true
+ },
+ "after": {
+  "health_status": 200
+ },
+ "failures": []
+}

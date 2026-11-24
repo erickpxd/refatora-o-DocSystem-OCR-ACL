@@ -59,10 +59,11 @@ EXPOSE 8001
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 --start-period=5s \
     CMD curl -fsS http://localhost:8001/api/v1/ocr/health || exit 1
 
-# OCR_SERVICE_WORKERS (default 2) sets the uvicorn worker processes. The route runs the
-# engine in the event loop, so a worker handles one document at a time: it is the
-# service's concurrency (see docs/BENCHMARK.md). Every limit that is "per worker process"
-# (rate limit budgets) scales with it.
+# OCR_SERVICE_WORKERS (default 2) sets the uvicorn worker processes. A worker recognises one
+# document at a time (OCR_WORKER_CONCURRENCY, default 1; the OCR runs in a thread so the worker
+# still answers health checks meanwhile), so the workers are the service's concurrency (see
+# docs/BENCHMARK.md and docs/e2e-and-load.md). Every limit that is "per worker process" (rate
+# limit budgets) scales with it.
 ENV OCR_SERVICE_WORKERS=2
 
 # Tesseract starts one OpenMP thread per core of the HOST, however small the container's

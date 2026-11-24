@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 
 COPY --chown=appuser:appuser tests /app/tests
 COPY --chown=appuser:appuser scripts /app/scripts
+COPY --chown=appuser:appuser e2e /app/e2e
 COPY --chown=appuser:appuser openapi.yaml /app/openapi.yaml
 COPY --chown=appuser:appuser pyproject.toml /app/pyproject.toml
 

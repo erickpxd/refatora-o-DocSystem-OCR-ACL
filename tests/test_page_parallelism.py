@@ -117,3 +117,20 @@ def test_an_invalid_value_stops_the_service_at_startup(
 
     with pytest.raises(ValueError):
         config.page_parallelism_from_env()
+
+
+def test_worker_concurrency_defaults_to_one_document_per_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OCR_WORKER_CONCURRENCY", raising=False)
+
+    assert config.Settings.from_env().worker_concurrency == 1
+
+
+def test_worker_concurrency_is_configurable_and_validated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OCR_WORKER_CONCURRENCY", "3")
+    assert config.Settings.from_env().worker_concurrency == 3
+
+    monkeypatch.setenv("OCR_WORKER_CONCURRENCY", "0")
+    with pytest.raises(ValueError, match="OCR_WORKER_CONCURRENCY"):
+        config.Settings.from_env()
