@@ -8,7 +8,8 @@
   would have marked a working container unhealthy. The engine now runs in a thread, with one
   document at a time per worker (`OCR_WORKER_CONCURRENCY`, default 1, so the CPU model and the
   measured throughput are unchanged). Found by the new load test.
-- **`make e2e`** (the monolith's real ACL client against this checkout, 13 + 6 scenarios) and
+- **`make e2e`** (the monolith's ACL client against this checkout, 13 + 6 scenarios, from a
+  vendored snapshot in `e2e/vendor` so that it needs no other repository) and
   **`make load`** (concurrency smoke test with liveness, metrics and worker-crash checks), with
   `e2e` and `load` CI jobs. See `docs/e2e-and-load.md`.
 

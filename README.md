@@ -38,10 +38,11 @@ in [`docs/ci.md`](docs/ci.md).
 
 ## End-to-end and load tests
 
-`make e2e` runs the monolith's real ACL client against this service built from the current
-checkout: the monolith's 13 interop scenarios plus 6 of this repository's (request ids found in
-the service log, the rate limit as the ACL sees it, a scanned PDF, a multi-frame TIFF, concurrent
-clients). `make load` sends concurrent OCR requests to the image limited to 2 CPUs and 2 workers
+`make e2e` runs the monolith's ACL client against this service built from the current
+checkout, with nothing but this repository (the client is a vendored snapshot in `e2e/vendor`,
+refreshed with `make e2e-sync`): the monolith's 13 interop scenarios plus 6 of this repository's
+(request ids found in the service log, the rate limit as the ACL sees it, a scanned PDF, a
+multi-frame TIFF, concurrent clients). `make load` sends concurrent OCR requests to the image limited to 2 CPUs and 2 workers
 and checks that nothing errors, that `/health` keeps answering while the workers are busy, that no
 worker crashed and that the metrics counted every request; it records p50/p95 and CPU/memory
 (`docs/loadtest/` has a baseline). Both exit non-zero on failure and run in CI (`e2e` on merge

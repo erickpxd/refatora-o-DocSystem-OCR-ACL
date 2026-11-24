@@ -41,11 +41,12 @@ The `build-image` job uses Docker-in-Docker, so the GitLab runner must allow it
 (privileged executor; the shared GitLab.com runners do).
 
 The cross-repo interop suite (the real ACL client against this service) lives
-in `capstone-paperless-ngx` and runs in that repository's pipeline; this repository's
-`e2e` job runs the same suite plus scenarios of its own against *this* commit, so a change on
-either side is checked against the other. The `e2e` and `load` jobs, their prerequisite (the
-job-token permission on the monolith's project), the schedule for the long load profile and the
-artifact are described in [e2e-and-load.md](e2e-and-load.md). Locally: `make e2e`, `make load`.
+in `capstone-paperless-ngx` and runs in that repository's pipeline. This repository's pipeline
+cannot clone the monolith (its job token is not allowed there), so the `e2e` job runs a vendored
+snapshot of the ACL client and of that suite (`e2e/vendor`), plus scenarios of its own, against
+*this* commit; nothing outside this repository is needed. The snapshot, how to refresh it, the
+`load` job, the schedule for the long load profile and the artifact are described in
+[e2e-and-load.md](e2e-and-load.md). Locally: `make e2e`, `make load`.
 
 ## Reproduce it locally
 
@@ -56,7 +57,7 @@ make lint        # ruff check + ruff format --check
 make typecheck   # mypy --strict on src/
 make smoke       # build the image, start it, check HEALTHCHECK, /health and auth
 make test        # Docker: production image + the suite inside it, with the coverage gate
-make e2e         # the real ACL client against this commit (see e2e-and-load.md)
+make e2e         # the monolith's ACL client (vendored) against this commit
 make load        # load and concurrency smoke test; PROFILE=full|ratelimit|all
 make check       # lint + typecheck + unit (unit needs Tesseract/Poppler on the host)
 ```

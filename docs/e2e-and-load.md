@@ -8,21 +8,23 @@ deadlock, starve a health check or lose work.
 ## End to end: `make e2e`
 
 ```bash
-make e2e                      # the service in Docker (default); needs Docker and the monolith checkout
+make e2e                      # the service in Docker (default); needs only Docker and this repository
 make e2e E2E_MODE=process     # the service as a uvicorn process; needs Tesseract (por, eng) and Poppler
-E2E_PART=extras make e2e      # only the scenarios of this repository (or: interop)
+E2E_LIVE=1 make e2e           # against the live monolith checkout instead of the snapshot (local)
+make e2e-sync-check           # has the monolith moved on since the snapshot? (needs the sibling checkout)
+make e2e-sync                 # refresh the snapshot from ../capstone-paperless-ngx
 ```
 
-`scripts/e2e.sh` builds (or installs) the service **from this checkout**, installs the ACL from
-`capstone-paperless-ngx` (found at `CAPSTONE_DIR`, default `../capstone-paperless-ngx`; cloned
-from `CAPSTONE_GIT_URL` at `CAPSTONE_REF` if absent), and runs two parts. The exit status is
-non-zero if either fails (`3` if the monolith cannot be obtained, a missing prerequisite and not
-a failing test).
+`scripts/e2e.sh` builds (or installs) the service **from this checkout**, starts it three times
+(default settings; one worker with a budget of 3 requests; and the 1-second engine timeout the
+monolith's suite needs for its retryable-`500` test), and runs everything in `e2e/` against
+them. It needs **no other repository and no credentials**. The exit status is non-zero if any
+scenario fails.
 
-| Part | What it runs | Scenarios |
-| --- | --- | --- |
-| 1. interop | the monolith's own `poc/tests/test_acl_ocr_service_interop.py` | 13: success on both paths, the metadata extension, a native PDF with its searchable archive, a wrong token (not retried), a contract version mismatch, `413` (also rejected early), `415`, the page limit, a corrupt PDF, a retryable `500` that is retried |
-| 2. extras | [`e2e/test_service_with_acl.py`](../e2e/test_service_with_acl.py) | 6, below |
+| Suite | Scenarios |
+| --- | --- |
+| `e2e/vendor/test_acl_ocr_service_interop.py`, the monolith's own interop suite | 13: success on both paths, the metadata extension, a native PDF with its searchable archive, a wrong token (not retried), a contract version mismatch, `413` (also rejected early), `415`, the page limit, a corrupt PDF, a retryable `500` that is retried |
+| [`e2e/test_service_with_acl.py`](../e2e/test_service_with_acl.py), this repository's | 6, below |
 
 The extras are what exists only when the two repositories are used together:
 
@@ -39,16 +41,36 @@ The extras are what exists only when the two repositories are used together:
   *service unavailable* with `http_status` 429; the service wrote one `audit.rate_limited`
   event per attempt, all under the same request id.
 
+### Why the ACL is vendored
+
+This repository is isolated in CI: the monolith's project does not allow this project's job
+token, so a pipeline here **cannot clone `capstone-paperless-ngx`** (a first version of the `e2e`
+job tried, and failed with `403`). So the end-to-end tests run against a **pinned snapshot** of
+the two things they need from the monolith, in [`e2e/vendor/`](../e2e/vendor/): the ACL client
+(`poc/acl/src/paperless_ocr_acl`) and its interop suite (`poc/tests`). `SOURCE.md` records the
+repository, the commit it was taken from and the date; `SOURCE.sha256` hashes every file, and
+`tests/test_e2e_vendor.py` fails if one is edited by hand (the directory is excluded from ruff
+for the same reason). Nobody edits it: refresh it with `make e2e-sync` and commit the result.
+
+The price of a snapshot is that it can go stale. Three things keep that honest:
+
+* `make e2e-sync-check` diffs the snapshot against a sibling checkout and exits non-zero if the
+  monolith has moved on; run it before a release, or whenever the ACL or its contract changes.
+* `E2E_LIVE=1 make e2e` runs the same tests against the live monolith code, for a developer who has
+  both repositories.
+* **The monolith's own pipeline has the mirror job** (`ocr-interop`), which clones *this*
+  service and runs the live ACL against it, so a change to either side is still checked
+  against the real code of the other. The snapshot here guards this repository's commits; that job
+  guards the monolith's.
+
+The snapshot in this commit was taken from `capstone-paperless-ngx` at `c402c7d` (branch
+`feature/ocr-rate-limit-config`, 2026-11-23).
+
 ### In CI
 
 The `e2e` job (stage `e2e`) runs `make e2e E2E_MODE=process` on merge requests and the default
-branch, in a `python:3.12-slim-bookworm` job with Tesseract and Poppler installed (no Docker
-daemon needed). It clones `capstone-paperless-ngx` with the job token, so, **once**, the
-monolith's project must allow this one: *capstone-paperless-ngx > Settings > CI/CD > Job token
-permissions > add this project*. Until then the clone fails, the job exits `3` and GitLab shows
-it as a warning (`allow_failure: exit_codes: 3`); a failing scenario is a red pipeline. The
-monolith's own pipeline has the mirror job (`ocr-interop`), so a change on either side is checked
-against the other.
+branch, in a `python:3.12-slim-bookworm` job with Tesseract and Poppler installed: no Docker
+daemon, no other repository, no job-token permission. A failing scenario is a red pipeline.
 
 ## Load and concurrency: `make load`
 
@@ -163,4 +185,4 @@ Reading the numbers:
 
 One machine and one run per profile; the figures are a baseline to compare against, not a
 guarantee. The profiles send synthetic documents. The load test runs against a single container,
-so it does not exercise a proxy or several replicas. `make e2e` needs the monolith checkout and PyPI.
+so it does not exercise a proxy or several replicas. `make e2e` needs PyPI for its test dependencies, and its ACL client is a snapshot (see above).
