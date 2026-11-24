@@ -7,7 +7,152 @@ comes from `scripts/benchmark-ab.sh`; the raw results are in
 [`benchmark/2026-11-24/`](benchmark/2026-11-24/), so every number can be recomputed with
 `python3 scripts/bench_report.py report docs/benchmark/2026-11-24`.
 
-## What it says
+## Version 1.1.0: the recommendations applied
+
+The first run (version 1.0.0, below) ended with recommendations. Service 1.1.0 applies the
+ones that belong to this repository, and everything was measured again on the same machine
+with the same corpus, CPU budgets and method (the legacy parser did not change, so its
+numbers are the originals). Raw data: [`benchmark/2026-11-24-v1.1.0/`](benchmark/2026-11-24-v1.1.0/)
+(service image `6ef65e29d608`, commit `cb80e06`); the 1.0.0 data stays in
+[`benchmark/2026-11-24/`](benchmark/2026-11-24/).
+
+| Change | What it does | Setting |
+| --- | --- | --- |
+| **One Tesseract run per page** | With an archive requested, the text and the searchable PDF come from the same recognition instead of two. | automatic; two runs remain only when denoise or binarize make the text come from a different image than the PDF |
+| **Pages in parallel** | The pages of one document are read concurrently, in order, bounded to twice the parallelism in flight. | `OCR_PAGE_PARALLELISM` (default: the CPUs the container may use, at most 8; `1` is the old behaviour) |
+| **`OMP_THREAD_LIMIT=1`** | One OpenMP thread per Tesseract process, instead of one per host core. | image default, overridable |
+| `OCR_SERVICE_WORKERS` | Worker count (default 2, unchanged). | already in 1.0.0's benchmark |
+
+Not applied here, because it lives in the monolith's repository: raising
+`OCR_ACL_TIMEOUT_SECONDS`. It is no longer urgent (see below).
+
+### Latency (E1, 2 CPUs, one document at a time)
+
+| document | pages | legacy p50 s | service 1.0.0 p50 s | service 1.1.0 p50 s | speed-up | 1.1.0 against legacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| `a4-eng.png` | 1 | 6.43 | 5.57 | 2.34 | 2.4x | faster (-64 %) |
+| `a4-por.png` | 1 | 6.78 | 5.91 | 2.49 | 2.4x | faster (-63 %) |
+| `a4-eng-scan-1p.pdf` | 1 | 6.58 | 5.26 | 2.30 | 2.3x | faster (-65 %) |
+| `a4-por-scan-5p.pdf` | 5 | 19.80 | 27.84 | 7.61 | 3.7x | faster (-62 %) |
+| `a4-eng-scan-8p.pdf` | 8 | 25.99 | 41.24 | 9.61 | 4.3x | faster (-63 %) |
+| `a4-eng-native-1p.pdf` | 1 | 0.58 | 0.02 | 0.02 | 1.2x | faster (-97 %) |
+| `a4-por-native-10p.pdf` | 10 | 0.90 | 0.05 | 0.05 | 1.1x | faster (-95 %) |
+| `clean-eng.png` | 1 | 2.13 | 1.00 | 0.49 | 2.1x | faster (-77 %) |
+| `clean-por.png` | 1 | 2.19 | 1.00 | 0.47 | 2.1x | faster (-79 %) |
+| `skewed-eng.png` | 1 | 3.79 | 0.59 | 0.31 | 1.9x | faster (-92 %) |
+| `lowres-por.png` | 1 | 1.17 | 0.80 | 0.34 | 2.3x | faster (-71 %) |
+| `noisy-eng.jpg` | 1 | 2.73 | 0.88 | 0.38 | 2.3x | faster (-86 %) |
+| `multicolumn-eng.png` | 1 | 2.08 | 0.99 | 0.44 | 2.3x | faster (-79 %) |
+| `native-text.pdf` | 1 | 0.58 | 0.02 | 0.02 | 1.1x | faster (-97 %) |
+| `multiframe.tiff` | 3 | 4.23 | 3.01 | 0.91 | 3.3x | faster (-78 %) |
+
+The service now beats the legacy parser on **every** document, by 62-65% on A4 scans and
+single pages, 77-92% on the small quality documents and 95-97% on born-digital PDFs. The
+multi-page scans that were 40-59% *slower* than legacy are 62-63% faster. The break-even
+page count of the 1.0.0 analysis is gone.
+
+| path | runs ok | pages/s (all docs) | pages/s (A4 tier) | CPU-s per page | peak memory |
+| --- | --- | --- | --- | --- | --- |
+| legacy (unchanged) | 61/61 | 0.44 | 0.40 | 3.24 | 467 MiB |
+| service 1.0.0 | 61/61 | 0.44 | 0.31 | 4.00 | 499 MiB |
+| service 1.1.0 | 61/61 | 1.46 | 1.11 | 1.03 | 712 MiB |
+| acl 1.0.0 | 58/61 | 0.39 | 0.25 | 3.81 | 787 MiB |
+| acl 1.1.0 | 61/61 | 1.45 | 1.10 | 1.03 | 861 MiB |
+
+Through the ACL, which failed the 8-page scan in 1.0.0, all 61 runs now succeed. The 30 s
+timeout leaves room for about 25 scanned pages at 2 CPUs (1.2-1.5 s a page here) instead of 5.
+CPU per page falls by a factor of 3.9 (4.00 to 1.03 CPU-s), most of it from running Tesseract
+once and from no longer spinning 16 threads per process.
+
+### Throughput (E2, 4 CPUs, 16-page batch)
+
+| workers | 1.0.0 pages/s (OMP unset) | 1.0.0 pages/s (OMP=1) | 1.1.0 pages/s | best-to-best | 1.0.0 CPU-s/page (unset) | 1.1.0 CPU-s/page | 1.1.0 p50 s | 1.1.0 p95 s | 1.1.0 peak memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0.26 | 0.22 | 0.64 | 2.5x | 9.0 | 2.4 | 2.4 | 5.3 | 712 MiB |
+| 2 | 0.36 | 0.36 | 1.04 | 2.9x | 9.2 | 2.4 | 2.5 | 5.7 | 817 MiB |
+| 4 | 0.29 | 0.50 | 1.14 | 2.3x | 9.3 | 2.5 | 4.3 | 7.4 | 993 MiB |
+
+Against the best legacy configuration (0.24 pages/s) the service delivers **4.8x** with 4
+workers, up from 2.1x. Two things changed the scaling: each worker is now faster, and a
+single document keeps several CPUs busy, so one worker already reaches 0.64 pages/s (2.5x the
+1.0.0 best for one worker). The latency under load of a document is 2.4-4.3 s at the median
+(was 4.5-8.7 s).
+
+### Settings (E3, 2 CPUs, 2 workers)
+
+| variant | A4 PNG p50 s | 1-page scan p50 s | 5-page scan p50 s | quality tier F1 | quality tier conf | A4 docs F1 (worst) |
+| --- | --- | --- | --- | --- | --- | --- |
+| default | 2.3 | 2.3 | 7.6 | 81.0 | 90.9 | 100.0 |
+| deskew | 2.6 | 2.6 | 8.4 | 93.5 | 91.5 | 100.0 |
+| dpi150 | 2.3 | 1.9 | 6.3 | 81.0 | 90.9 | 100.0 |
+| dpi300 | 2.3 | 3.2 | 10.7 | 81.0 | 90.9 | 100.0 |
+| noarchive | 2.2 | 2.2 | 7.3 | 80.9 | 90.6 | 100.0 |
+| omp16 | 2.9 | 2.8 | 13.6 | 81.0 | 90.9 | 100.0 |
+| parallel1 | 2.3 | 2.3 | 12.1 | 81.0 | 90.9 | 100.0 |
+| recommended | 4.8 | 4.4 | 14.7 | 99.9 | 95.4 | 100.0 |
+
+
+What each variant says about the changes:
+
+* **`parallel1`** (pages one after the other, everything else new) reads the 5-page scan in
+  12.1 s against 7.6 s: parallel pages are worth **37%** on a multi-page document and nothing
+  on a single page (2.3 s both ways). With `OCR_PAGE_PARALLELISM` automatic and 2 CPUs the
+  second CPU, idle in a sequential run, is used.
+* **`noarchive`** is 2.2 s, 2.2 s and 7.3 s: the searchable PDF now costs 3-4% of the time
+  where it used to double it (1.0.0: 2.7 against 5.4 s).
+* **`omp16`** (Tesseract's old default of one thread per host core, everything else new) is
+  2.9, 2.8 and 13.6 s: `OMP_THREAD_LIMIT=1` is still worth 21-44% on top of the other changes,
+  and is the reason the image sets it.
+* **DPI** keeps its trade: 150 dpi is 17% faster and 300 dpi 40% slower on the 5-page scan,
+  with the same word F1 (100.0) on the A4 documents.
+* **Deskew** costs 0.3 s on an A4 page (11%) and raises the quality tier's F1 from 81.0 to 93.5
+  as before.
+* **The recommended profile now costs about 2x** the default (4.8, 4.4 and 14.7 s against 2.3,
+  2.3 and 7.6). In 1.0.0 it was +5-7%. The reason is the other side of the speed-up: the
+  default path got twice as fast, but denoise makes the text come from a cleaned copy and the
+  PDF from the picture, which are two different images and so two runs, and the 0.5 s of deskew
+  and 0.2 s of denoise per page are now a larger share. It still gives F1 99.9 against 81.0
+  and 95.4 mean confidence against 90.9, so it can be worth the price for damaged scans; at
+  4.8 s an A4 page it is still faster than the legacy parser's 6.4 s. Building the PDF from the
+  cleaned image's word boxes laid over the original would remove the second run: not done.
+
+### What changed in the answers to the questions of the issue
+
+* **When is the remote service slower?** In 1.1.0 not on this corpus, at 2 CPUs. It was
+  slower only on multi-page scans (the two runs per page and the sequential pages), and that
+  is fixed. A document is still bound by the ACL timeout (30 s per attempt) and by the service's
+  CPU; a service with fewer CPUs than the 2 measured here, or heavy preprocessing, moves that
+  limit, so measure it on the deployed size.
+* **Do 2 workers, DPI and preprocessing matter?** Workers still set concurrency and now scale
+  from a higher base (0.64, 1.04 and 1.14 pages/s with 1, 2 and 4 workers on 4 CPUs): the third
+  and fourth workers add little (+10%) because a single document already uses several CPUs.
+  Match `OCR_SERVICE_WORKERS` x `OCR_PAGE_PARALLELISM` to the container's CPUs, not above. DPI
+  and preprocessing behave as in 1.0.0; only the *relative* cost of preprocessing grew.
+* **Quality** is unchanged: word F1 is the same on every document, and `mean_confidence`
+  is 93.0 against 92.8. The one visible difference is on the noisy 300 dpi JPEG, where the
+  resolution hint now reaching the recognition gives 31.3% word similarity (1.0.0: 31.0%).
+
+### The costs of 1.1.0
+
+* **Memory rose by about 40%:** the service container peaked at 712 MiB at 2 workers (499 MiB
+  in 1.0.0) and 993 MiB with 4 workers, because pages of a document are now held and recognised
+  together (up to twice the parallelism in flight). A 50-page scan at 300 dpi is not held
+  whole in memory, but plan for roughly 150-250 MiB per worker beyond the 1.0.0 figure and set
+  the container limit from E2's peak memory, not from 1.0.0's.
+* **A worker uses several CPUs for one document.** Under load, two documents at once on 2 CPUs
+  share them; throughput is as measured (E2 ran with the defaults) but a single document's
+  latency under load is higher than on an idle service. `OCR_PAGE_PARALLELISM=1` gives the
+  1.0.0 behaviour of one CPU per document.
+* **The text of an archived request can differ slightly from a text-only request** on damaged
+  scans (the resolution hint reaches only runs that build a PDF); on the whole corpus the two
+  are identical except for the JPEG above.
+
+# The 1.0.0 baseline
+
+Everything below this line, up to the limits, is the first run, kept as the record of what
+motivated the changes above. Its numbers are for service 1.0.0.
+
+## What it says (1.0.0)
 
 1. **For a single page the service is faster; for a multi-page scan the legacy parser is.**
    An A4 page takes 5.3-5.9 s on the service and 6.4-6.8 s on the legacy parser (13-20%

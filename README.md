@@ -133,14 +133,17 @@ to 100%, a 75 dpi page from 89% to 100%, a noisy JPEG from 31% to 99% and two co
 
 Benchmarked against the monolith's own parser (Paperless 3.2.1, OCRmyPDF + Tesseract) on the
 same documents and the same CPU budget: [`docs/BENCHMARK.md`](docs/BENCHMARK.md) has the
-method, the environment, the tables and the analysis. In short, at 2 CPUs the service is
-13-20% faster per scanned page and 12-30x faster on born-digital PDFs, but **40-60% slower on
-multi-page scans** (it reads each page twice and one page at a time), and the ACL's 30 s
-timeout fails above about 5 pages. Two settings matter: **`OCR_SERVICE_WORKERS`** is the
-service's concurrency (one document per worker), and **`OMP_THREAD_LIMIT`** should be set so
-that workers x threads does not exceed the container's CPUs: Tesseract otherwise starts one
-thread per host core, which cost 20-25% latency and halved throughput with 4 workers.
-`make benchmark` reruns it.
+method, the environment, the tables and the analysis. Version 1.0.0 was slower than the legacy
+parser on multi-page scans (it read every page twice and one at a time); **1.1.0 recognises the
+text and the searchable PDF in one Tesseract run, reads the pages of a document in parallel and
+sets `OMP_THREAD_LIMIT=1`**, and at 2 CPUs is now 62-65% faster than the legacy parser on A4
+scans (a 5-page scan in 7.6 s against 19.8 s), delivers 4.8x its throughput at 4 CPUs, and
+fits the 30 s ACL timeout up to about 25 pages. The costs are about 40% more memory and a
+costlier preprocessing profile. Settings that matter: **`OCR_SERVICE_WORKERS`** (concurrency: one
+document per worker), **`OCR_PAGE_PARALLELISM`** (pages of one document at a time; `1` restores
+the sequential 1.0.0 behaviour) and **`OMP_THREAD_LIMIT`**; keep workers x page parallelism
+within the container's CPUs. `make benchmark` reruns it; [`CHANGELOG.md`](CHANGELOG.md) lists
+the release.
 
 ## Security
 
