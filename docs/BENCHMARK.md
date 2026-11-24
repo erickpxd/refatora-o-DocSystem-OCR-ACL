@@ -47,7 +47,7 @@ Not applied here, because it lives in the monolith's repository: raising
 | `multiframe.tiff` | 3 | 4.23 | 3.01 | 0.91 | 3.3x | faster (-78 %) |
 
 The service now beats the legacy parser on **every** document, by 62-65% on A4 scans and
-single pages, 77-92% on the small quality documents and 95-97% on born-digital PDFs. The
+single pages, 71-92% on the small quality documents and 95-97% on born-digital PDFs. The
 multi-page scans that were 40-59% *slower* than legacy are 62-63% faster. The break-even
 page count of the 1.0.0 analysis is gone.
 
@@ -60,7 +60,7 @@ page count of the 1.0.0 analysis is gone.
 | acl 1.1.0 | 61/61 | 1.45 | 1.10 | 1.03 | 861 MiB |
 
 Through the ACL, which failed the 8-page scan in 1.0.0, all 61 runs now succeed. The 30 s
-timeout leaves room for about 25 scanned pages at 2 CPUs (1.2-1.5 s a page here) instead of 5.
+timeout leaves room for about 20-25 scanned pages at 2 CPUs (1.2-1.5 s a page here) instead of 5.
 CPU per page falls by a factor of 3.9 (4.00 to 1.03 CPU-s), most of it from running Tesseract
 once and from no longer spinning 16 threads per process.
 
@@ -76,7 +76,7 @@ Against the best legacy configuration (0.24 pages/s) the service delivers **4.8x
 workers, up from 2.1x. Two things changed the scaling: each worker is now faster, and a
 single document keeps several CPUs busy, so one worker already reaches 0.64 pages/s (2.5x the
 1.0.0 best for one worker). The latency under load of a document is 2.4-4.3 s at the median
-(was 4.5-8.7 s).
+(was 3.9-8.7 s).
 
 ### Settings (E3, 2 CPUs, 2 workers)
 
@@ -105,7 +105,7 @@ What each variant says about the changes:
   and is the reason the image sets it.
 * **DPI** keeps its trade: 150 dpi is 17% faster and 300 dpi 40% slower on the 5-page scan,
   with the same word F1 (100.0) on the A4 documents.
-* **Deskew** costs 0.3 s on an A4 page (11%) and raises the quality tier's F1 from 81.0 to 93.5
+* **Deskew** costs 0.3 s on an A4 page (10-13%) and raises the quality tier's F1 from 81.0 to 93.5
   as before.
 * **The recommended profile now costs about 2x** the default (4.8, 4.4 and 14.7 s against 2.3,
   2.3 and 7.6). In 1.0.0 it was +5-7%. The reason is the other side of the speed-up: the
@@ -134,11 +134,11 @@ What each variant says about the changes:
 
 ### The costs of 1.1.0
 
-* **Memory rose by about 40%:** the service container peaked at 712 MiB at 2 workers (499 MiB
-  in 1.0.0) and 993 MiB with 4 workers, because pages of a document are now held and recognised
-  together (up to twice the parallelism in flight). A 50-page scan at 300 dpi is not held
-  whole in memory, but plan for roughly 150-250 MiB per worker beyond the 1.0.0 figure and set
-  the container limit from E2's peak memory, not from 1.0.0's.
+* **Memory rose by about 40%:** the service container peaked at 712 MiB at 2 workers in E1
+  (499 MiB in 1.0.0), and in E2 at 712, 817 and 993 MiB with 1, 2 and 4 workers: about 100 MiB
+  more per worker than before, because several pages of a document are now recognised at the
+  same time (each with its image and its Tesseract process). Set the container's memory limit
+  from these figures, not from 1.0.0's.
 * **A worker uses several CPUs for one document.** Under load, two documents at once on 2 CPUs
   share them; throughput is as measured (E2 ran with the defaults) but a single document's
   latency under load is higher than on an idle service. `OCR_PAGE_PARALLELISM=1` gives the

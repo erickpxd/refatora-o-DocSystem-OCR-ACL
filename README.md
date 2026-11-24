@@ -138,7 +138,7 @@ parser on multi-page scans (it read every page twice and one at a time); **1.1.0
 text and the searchable PDF in one Tesseract run, reads the pages of a document in parallel and
 sets `OMP_THREAD_LIMIT=1`**, and at 2 CPUs is now 62-65% faster than the legacy parser on A4
 scans (a 5-page scan in 7.6 s against 19.8 s), delivers 4.8x its throughput at 4 CPUs, and
-fits the 30 s ACL timeout up to about 25 pages. The costs are about 40% more memory and a
+fits the 30 s ACL timeout up to about 20-25 pages. The costs are about 40% more memory and a
 costlier preprocessing profile. Settings that matter: **`OCR_SERVICE_WORKERS`** (concurrency: one
 document per worker), **`OCR_PAGE_PARALLELISM`** (pages of one document at a time; `1` restores
 the sequential 1.0.0 behaviour) and **`OMP_THREAD_LIMIT`**; keep workers x page parallelism
