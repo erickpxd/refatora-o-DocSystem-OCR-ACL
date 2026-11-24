@@ -1,0 +1,55 @@
+{
+ "profile": "ratelimit",
+ "started_utc": "2026-11-24T18:45:55Z",
+ "meta": {
+  "cpus": 2,
+  "workers": 2,
+  "image": "paperless-ocr-service:local"
+ },
+ "scenarios": [
+  {
+   "name": "rate limit under concurrency",
+   "clients": 20,
+   "requests": 40,
+   "ok": 40,
+   "failed": 0,
+   "statuses": {
+    "200": 20,
+    "429": 20
+   },
+   "problems": {},
+   "wall_s": 1.3864087330002803,
+   "requests_per_s": 28.851520513317418,
+   "latency": {
+    "n": 40,
+    "min": 0.0014838079987384845,
+    "p50": 0.07940975699966657,
+    "p95": 1.2417177572493525,
+    "max": 1.3637835750014347,
+    "mean": 0.37777836094965095
+   }
+  }
+ ],
+ "health": {},
+ "ratelimit": {
+  "accepted": 20,
+  "refused": 20,
+  "budget": 10,
+  "workers": 2,
+  "refusal": {
+   "status": 429,
+   "code": "rate_limited",
+   "retry_after": "2367",
+   "problem_json": true
+  }
+ },
+ "metrics_check": {
+  "sent": 41,
+  "counted": 41.0,
+  "consistent": true
+ },
+ "after": {
+  "health_status": 200
+ },
+ "failures": []
+}

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A busy worker still answers health checks.** The OCR ran inside the route on the worker's event
+  loop, so while a worker recognised a document it could answer nothing: under a burst of 3-page
+  scans 5 of 6 `/health` probes missed the container's own 3 s timeout, and the `HEALTHCHECK`
+  would have marked a working container unhealthy. The engine now runs in a thread, with one
+  document at a time per worker (`OCR_WORKER_CONCURRENCY`, default 1, so the CPU model and the
+  measured throughput are unchanged). Found by the new load test.
+- **`make e2e`** (the monolith's real ACL client against this checkout, 13 + 6 scenarios) and
+  **`make load`** (concurrency smoke test with liveness, metrics and worker-crash checks), with
+  `e2e` and `load` CI jobs. See `docs/e2e-and-load.md`.
+
 Fixes found while writing the test suite (see `docs/ci.md`, "Tests and the coverage gate").
 
 - **A corrupt image no longer becomes a retryable `500`.** A damaged TIFF made Pillow raise a bare

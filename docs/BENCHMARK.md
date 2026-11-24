@@ -147,6 +147,17 @@ What each variant says about the changes:
   scans (the resolution hint reaches only runs that build a PDF); on the whole corpus the two
   are identical except for the JPEG above.
 
+### Update: the OCR now runs off the event loop
+
+Both versions above ran the engine inside the route, on the worker's event loop, so a busy worker
+could answer nothing else, health checks included (found by the load test in
+[e2e-and-load.md](e2e-and-load.md)). It now runs in a thread with one document per worker
+(`OCR_WORKER_CONCURRENCY`, default 1), which keeps the CPU model of these measurements.
+Re-measured with this document's throughput phase (4 CPUs, pages/s with 1, 2 and 4 workers):
+0.64, 1.04 and 1.14 above; 0.62, 1.02 and 1.29 after, all inside the run-to-run noise. Where the
+text above says a worker "serves one document at a time", that is still true by default; it is
+now a limit and no longer a side effect of a blocked loop.
+
 # The 1.0.0 baseline
 
 Everything below this line, up to the limits, is the first run, kept as the record of what
