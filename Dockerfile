@@ -43,7 +43,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd -u 10001 -m -s /bin/bash appuser
 
 # The two uvicorn workers share their Prometheus values through files here, so a
-# scrape of /metrics sees both. Emptied at every start (see CMD).
+# scrape of /metrics sees both. Created and emptied at every start (see CMD), so a tmpfs
+# mounted over /tmp (read-only root filesystem) works.
 ENV PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus
 RUN mkdir "$PROMETHEUS_MULTIPROC_DIR" && chown appuser:appuser "$PROMETHEUS_MULTIPROC_DIR"
 
@@ -72,4 +73,4 @@ ENV OCR_SERVICE_WORKERS=2
 # parallelism comes from the workers and from OCR_PAGE_PARALLELISM instead.
 ENV OMP_THREAD_LIMIT=1
 
-CMD ["sh", "-c", "rm -rf \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn ocr_service.main:app --host 0.0.0.0 --port 8001 --workers \"$OCR_SERVICE_WORKERS\" --no-access-log"]
+CMD ["sh", "-c", "mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && rm -rf \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn ocr_service.main:app --host 0.0.0.0 --port 8001 --workers \"$OCR_SERVICE_WORKERS\" --no-access-log"]
