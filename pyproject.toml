@@ -25,3 +25,27 @@ packages = ["search_service"]
 # Lets a bare `pytest` run from the repository root, like the CI job does.
 pythonpath = ["src", "tests"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["search_service"]
+branch = true
+
+[tool.coverage.report]
+# The gate: `pytest --cov` (and so `make test`, `make coverage` and the CI pytest
+# job) fails when branch-aware coverage of src/ drops below this. The suite sits
+# near 99%; the margin keeps an honest refactor from tripping it while a module
+# shipped without tests still does. Raise it, never lower it to make a build pass.
+fail_under = 90
+show_missing = true
+skip_empty = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "@(abc\\.)?abstractmethod",
+    "raise NotImplementedError",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.coverage.xml]
+output = "coverage.xml"
