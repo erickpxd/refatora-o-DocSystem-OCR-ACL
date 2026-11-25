@@ -8,6 +8,7 @@ stops the pipeline before any Docker work is done.
 lint            test            build
  ├─ ruff         ├─ pytest        ├─ hadolint
  └─ mypy         └─ load-smoke    ├─ compose-config
+                                  ├─ e2e
                                   └─ build-image
 ```
 
@@ -28,6 +29,7 @@ lint            test            build
 | test | `load-smoke` | 5 s of concurrent queries and backfill batches against the real app (`benchmarks/load_test.py`, same as `make load-smoke`), see [load-testing](load-testing.md) | an error rate above 1% or a p95 above 2 s |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
 | build | `compose-config` | `docker compose --env-file .env.example config --quiet` for `docker-compose.yml`, and again with `docker-compose.debug.yml` and with `docker-compose.tracing.yml` layered on top (`make compose-check` runs the same locally) | a Compose file that does not resolve with the documented defaults, for example a missing required variable in `.env.example` |
+| build | `e2e` | `make e2e`: starts the Compose service and plays the monolith scenario (seed, filtered queries, create/update/delete events, rollback) against it, see the [README](../README.md#end-to-end-scenario-make-e2e); keeps `evidence/` as an artifact | any failed check, or the service not becoming healthy |
 | build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it, with the same coverage gate) | the build fails, the container never becomes healthy, a test fails in the image, or coverage is under the threshold |
 
 Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and
@@ -62,6 +64,7 @@ make coverage    # pytest + the coverage gate; writes coverage.xml and htmlcov/
 make openapi-check  # openapi.yaml matches the app (`make openapi` regenerates it)
 make check       # lint + typecheck + openapi-check + coverage
 make test        # Docker: production image + the suite inside it
+make e2e         # Docker Compose: the monolith scenario against the service
 ```
 
 To fix lint findings automatically: `ruff check --fix . && ruff format .`.

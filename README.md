@@ -839,6 +839,65 @@ Execute `make test` para validar autenticação, OpenAPI e persistência no Pyth
 3.12 (a mesma verificação roda na pipeline; veja [`docs/ci.md`](docs/ci.md)). A integração da SPA/Gateway do Paperless com esses endpoints ainda
 pertence à fase 2 e fica no repositório `capstone-paperless-ngx`.
 
+## End-to-end scenario (`make e2e`)
+
+`make e2e` is the reproducible proof that the contract between the monolith and
+this service holds, with no monolith needed. It needs only Docker with the
+Compose plugin:
+
+```bash
+make e2e                       # about 10 s once the image is built
+E2E_EVIDENCE_DIR=/tmp/ev make e2e   # write the report elsewhere
+```
+
+`scripts/e2e.sh` builds the image, starts the hardened Compose service under its
+own project name (`paperless_search_e2e`, random tokens, nothing published on the
+host), runs [`scripts/e2e.py`](scripts/e2e.py) from a client container on the
+same network, copies the report out, and always removes the containers and the
+volume. The exit code is `0` when every check passed, `1` when a check failed
+and `2` when the service did not come up, so it can gate a pipeline.
+
+What the scenario plays, as the monolith would, with the scoped read and write
+tokens:
+
+| Step | What is asserted |
+| --- | --- |
+| contract | `/health` is public; `401` without or with a wrong token; `403` when a read token writes or a write token reads |
+| backfill | a bulk seed of Paperless-like documents reports an invalid item as `failed` without rejecting the rest; re-seeding is idempotent |
+| query | text, accent-insensitive prefixes, tag filters (`all`/`any`, by name and id), correspondent, document type, created range, `title_only`, ranking, pagination with a stable `total`; filters only narrow |
+| live sync | a simulated monolith client ([`tests/live_sync_scenario.py`](tests/live_sync_scenario.py)) sends create, update and delete events: the new text is searchable and the old one is not, redelivered and out-of-order events are ignored, a stale update does not resurrect a deleted document, and reconcile repairs what was missed offline |
+| rollback | `DELETE /api/v1/search/index/{id}` removes the projection (204), a repeat is `404` and changes nothing, re-indexing restores it |
+| cleanup | nothing the run created is left behind |
+
+The report goes to [`docs/evidence/`](docs/evidence/): `e2e-report.md` (the
+table above with timings, for the final report) and `e2e-report.json`. It holds
+no tokens and no document text. The CI `e2e` job runs the same target on every
+pipeline and keeps `evidence/` as an artifact for four weeks.
+
+**For the capstone demo** it proves, against the real container and over HTTP,
+that a document the monolith indexes after an upload becomes visible through the
+query contract the UI uses, that an edit replaces what is findable, that a
+deletion makes it disappear for good (even if an old event arrives late), that a
+projection can be rolled back and restored, and that a monolith that missed
+events can converge with reconcile. It does not start Paperless itself: the
+upload is represented by the events the monolith sends, which is the part this
+repository owns. Because the driver talks only HTTP, the same checks run against
+any instance: `python scripts/e2e.py --base-url ... --read-token ...
+--write-token ...`.
+
+**From the monolith.** The scenario needs this repository's checkout next to the
+monolith's, so its `make services-test` can call it with:
+
+```make
+services-test:
+	$(MAKE) -C ../paperless-search-service e2e
+```
+
+A broken contract (a filter that stops narrowing, a delete that leaves the
+document searchable, a scope that is not enforced) turns that target red.
+`tests/test_e2e_script.py` plays the same driver against an in-process server in
+`make unit`, so it cannot silently drift from the API.
+
 ## Laboratório 7 — idempotência e rollback
 
 A atividade em grupo usa `document_id` como chave idempotente de upsert e o
