@@ -51,6 +51,11 @@ check: lint typecheck unit
 smoke: build
 	scripts/smoke.sh $(IMAGE)
 
+# Validates docker-compose.yml and its debug override (no daemon needed).
+compose-check:
+	docker compose config --quiet
+	docker compose -f docker-compose.yml -f docker-compose.debug.yml config --quiet
+
 # A/B benchmark against the monolith's legacy parser (about an hour; needs the Paperless
 # image built by the monolith, see docs/BENCHMARK.md). PHASE=latency|throughput|settings.
 PHASE ?= all
