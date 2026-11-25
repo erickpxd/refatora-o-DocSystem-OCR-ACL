@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import sys
+from pathlib import Path
 
-from load_test import Stats
-from load_test import parse_args
-from load_test import violations
+# The script is not a package; locate it next to the tests, in the repository
+# and in the test image alike.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+
+from load_test import Stats  # noqa: E402
+from load_test import parse_args  # noqa: E402
+from load_test import violations  # noqa: E402
 
 
 def stats(latencies: list[float], errors: int = 0) -> Stats:

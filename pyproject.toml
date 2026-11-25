@@ -23,5 +23,5 @@ packages = ["search_service"]
 
 [tool.pytest.ini_options]
 # Lets a bare `pytest` run from the repository root, like the CI job does.
-pythonpath = ["src", "tests", "benchmarks"]
+pythonpath = ["src", "tests"]
 testpaths = ["tests"]
