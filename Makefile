@@ -1,4 +1,4 @@
-.PHONY: build test lint typecheck unit check openapi openapi-check compose-check load-smoke load coverage
+.PHONY: build test lint typecheck unit check openapi openapi-check compose-check load-smoke load coverage e2e
 
 IMAGE := paperless-search-service:local
 TEST_IMAGE := paperless-search-service-test:local
@@ -28,6 +28,12 @@ coverage:
 	python -m pytest -q --cov --cov-report=term-missing --cov-report=xml --cov-report=html
 
 check: lint typecheck openapi-check coverage
+
+# End-to-end scenario against the Compose service (needs docker compose): seeds,
+# queries, plays create/update/delete from a simulated monolith, rolls back and
+# writes docs/evidence/. Exits non-zero when a contract check fails.
+e2e:
+	./scripts/e2e.sh
 
 # Short concurrent query + backfill profile (a few seconds); fails on errors or a
 # runaway p95. `make load` runs the full profile whose baseline is recorded in
