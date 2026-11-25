@@ -24,11 +24,11 @@ lint            test            build
 | --- | --- | --- | --- |
 | lint | `ruff` | `ruff check .` (pycodestyle, pyflakes, isort, pyupgrade, bugbear) and `ruff format --check .` | a lint finding, or a file that `ruff format` would change |
 | lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
-| test | `pytest` | the whole suite, including the OpenAPI contract and behaviour tests (they fail when `openapi.yaml` is stale or a limit/status/auth outcome drifts), on Python 3.12 (the production runtime); publishes a JUnit report | a failing test |
+| test | `pytest` | the whole suite, including the OpenAPI contract and behaviour tests (they fail when `openapi.yaml` is stale or a limit/status/auth outcome drifts), on Python 3.12 (the production runtime), with branch coverage of `src/`; publishes a JUnit report, `coverage.xml` (Cobertura, shown on the merge request) and the `htmlcov/` report as artifacts | a failing test, or coverage under the threshold |
 | test | `load-smoke` | 5 s of concurrent queries and backfill batches against the real app (`benchmarks/load_test.py`, same as `make load-smoke`), see [load-testing](load-testing.md) | an error rate above 1% or a p95 above 2 s |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` | a hadolint finding |
 | build | `compose-config` | `docker compose --env-file .env.example config --quiet` for `docker-compose.yml`, and again with `docker-compose.debug.yml` and with `docker-compose.tracing.yml` layered on top (`make compose-check` runs the same locally) | a Compose file that does not resolve with the documented defaults, for example a missing required variable in `.env.example` |
-| build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it) | the build fails, the container never becomes healthy, or a test fails in the image |
+| build | `build-image` | builds the production image like `make build`, starts it and waits for its own `HEALTHCHECK` to report `healthy`, then runs `make test` (builds `Dockerfile.test` on top of the image and runs the suite inside it, with the same coverage gate) | the build fails, the container never becomes healthy, a test fails in the image, or coverage is under the threshold |
 
 Tool versions are pinned (`requirements-lint.txt`, the `docker:27.5.1` and
 `hadolint:v2.12.0` images) so a new release cannot turn the pipeline red on its
@@ -36,6 +36,19 @@ own. Bump them in a normal merge request.
 
 The `build-image` job uses Docker-in-Docker, so the GitLab runner must allow it
 (privileged executor; the shared GitLab.com runners do).
+
+## Coverage gate
+
+`pytest --cov` measures **branch** coverage of `src/search_service` (settings in
+`[tool.coverage.*]` of `pyproject.toml`) and fails the run when the total is
+under `fail_under`, currently **90%**; the suite is at about 99%. The same gate
+applies to the `pytest` job, to `make coverage` and to `make test` (the suite
+inside the Docker image). Raise the threshold as the suite grows; do not lower
+it to make a build pass. Tests use a temporary database each and no live
+monolith, so the report is deterministic.
+
+To see what is missing: `make coverage`, then open `htmlcov/index.html` (also
+downloadable from the `pytest` job's artifacts).
 
 ## Reproduce it locally
 
@@ -45,8 +58,9 @@ pip install -r requirements.txt -r requirements-test.txt -r requirements-lint.tx
 make lint        # ruff check + ruff format --check
 make typecheck   # mypy --strict on src/
 make unit        # pytest
+make coverage    # pytest + the coverage gate; writes coverage.xml and htmlcov/
 make openapi-check  # openapi.yaml matches the app (`make openapi` regenerates it)
-make check       # lint + typecheck + openapi-check + unit
+make check       # lint + typecheck + openapi-check + coverage
 make test        # Docker: production image + the suite inside it
 ```
 
