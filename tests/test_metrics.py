@@ -279,6 +279,29 @@ def test_a_failing_index_write_is_counted_as_a_failure(
     assert after.get(("index", "failure"), 0) - before.get(("index", "failure"), 0) == 1
 
 
+def test_a_failing_change_event_is_counted_as_a_failure(
+    client: TestClient, monkeypatch
+) -> None:
+    async def explode(*_args, **_kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(routes.repo, "apply_change", explode)
+    before = operations(scrape(client))
+    event = {
+        "type": "document.deleted",
+        "document_id": "a",
+        "version": "2026-01-01T10:00:00Z",
+    }
+
+    failing = TestClient(app, raise_server_exceptions=False)
+    response = failing.post("/api/v1/search/events", headers=bearer(WRITE), json=event)
+
+    after = operations(scrape(client))
+    assert response.status_code == 500
+    key = ("change_event", "failure")
+    assert after.get(key, 0) - before.get(key, 0) == 1
+
+
 def test_rejected_requests_do_not_count_as_index_operations(
     client: TestClient,
 ) -> None:

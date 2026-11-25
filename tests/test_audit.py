@@ -538,3 +538,11 @@ def test_invalid_audit_settings_fail_loudly(monkeypatch, name, value) -> None:
 
     with pytest.raises(ValueError, match=name):
         Settings.from_env()
+
+
+def test_noting_outside_a_request_is_a_no_op() -> None:
+    assert audit.current.get() is None
+
+    audit.note(["doc-1"], document_count=1, authenticated=True, extra="ignored")
+
+    assert audit.request_id() is None
