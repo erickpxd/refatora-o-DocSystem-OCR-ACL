@@ -88,3 +88,28 @@ def test_storage_work_runs_off_the_loop_thread(repo) -> None:
 
     loop_thread = asyncio.run(run())
     assert seen and loop_thread not in seen
+
+
+def test_the_pool_is_bounded_by_the_workers_setting(tmp_path) -> None:
+    repo = SqliteSearchRepository(str(tmp_path / "search.db"), workers=1)
+    threads: set[int] = set()
+    connect = repo._connect
+
+    def record() -> sqlite3.Connection:
+        threads.add(threading.get_ident())
+        return connect()
+
+    repo._connect = record  # type: ignore[method-assign]
+
+    async def run() -> None:
+        await asyncio.gather(*[repo.ping() for _ in range(8)])
+
+    asyncio.run(run())
+    assert len(threads) == 1
+
+
+def test_the_database_uses_wal_so_queries_and_the_backfill_coexist(tmp_path) -> None:
+    repo = SqliteSearchRepository(str(tmp_path / "search.db"))
+    with repo._connect() as connection:
+        mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode == "wal"

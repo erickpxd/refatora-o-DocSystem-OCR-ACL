@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import functools
 import json
 import sqlite3
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from search_service.config import DEFAULT_DB_WORKERS
 from search_service.domain.highlight import find_ranges
 from search_service.domain.highlight import query_terms
 from search_service.domain.highlight import snippet_window
@@ -191,10 +196,30 @@ class SqliteSearchRepository(SearchIndexRepository):
     implementar a mesma porta ``SearchIndexRepository``.
     """
 
-    def __init__(self, database_path: str) -> None:
+    def __init__(self, database_path: str, workers: int = DEFAULT_DB_WORKERS) -> None:
         self._database_path = database_path
+        # A small dedicated pool instead of the loop's default executor. The
+        # work is mostly CPU-bound Python (row decoding, filtering, ranking),
+        # so many threads only fight over the GIL: see docs/adr/0004.
+        self._executor = ThreadPoolExecutor(
+            max_workers=workers, thread_name_prefix="search-db"
+        )
         Path(database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
+
+    async def _run[**P, R](
+        self, function: Callable[P, R], *args: P.args, **kwargs: P.kwargs
+    ) -> R:
+        """Runs a blocking repository call off the event loop.
+
+        The caller's context is copied, so the active trace span and request
+        ids stay visible inside the worker thread.
+        """
+        context = contextvars.copy_context()
+        return await asyncio.get_running_loop().run_in_executor(
+            self._executor,
+            functools.partial(context.run, function, *args, **kwargs),
+        )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._database_path, timeout=5)
@@ -204,6 +229,9 @@ class SqliteSearchRepository(SearchIndexRepository):
     def _initialize(self) -> None:
         connection = self._connect()
         try:
+            # WAL lets the UI queries read while the backfill writes; the mode
+            # is stored in the database file, so it is set once.
+            connection.execute("PRAGMA journal_mode=WAL")
             run_migrations(connection)
         finally:
             connection.close()
@@ -288,7 +316,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         },
     )
     async def apply_change(self, event: ChangeEvent) -> ChangeResult:
-        return await asyncio.to_thread(self._apply_change, event)
+        return await self._run(self._apply_change, event)
 
     def _apply_change(self, event: ChangeEvent) -> ChangeResult:
         """Version-gated upsert/delete in one write transaction.
@@ -363,7 +391,7 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("index", lambda _self, doc: {"search.document_id": doc.document_id})
     async def index(self, doc: SearchDocument) -> None:
-        await asyncio.to_thread(self._index, doc)
+        await self._run(self._index, doc)
 
     def _index(self, doc: SearchDocument) -> None:
         with self._connect() as connection:
@@ -371,7 +399,7 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("index_many", lambda _self, docs: {"search.batch_size": len(docs)})
     async def index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
-        return await asyncio.to_thread(self._index_many, docs)
+        return await self._run(self._index_many, docs)
 
     def _index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
         """One transaction for the batch, one savepoint per document.
@@ -410,7 +438,7 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("get", lambda _self, document_id: {"search.document_id": document_id})
     async def get(self, document_id: str) -> SearchDocument | None:
-        return await asyncio.to_thread(self._get, document_id)
+        return await self._run(self._get, document_id)
 
     def _get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:
@@ -428,7 +456,7 @@ class SqliteSearchRepository(SearchIndexRepository):
         filters: SearchFilters | None = None,
         offset: int = 0,
     ) -> SearchPage:
-        return await asyncio.to_thread(self._search, query, limit, filters, offset)
+        return await self._run(self._search, query, limit, filters, offset)
 
     def _search(
         self,
@@ -483,9 +511,7 @@ class SqliteSearchRepository(SearchIndexRepository):
     async def list_projections(
         self, after: str | None, limit: int, include_deleted: bool = True
     ) -> ProjectionPage:
-        return await asyncio.to_thread(
-            self._list_projections, after, limit, include_deleted
-        )
+        return await self._run(self._list_projections, after, limit, include_deleted)
 
     def _list_projections(
         self, after: str | None, limit: int, include_deleted: bool
@@ -522,14 +548,14 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("delete", lambda _self, document_id: {"search.document_id": document_id})
     async def delete(self, document_id: str) -> bool:
-        return await asyncio.to_thread(self._delete, document_id)
+        return await self._run(self._delete, document_id)
 
     def _delete(self, document_id: str) -> bool:
         with self._connect() as connection:
             return self._remove(connection, document_id)
 
     async def ping(self) -> bool:
-        return await asyncio.to_thread(self._ping)
+        return await self._run(self._ping)
 
     def _ping(self) -> bool:
         try:

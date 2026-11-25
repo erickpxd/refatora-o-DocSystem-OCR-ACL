@@ -113,7 +113,8 @@ router = APIRouter(
         ),
     },
 )
-repo = SqliteSearchRepository(Settings.from_env().database_path)
+_settings = Settings.from_env()
+repo = SqliteSearchRepository(_settings.database_path, _settings.db_workers)
 
 QUERY_DESCRIPTION = """
 Free-text terms plus optional filters, combined with **AND semantics**:
