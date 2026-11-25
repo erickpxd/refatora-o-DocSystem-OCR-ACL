@@ -24,6 +24,10 @@ DEFAULT_RATE_LIMIT_IP_REQUESTS = 6000
 DEFAULT_AUDIT_READ_SAMPLE_RATE = 0.0
 DEFAULT_AUDIT_MAX_DOCUMENT_IDS = 100
 
+# Threads that run SQLite calls. The work is CPU-bound Python, so a small pool
+# beats a large one (docs/adr/0004-offload-sqlite-io-from-the-event-loop.md).
+DEFAULT_DB_WORKERS = 2
+
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 DEFAULT_LOG_LEVEL = "INFO"
 
@@ -102,6 +106,7 @@ class Settings:
     # Body cap of every route except bulk, and the query string cap of all routes.
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     max_query_string_bytes: int = DEFAULT_MAX_QUERY_STRING_BYTES
+    db_workers: int = DEFAULT_DB_WORKERS
     log_level: str = DEFAULT_LOG_LEVEL
     metrics_enabled: bool = True
     audit_enabled: bool = True
@@ -133,6 +138,7 @@ class Settings:
             max_query_string_bytes=_positive_int_from_env(
                 "SEARCH_MAX_QUERY_STRING_BYTES", DEFAULT_MAX_QUERY_STRING_BYTES
             ),
+            db_workers=_positive_int_from_env("SEARCH_DB_WORKERS", DEFAULT_DB_WORKERS),
             log_level=_log_level_from_env(
                 "SEARCH_SERVICE_LOG_LEVEL", DEFAULT_LOG_LEVEL
             ),

@@ -37,6 +37,7 @@ services:
       # Everything else is optional. A blank value means "use the service default",
       # so the defaults live in one place (the code); .env.example documents them.
       SEARCH_SERVICE_LOG_LEVEL: ${SEARCH_SERVICE_LOG_LEVEL:-}
+      SEARCH_DB_WORKERS: ${SEARCH_DB_WORKERS:-}
       SEARCH_BULK_MAX_ITEMS: ${SEARCH_BULK_MAX_ITEMS:-}
       SEARCH_BULK_MAX_BYTES: ${SEARCH_BULK_MAX_BYTES:-}
       SEARCH_MAX_BODY_BYTES: ${SEARCH_MAX_BODY_BYTES:-}
