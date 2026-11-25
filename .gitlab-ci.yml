@@ -3,7 +3,7 @@
 #   lint -> build -> e2e
 #
 # lint   ruff (lint rules + formatting) and mypy --strict on src/
-# build  Dockerfile lint (hadolint), then the production image: built like
+# build  Dockerfile lint (hadolint), `docker compose config` on the Compose files, then the production image: built like
 #        `make build`, started, checked through its HEALTHCHECK and /health
 #        (`make smoke`), and the unit/contract suite run inside Dockerfile.test
 #        (`make test`), which also fails when openapi.yaml is stale.
@@ -69,6 +69,15 @@ hadolint:
     entrypoint: [""]
   script:
     - hadolint Dockerfile Dockerfile.test
+
+# The standalone Compose file and its debug override must stay valid (docs/standalone.md).
+compose-config:
+  stage: build
+  image: docker:27.5.1
+  before_script:
+    - apk add --no-cache make
+  script:
+    - make compose-check
 
 build-image:
   stage: build
