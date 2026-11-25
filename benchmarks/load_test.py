@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import itertools
+import logging
 import os
 import random
 import sys
@@ -70,10 +71,11 @@ def _load_app(database_path: str) -> Any:
     os.environ["SEARCH_SERVICE_DB_PATH"] = database_path
     # One address would trip the per-IP limiter long before the storage does.
     os.environ["SEARCH_RATE_LIMIT_ENABLED"] = "false"
-    # Access and audit lines for every request would drown the report.
-    os.environ.setdefault("SEARCH_SERVICE_LOG_LEVEL", "WARNING")
     from search_service.main import app
 
+    # An access and an audit line per request would drown the report (the audit
+    # logger pins its own level, so the log level setting cannot silence it).
+    logging.disable(logging.INFO)
     return app
 
 
