@@ -1,4 +1,4 @@
-.PHONY: build test lint typecheck unit check openapi openapi-check compose-check load-smoke load
+.PHONY: build test lint typecheck unit check openapi openapi-check compose-check load-smoke load coverage
 
 IMAGE := paperless-search-service:local
 TEST_IMAGE := paperless-search-service-test:local
@@ -22,7 +22,12 @@ typecheck:
 unit:
 	python -m pytest -q
 
-check: lint typecheck openapi-check unit
+# Tests plus the coverage gate (fail_under in pyproject.toml); writes coverage.xml
+# and htmlcov/ like the CI job.
+coverage:
+	python -m pytest -q --cov --cov-report=term-missing --cov-report=xml --cov-report=html
+
+check: lint typecheck openapi-check coverage
 
 # Short concurrent query + backfill profile (a few seconds); fails on errors or a
 # runaway p95. `make load` runs the full profile whose baseline is recorded in

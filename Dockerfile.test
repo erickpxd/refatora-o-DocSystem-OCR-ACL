@@ -8,10 +8,12 @@ RUN pip install --no-cache-dir --requirement /tmp/requirements-test.txt
 
 COPY --chown=appuser:appuser tests /app/tests
 COPY --chown=appuser:appuser benchmarks /app/benchmarks
+COPY pyproject.toml /app/pyproject.toml
 COPY openapi.yaml /app/openapi.yaml
 COPY docs/observability /app/docs/observability
 COPY docker-compose.yml docker-compose.debug.yml docker-compose.tracing.yml .env.example Dockerfile .gitignore /app/
 
 USER appuser
 WORKDIR /tmp
-CMD ["python", "-m", "pytest", "-q", "/app/tests"]
+# Same gate as CI: the run fails when coverage of src/ is under fail_under.
+CMD ["python", "-m", "pytest", "-q", "--cov", "--cov-config=/app/pyproject.toml", "/app/tests"]

@@ -89,3 +89,46 @@ def test_the_limit_is_evaluated_per_request() -> None:
     client.state["limit"] = 1000  # type: ignore[attr-defined]
 
     assert client.post("/limited", content=b"x" * 150).status_code == 200
+
+
+def test_a_chunked_body_over_the_limit_is_cut_off_and_answered_once() -> None:
+    """No Content-Length: the limit is enforced while the body streams in."""
+    import asyncio
+
+    messages: list[dict] = []
+    chunks = [
+        {"type": "http.request", "body": b"x" * 60, "more_body": True},
+        {"type": "http.request", "body": b"x" * 60, "more_body": True},
+        {"type": "http.request", "body": b"x" * 60, "more_body": False},
+    ]
+    reads: list[dict] = []
+
+    async def receive() -> dict:
+        message = chunks.pop(0) if chunks else {"type": "http.disconnect"}
+        reads.append(message)
+        return message
+
+    async def send(message: dict) -> None:
+        messages.append(message)
+
+    async def downstream(scope, receive, send) -> None:
+        while True:
+            message = await receive()
+            if message["type"] != "http.request" or not message.get("more_body"):
+                return
+
+    middleware = BodySizeLimitMiddleware(
+        downstream, path="/limited", max_bytes=lambda: LIMIT
+    )
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/limited",
+        "headers": [],
+        "query_string": b"",
+    }
+
+    asyncio.run(middleware(scope, receive, send))
+
+    starts = [m for m in messages if m["type"] == "http.response.start"]
+    assert [m["status"] for m in starts] == [413]
