@@ -1,4 +1,4 @@
-.PHONY: build test lint typecheck unit check openapi openapi-check compose-check
+.PHONY: build test lint typecheck unit check openapi openapi-check compose-check load-smoke load
 
 IMAGE := paperless-search-service:local
 TEST_IMAGE := paperless-search-service-test:local
@@ -23,6 +23,16 @@ unit:
 	python -m pytest -q
 
 check: lint typecheck openapi-check unit
+
+# Short concurrent query + backfill profile (a few seconds); fails on errors or a
+# runaway p95. `make load` runs the full profile whose baseline is recorded in
+# docs/load-testing.md.
+load-smoke:
+	PYTHONPATH=src python benchmarks/load_test.py --docs 500 --query-clients 8 \
+		--backfill-clients 1 --duration 5 --max-error-rate 0.01 --max-p95-ms 2000
+
+load:
+	PYTHONPATH=src python benchmarks/load_test.py
 
 # openapi.yaml is generated from the FastAPI app (never edit it by hand).
 openapi:

@@ -3,7 +3,8 @@
 #   lint -> test -> build
 #
 # lint   ruff (lint rules + formatting) and mypy --strict on src/
-# test   pytest on Python 3.12, the same runtime as the production image
+# test   pytest on Python 3.12, the same runtime as the production image, and a
+#        short load smoke profile (concurrent queries + backfill)
 # build  Dockerfile lint, Compose validation (`make compose-check`) and the
 #        production image build with a health smoke test and `make test`
 #
@@ -73,6 +74,21 @@ pytest:
     expire_in: 1 week
     reports:
       junit: report.xml
+
+# A few seconds of concurrent UI queries and backfill batches against the real
+# app: it fails on errors or a runaway p95, so a change that blocks the event
+# loop or serializes the storage shows up here. The full profile is `make load`.
+load-smoke:
+  stage: test
+  extends: .pip-cache
+  before_script:
+    - pip install -r requirements.txt -r requirements-test.txt
+  script:
+    # Same profile as `make load-smoke` (the slim image has no make).
+    - >
+      PYTHONPATH=src python benchmarks/load_test.py --docs 500
+      --query-clients 8 --backfill-clients 1 --duration 5
+      --max-error-rate 0.01 --max-p95-ms 2000
 
 hadolint:
   stage: build
