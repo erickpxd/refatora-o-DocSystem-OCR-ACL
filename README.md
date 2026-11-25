@@ -13,6 +13,29 @@ metadados, checksums e, quando solicitado, PDF pesquisável.
 
 ## Execução independente
 
+Standalone quickstart (Docker Compose, no monolith needed):
+
+```bash
+cp .env.example .env            # then set OCR_SERVICE_TOKEN in .env
+docker compose up --build -d    # builds the local Dockerfile; waits for the healthcheck
+docker compose ps               # STATUS: Up ... (healthy)
+```
+
+The service is hardened (read-only root filesystem, `cap_drop: ALL`, 2 CPUs / 3 GiB, non-root,
+`restart: unless-stopped`) and reachable on the internal `ocr` network only, as
+`http://ocr-service:8001`. To call it from the host while debugging, publish it on loopback:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+curl http://127.0.0.1:8001/api/v1/ocr/health
+```
+
+Sizing, the tmpfs for pdf2image temp files and what to change for bigger documents:
+[`docs/standalone.md`](docs/standalone.md). Inside the monolith stack the service is wired by
+the monolith's own Compose overlay (`make modernized-up` in `capstone-paperless-ngx`), not by this file.
+
+Without Compose:
+
 ```bash
 docker build -t paperless-ocr-service:local .
 docker run --rm -p 8001:8001 \

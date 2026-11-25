@@ -25,6 +25,7 @@ lint             build                                e2e
 | lint | `ruff` | `ruff check .` (pycodestyle, pyflakes, isort, pyupgrade, bugbear) and `ruff format --check .` | a lint finding, or a file that `ruff format` would change |
 | lint | `mypy` | `mypy` in `--strict` mode on `src/` (configured in `pyproject.toml`) | any type error |
 | build | `hadolint` | lints `Dockerfile` and `Dockerfile.test` (rules in `.hadolint.yaml`) | a hadolint finding |
+| build | `compose-config` | `docker compose config` on `docker-compose.yml` and with `docker-compose.debug.yml` (`make compose-check`) | either file is invalid |
 | build | `build-image` | builds the production image like `make build`; `scripts/smoke.sh` starts it, waits for its own `HEALTHCHECK` to report `healthy`, checks `GET /health` (`status: ok`, Tesseract available, `contract_version: 1.0`) and that an unauthenticated `POST /api/v1/ocr/process` is refused with `401 application/problem+json`; then `make test` builds `Dockerfile.test` on top of the image and runs the unit and contract suite inside it | the build fails, the container never becomes healthy, a smoke check fails, a test fails (including `openapi.yaml` drifting from the app), or **coverage of `src/ocr_service` falls below the gate** (see below) |
 
 The tests run in `Dockerfile.test`, i.e. on the production image with real
