@@ -687,6 +687,10 @@ alternatives in [`docs/adr/0001-search-engine-fts5.md`](docs/adr/0001-search-eng
   (1). `score` is the positive BM25 value, higher is better.
 - Query latency before and after, with the benchmark to reproduce it, is in
   [`docs/search-latency.md`](docs/search-latency.md).
+- Concurrent query + backfill load profile, baseline numbers and the smoke job
+  are in [`docs/load-testing.md`](docs/load-testing.md); why storage calls run in
+  a thread pool (`SEARCH_DB_WORKERS`, default 2) with WAL enabled is in
+  [ADR 0004](docs/adr/0004-offload-sqlite-io-from-the-event-loop.md).
 
 ### Highlighting
 
