@@ -20,7 +20,7 @@ SINCE ?= 1h
         modernized-up modernized-down modernized-logs services-test benchmark \
         observability-up observability-down observability-smoke acl-stats acl-check trace \
         search-backfill-dry-run search-backfill search-backfill-rollback backup \
-        bff-up bff-down browser-e2e toggles-test contract-test e2e-test prototype-test
+        bff-up bff-down browser-e2e toggles-test contract-test e2e-test prototype-test upload-search-e2e
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -167,3 +167,6 @@ bff-down: ## Para a stack BFF preservando documentos, índices e recibos
 
 browser-e2e: ## Executa o fluxo de upload, OCR e busca no navegador em Docker isolado
 	@./scripts/test-browser-e2e.sh
+
+upload-search-e2e: ## E2E upload -> OCR -> persistência -> busca (legado e modernizado), relatório em reports/
+	@./scripts/test-e2e-upload-search.sh

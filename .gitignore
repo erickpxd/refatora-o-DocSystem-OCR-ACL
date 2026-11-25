@@ -45,3 +45,4 @@ backups/
 
 # Evidências geradas pelo teste de navegador
 /prototype/reports/browser/
+reports/
