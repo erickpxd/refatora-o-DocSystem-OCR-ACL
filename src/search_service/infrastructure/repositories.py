@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 from pathlib import Path
@@ -287,6 +288,9 @@ class SqliteSearchRepository(SearchIndexRepository):
         },
     )
     async def apply_change(self, event: ChangeEvent) -> ChangeResult:
+        return await asyncio.to_thread(self._apply_change, event)
+
+    def _apply_change(self, event: ChangeEvent) -> ChangeResult:
         """Version-gated upsert/delete in one write transaction.
 
         ``BEGIN IMMEDIATE`` takes the write lock before the versions are read,
@@ -359,11 +363,17 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("index", lambda _self, doc: {"search.document_id": doc.document_id})
     async def index(self, doc: SearchDocument) -> None:
+        await asyncio.to_thread(self._index, doc)
+
+    def _index(self, doc: SearchDocument) -> None:
         with self._connect() as connection:
             self._upsert(connection, doc)
 
     @traced_db("index_many", lambda _self, docs: {"search.batch_size": len(docs)})
     async def index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
+        return await asyncio.to_thread(self._index_many, docs)
+
+    def _index_many(self, docs: list[SearchDocument]) -> list[IndexOutcome]:
         """One transaction for the batch, one savepoint per document.
 
         A document that fails rolls back to its own savepoint and is reported,
@@ -400,6 +410,9 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("get", lambda _self, document_id: {"search.document_id": document_id})
     async def get(self, document_id: str) -> SearchDocument | None:
+        return await asyncio.to_thread(self._get, document_id)
+
+    def _get(self, document_id: str) -> SearchDocument | None:
         with self._connect() as connection:
             row = connection.execute(
                 f"SELECT {INDEX_COLUMNS} FROM search_documents WHERE document_id = ?",
@@ -414,6 +427,15 @@ class SqliteSearchRepository(SearchIndexRepository):
         limit: int = 10,
         filters: SearchFilters | None = None,
         offset: int = 0,
+    ) -> SearchPage:
+        return await asyncio.to_thread(self._search, query, limit, filters, offset)
+
+    def _search(
+        self,
+        query: str,
+        limit: int,
+        filters: SearchFilters | None,
+        offset: int,
     ) -> SearchPage:
         terms = query_terms(query)
         if not terms:
@@ -461,6 +483,13 @@ class SqliteSearchRepository(SearchIndexRepository):
     async def list_projections(
         self, after: str | None, limit: int, include_deleted: bool = True
     ) -> ProjectionPage:
+        return await asyncio.to_thread(
+            self._list_projections, after, limit, include_deleted
+        )
+
+    def _list_projections(
+        self, after: str | None, limit: int, include_deleted: bool
+    ) -> ProjectionPage:
         cursor = after or ""
         selects = [
             "SELECT document_id, modified AS version, updated_at, 0 AS deleted "
@@ -493,10 +522,16 @@ class SqliteSearchRepository(SearchIndexRepository):
 
     @traced_db("delete", lambda _self, document_id: {"search.document_id": document_id})
     async def delete(self, document_id: str) -> bool:
+        return await asyncio.to_thread(self._delete, document_id)
+
+    def _delete(self, document_id: str) -> bool:
         with self._connect() as connection:
             return self._remove(connection, document_id)
 
     async def ping(self) -> bool:
+        return await asyncio.to_thread(self._ping)
+
+    def _ping(self) -> bool:
         try:
             with self._connect() as connection:
                 return bool(connection.execute("SELECT 1").fetchone()[0] == 1)
