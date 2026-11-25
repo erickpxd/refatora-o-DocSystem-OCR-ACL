@@ -147,6 +147,14 @@ monólito. A fronteira completa, a política de roteamento, os diagramas
 C4/de sequência e as limitações estão em
 [docs/search-routing.md](docs/search-routing.md).
 
+## Teste de integração ponta a ponta
+
+`make upload-search-e2e` envia um documento com marcador único, espera a tarefa
+do Celery, confere o conteúdo gravado e a busca, no modo legado e no
+modernizado (OCR Service + busca roteada), numa stack descartável. Relatório
+JSON/JUnit em `reports/e2e-upload-search/`; detalhes em
+[docs/e2e-upload-search.md](docs/e2e-upload-search.md).
+
 ## Migração e rollback
 
 O [runbook de migração e rollback](docs/migration-runbook.md) conduz o operador

@@ -2,6 +2,11 @@
 
 ## não lançado
 
+- adiciona o teste de integração upload → OCR → persistência → busca (Issue 11),
+  nos modos legado e modernizado, em stack descartável, com relatório
+  JSON/JUnit e verificação de logs (`make upload-search-e2e`,
+  `docs/e2e-upload-search.md`);
+
 - adiciona o runbook de migração e rollback (Issue 10) com portões de
   validação, critérios de sombra e canário e ensaio de rollback
   (`docs/migration-runbook.md`), e `make backup` (`scripts/backup.sh`): banco,
