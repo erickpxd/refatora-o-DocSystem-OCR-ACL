@@ -32,6 +32,20 @@ if ! grep -q '^SEARCH_SERVICE_TOKEN=' "$ENV_FILE"; then
   ok "Token do Search Service adicionado ao .env existente."
 fi
 
+# Migração: substitui segredos de exemplo (change-me*) por valores aleatórios.
+if grep -qE '^PAPERLESS_SECRET_KEY=change-me' "$ENV_FILE"; then
+  sed -i "s/^PAPERLESS_SECRET_KEY=.*/PAPERLESS_SECRET_KEY=$(random_hex 48)/" "$ENV_FILE"
+  ok "PAPERLESS_SECRET_KEY de exemplo substituído por valor aleatório."
+fi
+if grep -qE '^PAPERLESS_DBPASS=change-me' "$ENV_FILE"; then
+  sed -i "s/^PAPERLESS_DBPASS=.*/PAPERLESS_DBPASS=$(random_hex 24)/" "$ENV_FILE"
+  ok "PAPERLESS_DBPASS de exemplo substituído por valor aleatório."
+fi
+if grep -qE '^OCR_SERVICE_TOKEN=change-me' "$ENV_FILE"; then
+  sed -i "s/^OCR_SERVICE_TOKEN=.*/OCR_SERVICE_TOKEN=$(random_hex 32)/" "$ENV_FILE"
+  ok "OCR_SERVICE_TOKEN de exemplo substituído por valor aleatório."
+fi
+
 # Impede subir o ambiente com os valores de exemplo.
 if grep -qE '^(PAPERLESS_DBPASS|PAPERLESS_SECRET_KEY|OCR_SERVICE_TOKEN|SEARCH_SERVICE_TOKEN)=change-me' "$ENV_FILE"; then
   die "O .env ainda contém segredos de exemplo (change-me-*). Remova-o e rode o setup de novo."
