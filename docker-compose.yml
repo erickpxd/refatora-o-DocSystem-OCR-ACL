@@ -123,6 +123,7 @@ services:
       PAPERLESS_DBNAME: ${PAPERLESS_DBNAME:-paperless}
       PAPERLESS_DBUSER: ${PAPERLESS_DBUSER:-paperless}
       PAPERLESS_DBPASS: ${PAPERLESS_DBPASS:-paperless}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?PAPERLESS_SECRET_KEY is required in .env}
       PAPERLESS_PORT: 8000
       # --- Feature Toggles (FlagSmith + Variáveis de Ambiente 12-Factor) ---
       FLAGSMITH_API_URL: ${FLAGSMITH_API_URL:-http://flagsmith:8000/api/v1}
