@@ -20,7 +20,7 @@ SINCE ?= 1h
         modernized-up modernized-down modernized-logs services-test benchmark \
         observability-up observability-down observability-smoke acl-stats acl-check trace \
         search-backfill-dry-run search-backfill search-backfill-rollback backup \
-        bff-up bff-down browser-e2e toggles-test contract-test e2e-test prototype-test upload-search-e2e
+        bff-up bff-down browser-e2e toggles-test contract-test e2e-test prototype-test upload-search-e2e test e2e
 
 help: ## Lista os comandos disponíveis
 	@printf "\nUso: make <alvo> [SERVICE=<serviço>]\n\n"
@@ -170,3 +170,12 @@ browser-e2e: ## Executa o fluxo de upload, OCR e busca no navegador em Docker is
 
 upload-search-e2e: ## E2E upload -> OCR -> persistência -> busca (legado e modernizado), relatório em reports/
 	@./scripts/test-e2e-upload-search.sh
+
+
+## --- Atalhos genéricos de teste ------------------------------------------------
+test: ## Executa toda a suíte de testes (contrato + E2E + BFF)
+	@$(MAKE) prototype-test
+	@python3 -m pytest bff/tests -q
+
+e2e: ## Executa os testes E2E dos fluxos críticos
+	@$(MAKE) e2e-test
