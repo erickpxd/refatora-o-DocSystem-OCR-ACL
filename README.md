@@ -311,3 +311,8 @@ Substitua os campos abaixo pelos integrantes reais e revise as funções ao long
   substituir o Mock por OCR real.
 - Não iniciar shadow ou canário antes de cumprir os critérios de entrada do
   roadmap.
+
+## Laboratório 9
+
+O [guia de deploy](docs/deployment.md) descreve o pipeline, a inicialização
+da stack integrada e o acesso ao painel de OCR e Search.

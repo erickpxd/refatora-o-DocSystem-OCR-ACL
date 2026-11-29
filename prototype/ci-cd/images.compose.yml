@@ -1,0 +1,10 @@
+services:
+  webserver:
+    image: ${LAB9_WEB_IMAGE:?Defina LAB9_WEB_IMAGE}
+    build: !reset null
+  ocr-service:
+    image: ${LAB9_OCR_IMAGE:?Defina LAB9_OCR_IMAGE}
+    build: !reset null
+  search-service:
+    image: ${LAB9_SEARCH_IMAGE:?Defina LAB9_SEARCH_IMAGE}
+    build: !reset null

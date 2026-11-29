@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import sys
 import time
 import unittest
@@ -138,7 +139,7 @@ def main() -> int:
     result: StructuredTestResult = runner.run(suite)  # type: ignore[assignment]
     total_ms = round((time.perf_counter() - started) * 1000, 2)
 
-    reports_dir = _REPO_ROOT / "prototype" / "reports"
+    reports_dir = Path(os.environ.get("PROTOTYPE_REPORT_DIR", _REPO_ROOT / "prototype" / "reports"))
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     _write_junit_xml(result.case_records, total_ms, reports_dir / "junit_report.xml")

@@ -40,6 +40,12 @@ compose=(
   -f "$repo_dir/docker/docker-compose.modernized.yml"
   -f "$repo_dir/docker/docker-compose.e2e-api.yml"
 )
+build_option=--build
+if [[ ${E2E_PREBUILT:-0} == 1 ]]; then
+  : "${LAB9_WEB_IMAGE:?}" "${LAB9_OCR_IMAGE:?}" "${LAB9_SEARCH_IMAGE:?}"
+  compose+=(-f "$repo_dir/prototype/ci-cd/images.compose.yml")
+  build_option=--no-build
+fi
 
 cleanup() {
   status=$?
@@ -70,7 +76,7 @@ for mode in ${E2E_MODES:-legacy modernized}; do
   printf '\n==> modo %s (OCR_ACL_ENABLED=%s SEARCH_ACL_ENABLED=%s)\n' "$mode" "$ocr" "$search"
   export E2E_OCR_ACL="$ocr" E2E_SEARCH_ACL="$search"
   # Recria só o que mudou (o webserver, por causa das flags); volumes ficam.
-  "${compose[@]}" up --detach --build --wait --wait-timeout 240 \
+  "${compose[@]}" up --detach "$build_option" --wait --wait-timeout 240 \
       webserver ocr-service search-service
   # O driver roda dentro do webserver: mesma rede e mesmas credenciais da ACL.
   rc=0

@@ -15,6 +15,7 @@ include = [
   "poc/search_acl/**/*.py",
   "poc/ocr-mock/**/*.py",
   "poc/tests/**/*.py",
+  "prototype/observability/container_metrics.py",
   "prototype/tests/e2e/browser/**/*.py",
   "scripts/**/*.py",
 ]

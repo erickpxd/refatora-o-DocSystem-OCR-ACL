@@ -1,0 +1,27 @@
+groups:
+  - name: ocr-service
+    rules:
+      - alert: OcrServiceDown
+        expr: up{job="ocr-service"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus não consegue coletar o OCR Service"
+      - alert: OcrEngineUnavailable
+        expr: ocr_engine_available == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "OCR Service ativo, mas Tesseract indisponível"
+      - alert: OcrHighErrorRate
+        expr: |
+          sum(rate(ocr_http_requests_total{route="/api/v1/ocr/process",status=~"5.."}[5m]))
+          /
+          sum(rate(ocr_http_requests_total{route="/api/v1/ocr/process"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "OCR Service com mais de 5% de respostas 5xx"

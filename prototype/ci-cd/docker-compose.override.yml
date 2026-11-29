@@ -1,0 +1,31 @@
+services:
+  webserver:
+    env_file: !reset []
+    ports: !override
+      - "127.0.0.1:${LAB9_PORT:-8090}:8000"
+    volumes: !override
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+    environment:
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?Defina PAPERLESS_SECRET_KEY}
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER:-lab9}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD:?Defina PAPERLESS_ADMIN_PASSWORD}
+      PAPERLESS_ALLOWED_HOSTS: localhost,127.0.0.1,webserver
+      PAPERLESS_OCR_LANGUAGE: eng
+      PAPERLESS_TASK_WORKERS: "1"
+      PAPERLESS_THREADS_PER_WORKER: "1"
+      OCR_ACL_ENABLED: "true"
+      OCR_ACL_FALLBACK_ENABLED: "false"
+      OCR_ACL_MAX_ATTEMPTS: "1"
+      SEARCH_ACL_ENABLED: "true"
+      SEARCH_ACL_FALLBACK_ENABLED: "false"
+      SEARCH_ACL_FALLBACK_ON_EMPTY: "false"
+      SEARCH_ACL_MAX_ATTEMPTS: "1"
+      SEARCH_ACL_CONNECT_TIMEOUT_SECONDS: "2"
+    depends_on:
+      search-service:
+        condition: service_healthy
+
+  ocr-service:
+    environment:
+      OCR_SERVICE_DEFAULT_LANGUAGE: eng

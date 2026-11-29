@@ -1,0 +1,66 @@
+services:
+  ocr-service:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+    logging: &lab9-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  search-service:
+    logging: *lab9-logging
+
+  webserver:
+    logging: *lab9-logging
+
+  loki:
+    volumes:
+      - logs:/loki
+
+  prometheus:
+    volumes:
+      - ../prototype/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../prototype/observability/alerts.yml:/etc/prometheus/lab9-alerts.yml:ro
+    configs: &lab9-prom-configs
+      - source: ocr-metrics-token
+        target: /etc/prometheus/ocr-metrics-token
+
+  prometheus-tools:
+    profiles: ["tools-lab9"]
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.55.1}
+    entrypoint: ["/bin/promtool"]
+    command: ["check", "config", "/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ../docker/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ../prototype/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../prototype/observability/alerts.yml:/etc/prometheus/lab9-alerts.yml:ro
+    configs: *lab9-prom-configs
+
+  grafana:
+    volumes: !override
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../prototype/observability/grafana:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+
+  container-metrics:
+    image: python:3.12-slim
+    command: ["python", "/opt/lab9/container_metrics.py"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-paperless-lab9}
+    volumes:
+      - ../prototype/observability/container_metrics.py:/opt/lab9/container_metrics.py:ro
+    user: "65534:65534"
+    read_only: true
+    depends_on:
+      - docker-socket-proxy
+    networks:
+      - backend
+      - docker-api
+
+volumes:
+  logs:
+
+configs:
+  ocr-metrics-token:
+    content: "${OCR_SERVICE_TOKEN:?Defina OCR_SERVICE_TOKEN}"

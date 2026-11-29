@@ -34,9 +34,13 @@ workflow:
     - if: '$CI_COMMIT_BRANCH'
 
 # lint primeiro (segundos) para falhar rápido; test e compose em paralelo.
+include:
+  - local: /prototype/ci-cd/lab9.gitlab-ci.yml
+
 stages:
   - lint
   - test
+  - delivery
 
 default:
   # Push novo cancela a pipeline anterior da mesma branch.

@@ -16,6 +16,7 @@ Também exercita e coleta métricas reais dos 4 cenários de armadilhas e rollba
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -57,7 +58,9 @@ class TestCriticalFlowsAndRollbackE2E(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        reports_dir = _REPO_ROOT / "prototype" / "reports"
+        reports_dir = Path(
+            os.environ.get("PROTOTYPE_REPORT_DIR", _REPO_ROOT / "prototype" / "reports")
+        )
         reports_dir.mkdir(parents=True, exist_ok=True)
         SHARED_RECORDER.export_jsonl(reports_dir / "structured_logs.jsonl")
         summary = SHARED_RECORDER.summarize()
