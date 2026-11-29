@@ -1,0 +1,102 @@
+{
+  "environment": "Docker local, Registry em loopback e fontes exportadas sem .git",
+  "capstone_revision": "4b5af09c51ffa9cabb73612852530950838b7ec1",
+  "services": {
+    "paperless-ocr-service": "efd19a9e97bfa61e3f9a496aa3443a2090bbde6a",
+    "paperless-search-service": "a21a9628a4ce290f83f1bb552013a806aecf84b2"
+  },
+  "contract_and_prototype": {
+    "executed_at": "2026-11-29T22:08:05.465+00:00",
+    "total_tests": 16,
+    "passed": 16,
+    "failed": 0,
+    "errors": 0
+  },
+  "before_publication": {
+    "mode": "modernized",
+    "passed": true,
+    "steps": [
+      {
+        "step": "upload",
+        "status": "passed",
+        "seconds": 0.88
+      },
+      {
+        "step": "celery_task_success",
+        "status": "passed",
+        "seconds": 2.37
+      },
+      {
+        "step": "content_persisted_with_marker",
+        "status": "passed",
+        "seconds": 0.2
+      },
+      {
+        "step": "search_routed_empty_before_projection",
+        "status": "passed",
+        "seconds": 0.32
+      },
+      {
+        "step": "project_document_into_search_service",
+        "status": "passed",
+        "seconds": 0.05
+      },
+      {
+        "step": "search_routed_finds_document",
+        "status": "passed",
+        "seconds": 0.18
+      }
+    ],
+    "log_evidence": {
+      "ocr_acl_succeeded_for_task": 1,
+      "search_routed_events": 2,
+      "search_fallback_events": 0
+    }
+  },
+  "after_pull_by_digest": {
+    "mode": "modernized",
+    "passed": true,
+    "steps": [
+      {
+        "step": "upload",
+        "status": "passed",
+        "seconds": 2.17
+      },
+      {
+        "step": "celery_task_success",
+        "status": "passed",
+        "seconds": 5.5
+      },
+      {
+        "step": "content_persisted_with_marker",
+        "status": "passed",
+        "seconds": 0.36
+      },
+      {
+        "step": "search_routed_empty_before_projection",
+        "status": "passed",
+        "seconds": 0.46
+      },
+      {
+        "step": "project_document_into_search_service",
+        "status": "passed",
+        "seconds": 0.02
+      },
+      {
+        "step": "search_routed_finds_document",
+        "status": "passed",
+        "seconds": 0.26
+      }
+    ],
+    "log_evidence": {
+      "ocr_acl_succeeded_for_task": 1,
+      "search_routed_events": 2,
+      "search_fallback_events": 0
+    }
+  },
+  "published_images": {
+    "LAB9_WEB_IMAGE": "127.0.0.1:5059/lab9/paperless-lab9-web@sha256:53d7ed9b7580439e8e41f3073509e41a86cf2673ad55af6571a573ba805e0085",
+    "LAB9_OCR_IMAGE": "127.0.0.1:5059/lab9/paperless-ocr-service@sha256:b9d26b580ff163f94f4b73568515c10a42bd8a89d198a7e76824649fbd54a286",
+    "LAB9_SEARCH_IMAGE": "127.0.0.1:5059/lab9/paperless-search-service@sha256:b4ab692ebafde50deef593fc9d152fb09d2a9edd096eaea1f7740a31d6fc6eee"
+  }
+}

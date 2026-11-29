@@ -34,8 +34,8 @@ ensaio usa dados sintéticos, OCR e Search reais e fallbacks desligados.
    `reports/lab9-ci/images.env` guarda os três digests do deploy validado.
    Branches comuns e merge requests executam build e testes.
 5. Build, healthcheck, contrato, E2E, push ou verificação de deploy com
-   código diferente de zero falham o job. O GitLab coleta relatórios JUnit
-   e a evidência diagnóstica mesmo em jobs com falha. A stack de verificação
+   código diferente de zero falham o job. O GitLab coleta os relatórios JUnit
+   e as evidências produzidas mesmo em jobs com falha. A stack de verificação
    usa credenciais e volumes próprios e é descartada no fim do job.
 
 [Permissões do job token no GitLab](https://docs.gitlab.com/ci/jobs/ci_job_token/) ·
@@ -43,10 +43,10 @@ ensaio usa dados sintéticos, OCR e Search reais e fallbacks desligados.
 
 ## Subir o ambiente integrado local
 
-Pré-requisitos: Linux com Docker Engine, Compose v2.24.4 ou superior, Bash,
-Git e Python 3 com `venv`. Mantenha os repositórios `paperless-ocr-service` e
-`paperless-search-service` ao lado do Capstone. O build usa o commit fixado
-de cada irmão, sem copiar alterações que estejam fora do Git.
+Use Linux com Docker Engine, Compose v2.24.4 ou superior, Bash, Git e
+Python 3 com `venv`. Mantenha os repositórios `paperless-ocr-service` e
+`paperless-search-service` ao lado do Capstone. O build usa os arquivos
+versionados no commit fixado de cada microsserviço.
 
 O ZIP de entrega inclui snapshots com o arquivo `.lab9-revision`. O
 pipeline usa esse arquivo para identificar o Capstone e conferir a revisão
@@ -89,7 +89,8 @@ LAB9_REGISTRY_PREFIX=127.0.0.1:5059/lab9 ./prototype/ci-cd/pipeline.sh
 
 O Registry local recebe as mesmas imagens que passaram pelo E2E. O segundo
 E2E usa os digests publicados. Preserve o Registry para novos pulls durante
-a demonstração. Para encerrar a stack e preservar os volumes:
+a demonstração. Execute o comando abaixo para encerrar a stack e preservar
+os volumes.
 
 ```bash
 source prototype/ci-cd/compose.sh

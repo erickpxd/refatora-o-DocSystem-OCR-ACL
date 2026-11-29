@@ -1,5 +1,9 @@
 # Observabilidade da integração modernizada
 
+O [deploy do Laboratório 9](deployment.md#observabilidade) usa esta camada
+como base e também coleta as métricas autenticadas e os spans do OCR,
+além de CPU e memória dos dois microsserviços.
+
 Este documento descreve como acompanhar o caminho integrado
 **Paperless → ACL → OCR / Search Service**: como uma requisição é seguida do
 monólito até o serviço (correlação), quais contadores existem, como ver tudo
@@ -335,10 +339,9 @@ alarme. Os limites são ajustáveis (`--ocr-fallback-rate 0.2`,
 
 ## Limitações conhecidas
 
-- **O trace do OCR termina na ACL.** O `ocr-service` recebe `X-Request-ID` e
-  `traceparent` e já registra o `trace_id` nos logs (por isso `make trace` o
-  junta), mas não tem OpenTelemetry: não há spans do serviço sob
-  `ocr.acl.request`. Isso é trabalho do repositório `paperless-ocr-service`.
+- **Na camada base, o trace do OCR termina na ACL.** O overlay do Lab 9
+  configura o endpoint OTLP também no `ocr-service`, que exporta spans sob
+  `ocr.acl.request` na revisão fixada em `prototype/ci-cd/services.lock`.
 - **Fallback lento quando o serviço cai.** Com o Search Service parado, cada busca
   levou ~13 s até cair no legado (três tentativas com timeout de conexão e
   backoff, sem disjuntor). O painel e `acl_stats --check` mostram o p95 das

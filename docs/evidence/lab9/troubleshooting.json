@@ -1,0 +1,77 @@
+{
+  "external_api": {
+    "status": 200,
+    "route": "/api/documents/?text=<marcador>",
+    "document_found": true
+  },
+  "probes": [
+    {
+      "phase": "baseline",
+      "status": 200,
+      "document_found": true,
+      "elapsed_ms": 362.6
+    },
+    {
+      "phase": "outage",
+      "status": 500,
+      "document_found": false,
+      "elapsed_ms": 466.4
+    },
+    {
+      "phase": "recovery",
+      "status": 200,
+      "document_found": true,
+      "elapsed_ms": 195.5
+    }
+  ],
+  "outage": {
+    "search_up": 0,
+    "alert": "firing"
+  },
+  "recovery": {
+    "search_up": 1,
+    "alerts_after_evaluation": []
+  },
+  "failure_event": {
+    "timestamp": "2026-11-29T21:59:15.814+00:00",
+    "service": "paperless-search-acl",
+    "event": "search.acl.attempt_failed",
+    "trace_id": "9f0d222389c6470f8c6fb910d866a610",
+    "error_code": "search_unavailable",
+    "target": "search-service:8002"
+  },
+  "traces": {
+    "ocr": {
+      "trace_id": "1ab2c12daab844fda56340417b7fd74e",
+      "services": [
+        "ocr-service",
+        "paperless-ocr-acl"
+      ],
+      "cross_service_parent": true
+    },
+    "search": {
+      "trace_id": "e31a8209ca54405eabe4755a878b9dde",
+      "services": [
+        "paperless-search-acl",
+        "search-service"
+      ],
+      "cross_service_parent": true
+    }
+  },
+  "healthy_targets": {
+    "acl-logs": "up",
+    "container-metrics": "up",
+    "ocr-service": "up",
+    "search-service": "up"
+  },
+  "resource_sample": {
+    "cpu_cores": {
+      "search-service": 0.037690236363636366,
+      "ocr-service": 0.023102527272727255
+    },
+    "memory_bytes": {
+      "search-service": 49168384.0,
+      "ocr-service": 141598720.0
+    }
+  }
+}
