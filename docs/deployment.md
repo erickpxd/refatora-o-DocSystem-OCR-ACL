@@ -48,6 +48,10 @@ Git e Python 3 com `venv`. Mantenha os repositórios `paperless-ocr-service` e
 `paperless-search-service` ao lado do Capstone. O build usa o commit fixado
 de cada irmão, sem copiar alterações que estejam fora do Git.
 
+O ZIP de entrega inclui snapshots com o arquivo `.lab9-revision`. O
+pipeline usa esse arquivo para identificar o Capstone e conferir a revisão
+dos microsserviços quando executado de dentro do ZIP extraído.
+
 ```bash
 ./prototype/ci-cd/pipeline.sh
 ./prototype/ci-cd/start.sh

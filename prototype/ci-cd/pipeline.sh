@@ -25,7 +25,11 @@ ASKPASS
 fi
 
 stage 'BUILD · OCR, Search e monólito'
-commit="$(git rev-parse HEAD)"
+if [[ -f .lab9-revision && ! -e .git ]]; then
+  commit="$(< .lab9-revision)"
+else
+  commit="$(git rev-parse HEAD)"
+fi
 tag="$commit-${CI_JOB_ID:-local}"
 while read -r service revision; do
   context="$scratch/$service"
@@ -37,7 +41,16 @@ while read -r service revision; do
       "$CI_SERVER_URL/${CI_PROJECT_NAMESPACE}/$service.git" "$revision"
     git -C "$context" checkout --quiet --detach FETCH_HEAD
   else
-    git -C "${LAB9_SERVICE_ROOT:-$root/..}/$service" archive "$revision" | tar -x -C "$context"
+    source_dir="${LAB9_SERVICE_ROOT:-$root/..}/$service"
+    if [[ -f "$source_dir/.lab9-revision" && ! -e "$source_dir/.git" ]]; then
+      if [[ "$(< "$source_dir/.lab9-revision")" != "$revision" ]]; then
+        printf '%s não corresponde à revisão %s do lock.\n' "$source_dir" "$revision" >&2
+        exit 1
+      fi
+      context="$source_dir"
+    else
+      git -C "$source_dir" archive "$revision" | tar -x -C "$context"
+    fi
   fi
   printf '%s @ %s\n' "$service" "$revision"
   docker build --label "org.opencontainers.image.revision=$revision" -t "$service:$tag" "$context"
