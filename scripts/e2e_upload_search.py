@@ -34,10 +34,9 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-# Letras que o Tesseract não confunde entre si (sem I/L/O/Q/S/U/V/Y...). O
-# marcador é um único token ASCII alfanumérico, então a política de roteamento
-# o envia ao Search Service.
-MARKER_ALPHABET = "BDFHKMNPRTWXZ"
+# Letras com formas distintas na fonte monoespaçada da imagem de teste.
+# O marcador é um único token ASCII que a ACL encaminha ao Search Service.
+MARKER_ALPHABET = "BDHKMNWX"
 MARKER_PREFIX = "ZEE"
 
 
@@ -50,9 +49,12 @@ def make_marker(length: int = 8) -> str:
 def render_png(marker: str) -> bytes:
     from PIL import Image, ImageDraw, ImageFont
 
-    image = Image.new("RGB", (1600, 500), "white")
-    font = ImageFont.load_default(size=110)
-    ImageDraw.Draw(image).text((70, 170), marker, font=font, fill="black")
+    image = Image.new("RGB", (1600, 650), "white")
+    draw = ImageDraw.Draw(image)
+    bold = ImageFont.truetype("LiberationMono-Bold.ttf", size=115)
+    regular = ImageFont.truetype("LiberationSans-Regular.ttf", size=96)
+    draw.text((800, 220), marker, font=bold, fill="black", anchor="mm")
+    draw.text((800, 425), marker, font=regular, fill="black", anchor="mm")
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()

@@ -9,6 +9,7 @@ services:
     healthcheck:
       interval: 5s
       start_period: 60s
+      start_interval: 2s
     volumes: !override
       - data:/usr/src/paperless/data
       - media:/usr/src/paperless/media
