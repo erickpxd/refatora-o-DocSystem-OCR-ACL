@@ -70,3 +70,19 @@ service_running() {
 port_in_use() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
 }
+
+# Contêiner de outro serviço do mesmo projeto Compose do webserver.
+#
+# O healthcheck usa só o docker-compose.yml, que não conhece os serviços da
+# stack modernizada (ocr-service, search-service). Eles pertencem ao mesmo
+# projeto, então são localizados pelos rótulos do Compose — sem precisar
+# interpolar o docker-compose.modernized.yml.
+sibling_container() {
+  local web project
+  web="$(compose ps --all --quiet webserver 2>/dev/null | head -1)"
+  [[ -n "$web" ]] || return 0
+  project="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$web")"
+  docker ps --all --quiet \
+    --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=$1" | head -1
+}

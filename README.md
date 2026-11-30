@@ -12,6 +12,14 @@ do OCR. A Atividade 2 adiciona uma PoC reversível de ACL e OCR Mock, sem execut
 OCR real nem iniciar migração de produção. A Atividade 3 formaliza contratos,
 fases, métricas e rollback; as fases futuras permanecem apenas planejadas.
 
+## Laboratório 7 — integração e migração
+
+Este repositório concentra a orquestração das atividades em grupo do
+Laboratório 7: testes Paperless/ACL, chamadas HTTP reproduzíveis, backfill
+idempotente Paperless → Search, manifesto JSONL e ensaio de rollback limitado
+às projeções do índice moderno. O Paperless permanece fonte de verdade e
+nenhuma migração autoritativa é executada pelos comandos de evidência.
+
 Documentação oficial: <https://docs.paperless-ngx.com/>
 
 ## Tecnologias
@@ -66,6 +74,11 @@ Search ficam somente na rede interna do Compose; a integração do usuário ocor
 pela UI/API do Paperless. Os repositórios `paperless-ocr-service` e
 `paperless-search-service` devem estar clonados ao lado deste repositório.
 
+O backfill do índice moderno roda como ferramenta interna e inicia em modo de
+leitura. Configure `PAPERLESS_API_TOKEN` e use `make search-backfill-dry-run`;
+`make search-backfill` aplica upserts e grava o manifesto em `migration/`, e
+`make search-backfill-rollback` remove somente as projeções desse manifesto.
+
 ### Operação do ambiente
 
 ```bash
@@ -90,6 +103,25 @@ docker compose --env-file .env -f docker/docker-compose.yml ps
 
 > Não use `docker compose down -v` no fluxo normal: a opção `-v` remove os volumes persistentes e os dados do laboratório.
 
+## Observabilidade da integração
+
+A stack modernizada é observável de ponta a ponta: toda linha de log das ACLs
+carrega um `trace_id` que é também enviado ao OCR e ao Search Service
+(`X-Request-ID` e `traceparent`), então uma busca ou um documento se segue do
+monólito até o serviço.
+
+```bash
+make healthcheck                 # inclui OCR e Search Service, a partir do webserver
+make acl-stats SINCE=1h          # sucesso, fallback para o legado e latência das ACLs
+make acl-check                   # alerta manual (código de saída 1 fora dos limites)
+make trace ID=<trace_id>         # linha do tempo: monólito + OCR + Search Service
+make observability-up            # Grafana, Loki, Prometheus e Jaeger (127.0.0.1)
+make observability-smoke         # fumaça: a ACL é a raiz da trace no Jaeger
+```
+
+Consultas prontas (`jq`, LogQL), o painel do Grafana, os limites de alerta e as
+limitações estão em [`docs/observability.md`](docs/observability.md).
+
 ## PoC da ACL de OCR
 
 A execução da PoC usa um projeto Compose isolado e mantém o parser Tesseract
@@ -105,6 +137,87 @@ original disponível:
 Consulte na Wiki as [instruções da PoC](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/poc/README), a
 [arquitetura](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/arquitetura-acl) e os
 [resultados observados](https://gitlab.com/groups/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/-/wikis/docs/laboratorio-3/atividade-2/resultados-poc).
+
+## Roteamento de buscas (ACL de busca)
+
+A UI/API pode responder consultas simples pelo Search Service mediante a flag
+`SEARCH_ACL_ENABLED` (padrão `false` — legado puro, rollback imediato). Falha
+do serviço degrada para o índice Tantivy; permissões e paginação continuam no
+monólito. A fronteira completa, a política de roteamento, os diagramas
+C4/de sequência e as limitações estão em
+[docs/search-routing.md](docs/search-routing.md).
+
+## Teste de integração ponta a ponta
+
+`make upload-search-e2e` envia um documento com marcador único, espera a tarefa
+do Celery, confere o conteúdo gravado e a busca, no modo legado e no
+modernizado (OCR Service + busca roteada), numa stack descartável. Relatório
+JSON/JUnit em `reports/e2e-upload-search/`; detalhes em
+[docs/e2e-upload-search.md](docs/e2e-upload-search.md).
+
+## Migração e rollback
+
+O [runbook de migração e rollback](docs/migration-runbook.md) conduz o operador
+por pré-condições e backup (`make backup`), habilitação e validação da ACL de
+OCR, backfill, Search em sombra → canário → pleno e o rollback de cada etapa,
+com os critérios de entrada e de passagem de cada fase.
+
+## Integração contínua
+
+[![pipeline status](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines/status/main.svg)](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines)
+
+O pipeline definido em [`.gitlab-ci.yml`](.gitlab-ci.yml) roda em cada push e
+em cada merge request, e valida somente o que este repositório possui:
+
+| Job | Etapa | O que verifica |
+| --- | ----- | -------------- |
+| `lint` | `lint` | `ruff check .` e `ruff format --check .` sobre `poc/acl`, `poc/search_acl`, `poc/ocr-mock`, `poc/tests` e `scripts/`, com as regras fixadas no [`ruff.toml`](ruff.toml) e a versão do Ruff fixada no [`requirements-ci.txt`](requirements-ci.txt) |
+| `test` | `test` | `./poc/scripts/test-poc.sh`: a suíte de contratos e unidades da PoC, com OCR mockado — não exige o serviço OCR irmão vivo |
+| `compose` | `test` | `docker compose config` da base, da base + modernizada (com e sem a camada de observabilidade) e da base + PoC, com `.env.example` copiado para `.env` como env dummy (pega regressões das Issues 1 e 2) |
+
+O `lint` roda primeiro e derruba a pipeline em segundos quando falha; `test` e
+`compose` correm em paralelo depois dele. O clone do Paperless-ngx v3.2.1 que a
+suíte importa é baixado para `.ci/` (ignorado pelo Git e pelo lint).
+
+### Reproduzir localmente
+
+Os mesmos comandos da pipeline, na mesma ordem:
+
+```bash
+# lint
+pip install -r requirements-ci.txt
+ruff check . && ruff format --check .
+
+# testes (uma vez: clonar o Paperless-ngx oficial na tag usada pela CI)
+git clone --depth 1 --branch v3.2.1 https://github.com/paperless-ngx/paperless-ngx.git .ci/paperless-ngx
+PAPERLESS_SOURCE_DIR="$PWD/.ci/paperless-ngx" ./poc/scripts/test-poc.sh
+
+# compose
+cp .env.example .env
+docker compose --env-file .env -f docker/docker-compose.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml -f docker/docker-compose.observability.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml -f poc/docker-compose.poc.yml config --quiet
+```
+
+`cp .env.example .env` não é cosmético: o compose base declara
+`env_file: ../.env` no `webserver` e, sem esse arquivo, `config` termina com
+exit 1. Como a CI nasce sem `.env` (é ignorado pelo Git), copiar o exemplo
+resolve a interpolação e as `env_file` — e ainda prova que `.env.example`
+continua cobrindo tudo que o compose exige.
+
+### Convenção de merge
+
+Nenhuma alteração é mesclada em `main` com a pipeline vermelha: os três jobs
+têm de passar. No GitLab isso se garante em
+**Settings → Repository → Protected branches → `main` → "Pipeline must
+succeed"**; enquanto essa proteção não estiver habilitada, a regra vale como
+convenção de equipe — quem revisa não aprova um MR com pipeline falhando, e
+quem implementa não mescla com pipeline pendente ou vermelha.
+
+> O projeto é privado no GitLab: o badge acima só renderiza para quem está
+> autenticado. O histórico completo fica em
+> [Pipelines](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/pipelines).
 
 ## Estrutura do workspace
 

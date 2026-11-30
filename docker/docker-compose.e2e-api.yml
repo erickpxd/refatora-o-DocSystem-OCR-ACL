@@ -1,0 +1,31 @@
+# Aplicado depois da base e da modernizada por scripts/test-e2e-upload-search.sh
+# (Issue 11). Isola a execução (sem .env do usuário, sem portas, sem bind
+# mounts) e deixa as duas flags sob controle do script. Fallbacks desligados:
+# um sucesso só é possível se o serviço realmente respondeu.
+services:
+  webserver:
+    env_file: !reset []
+    ports: !reset []
+    healthcheck:
+      interval: 5s
+      start_period: 60s
+    volumes: !override
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+    environment:
+      PAPERLESS_SECRET_KEY: ${E2E_DJANGO_SECRET:?Missing isolated e2e secret}
+      PAPERLESS_ADMIN_USER: ${E2E_USER:?Missing isolated e2e user}
+      PAPERLESS_ADMIN_PASSWORD: ${E2E_PASSWORD:?Missing isolated e2e password}
+      PAPERLESS_ALLOWED_HOSTS: webserver,localhost,127.0.0.1
+      PAPERLESS_OCR_LANGUAGE: eng
+      PAPERLESS_TASK_WORKERS: "1"
+      PAPERLESS_THREADS_PER_WORKER: "1"
+      OCR_ACL_ENABLED: ${E2E_OCR_ACL:?Missing OCR flag}
+      OCR_ACL_FALLBACK_ENABLED: "false"
+      SEARCH_ACL_ENABLED: ${E2E_SEARCH_ACL:?Missing Search flag}
+      SEARCH_ACL_FALLBACK_ENABLED: "false"
+      SEARCH_ACL_FALLBACK_ON_EMPTY: "false"
+
+  ocr-service:
+    environment:
+      OCR_SERVICE_DEFAULT_LANGUAGE: eng

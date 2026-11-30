@@ -1,0 +1,120 @@
+// Grafana Alloy: coleta os logs dos contêineres do projeto Compose e os envia
+// ao Loki. Substitui o Promtail (descontinuado).
+//
+// Os logs das ACLs (paperless-ocr-acl, paperless-search-acl) e do Search Service
+// são uma linha JSON por evento. Os campos de baixa cardinalidade viram rótulos
+// do Loki (service, level, event, error_code, reason); trace_id e request_id
+// NÃO são rótulos: ficam na linha e se filtram com `|= "<id>"` ou `| json`.
+// O texto livre (`message` do Search Service) também não vira rótulo: teria
+// cardinalidade ilimitada. Só `event` (nome estável de evento da ACL) e `logger`.
+
+// O Docker é lido por um proxy que só libera a leitura de contêineres e logs
+// (docker-socket-proxy): o Alloy não monta o socket e não roda como root.
+discovery.docker "containers" {
+  host = "tcp://docker-socket-proxy:2375"
+
+  // Só os contêineres deste projeto Compose.
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT_NAME")]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "tcp://docker-socket-proxy:2375"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.json.receiver]
+}
+
+loki.process "json" {
+  // Linhas que não contêm um evento JSON (logs de s6, gunicorn...) passam intactas.
+  // Os eventos da ACL de OCR saem do worker Celery com um prefixo
+  // (`[data] [WARNING] [celery.redirected] [id-da-tarefa] {...}`), os da ACL de
+  // busca e do Search Service são o JSON puro: `payload` é o objeto, em ambos os casos.
+  stage.match {
+    selector = "{compose_service=~\".+\"} |~ \"\\\\{\\\"(timestamp|ts)\\\":\""
+
+    stage.regex {
+      expression = "(?P<payload>\\{\\\"(?:timestamp|ts)\\\":.*\\})\\s*$"
+    }
+
+    stage.json {
+      source = "payload"
+      expressions = {
+        service    = "service",
+        level      = "level",
+        logger     = "logger",
+        event      = "event",
+        error_code = "error_code",
+        reason     = "reason",
+        latency_ms = "latency_ms",
+      }
+    }
+
+    stage.labels {
+      values = {
+        service    = "",
+        level      = "",
+        logger     = "",
+        event      = "",
+        error_code = "",
+        reason     = "",
+      }
+    }
+
+    // A linha guardada no Loki passa a ser só o JSON (sem o prefixo do Celery),
+    // para que `| json` e `unwrap latency_ms` funcionem nas duas ACLs.
+    stage.output {
+      source = "payload"
+    }
+  }
+
+  // Métricas Prometheus derivadas dos eventos das ACLs (o Paperless não tem um
+  // /metrics): contador por evento e histograma da latência das tentativas HTTP.
+  // Os rótulos vêm do stream (service, event, error_code, reason...), todos de
+  // baixa cardinalidade. O Prometheus coleta o Alloy em alloy:12345/metrics.
+  stage.match {
+    selector = "{service=~\"paperless-(ocr|search)-acl\"}"
+
+    stage.metrics {
+      metric.counter {
+        name        = "acl_events_total"
+        description = "Eventos estruturados das ACLs, por evento, código de erro e motivo."
+        prefix      = "capstone_"
+        match_all   = true
+        action      = "inc"
+      }
+    }
+  }
+
+  stage.match {
+    selector = "{event=~\"(acl\\\\.ocr|search\\\\.acl)\\\\.attempt_.*\"}"
+
+    stage.metrics {
+      metric.histogram {
+        name        = "acl_attempt_latency_ms"
+        description = "Latência (ms) de uma tentativa HTTP da ACL ao serviço."
+        prefix      = "capstone_"
+        source      = "latency_ms"
+        buckets     = [10, 50, 100, 250, 500, 1000, 2500, 5000, 15000, 30000]
+      }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

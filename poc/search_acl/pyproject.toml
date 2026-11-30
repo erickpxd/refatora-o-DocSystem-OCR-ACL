@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "paperless-search-acl"
+version = "0.1.0"
+description = "Roteamento de buscas do Paperless-ngx para o Search Service (ACL) da PoC do Capstone"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic>=2.10,<3",
+]
+
+[project.optional-dependencies]
+# Spans OpenTelemetry opcionais (só ativos com OTEL_EXPORTER_OTLP_ENDPOINT).
+otel = [
+  "opentelemetry-api>=1.29,<2",
+  "opentelemetry-sdk>=1.29,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.29,<2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/paperless_search_acl"]

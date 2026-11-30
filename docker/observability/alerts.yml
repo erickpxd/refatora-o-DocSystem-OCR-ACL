@@ -1,0 +1,99 @@
+# Alertas do Search Service avaliados pelo Prometheus. Os limites estão
+# documentados em docs/observability.md; os das ACLs (logs) ficam lá também.
+groups:
+  - name: search-service
+    rules:
+      - alert: SearchHighErrorRate
+        # Mais de 5 % das requisições da API com 5xx por 5 minutos.
+        expr: |
+          sum(rate(search_http_requests_total{route=~"/api/.*", status=~"5.."}[5m]))
+            /
+          sum(rate(search_http_requests_total{route=~"/api/.*"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Search Service com mais de 5 % de respostas 5xx"
+
+      - alert: SearchQueryLatencyP95High
+        # p95 da consulta acima de 500 ms por 10 minutos (SLO da busca).
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(search_http_request_duration_seconds_bucket{route="/api/v1/search/query"}[5m])
+            )
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p95 da consulta do Search Service acima de 500 ms"
+
+      - alert: SearchStorageDown
+        expr: search_storage_up == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "O storage do Search Service não responde ao ping"
+
+      - alert: SearchServiceDown
+        expr: up{job="search-service"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus não consegue coletar o Search Service"
+
+  # Alertas das ACLs, calculados sobre as métricas que o Alloy deriva dos logs.
+  # Os limites são os de docs/observability.md (aviso).
+  - name: acl
+    rules:
+      - alert: AclOcrFallbackRateHigh
+        # Mais de 10 % dos documentos caindo no Tesseract legado por 15 minutos.
+        expr: |
+          sum(rate(capstone_acl_events_total{event="acl.ocr.fallback_triggered"}[15m]))
+            /
+          sum(rate(capstone_acl_events_total{event=~"acl.ocr.(succeeded|fallback_triggered|failed)"}[15m])) > 0.10
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Mais de 10 % dos documentos caíram no OCR legado"
+
+      - alert: AclSearchFailureRateHigh
+        # Mais de 5 % das buscas roteadas com falha do serviço por 10 minutos.
+        expr: |
+          sum(rate(capstone_acl_events_total{event="search.routing.fallback_triggered",reason="service_error"}[10m]))
+            /
+          sum(rate(capstone_acl_events_total{event=~"search.routing.(request_routed|fallback_triggered)"}[10m])) > 0.05
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Mais de 5 % das buscas caíram no índice legado por falha do serviço"
+
+      - alert: AclOcrLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(capstone_acl_attempt_latency_ms_bucket{service="paperless-ocr-acl"}[10m]))
+          ) > 15000
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p95 de uma tentativa ao OCR acima de 15 s"
+
+      - alert: AclSearchLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(capstone_acl_attempt_latency_ms_bucket{service="paperless-search-acl"}[10m]))
+          ) > 500
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p95 de uma tentativa ao Search Service acima de 500 ms"

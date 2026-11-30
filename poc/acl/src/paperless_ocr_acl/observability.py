@@ -19,8 +19,7 @@ import logging
 import os
 import sys
 import threading
-from typing import Any
-from typing import Final
+from typing import Any, Final
 
 EVENT_LOGGER_NAME: Final = "paperless_ocr_acl.events"
 SERVICE_NAME: Final = "paperless-ocr-acl"
@@ -110,4 +109,10 @@ def log_event(level: int, event: str, **fields: Any) -> None:
         event: nome estável do evento (ex.: ``acl.ocr.fallback_triggered``).
         **fields: campos adicionais; os obrigatórios ausentes saem ``null``.
     """
+    try:
+        from celery import current_task
+    except ImportError:  # Unit tests and standalone ACL callers.
+        current_task = None
+    if current_task and current_task.request.id:
+        fields.setdefault("task_id", current_task.request.id)
     get_event_logger().log(level, event, extra=fields)

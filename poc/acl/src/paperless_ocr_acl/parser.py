@@ -3,8 +3,10 @@
 Fluxo (Strangler Fig, Fase 1)::
 
     ConsumerPlugin -> ParserRegistry -> AclDocumentParser
-                                         |-- OcrAclClient --HTTP--> ocr-service | ocr-mock
-                                         '-- (falha) --> RasterisedDocumentParser (Tesseract legado)
+                                          |-- OcrAclClient --HTTP--> ocr-service
+                                          |                        | ou ocr-mock
+                                          '-- (falha) --> RasterisedDocumentParser
+                                                           (Tesseract legado)
 
 Garantias:
 
@@ -32,20 +34,18 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
-from typing import Any
-from typing import Final
-from typing import Protocol
-from typing import Self
+from typing import Any, Final, Protocol, Self
 
 import httpx
 
-from paperless_ocr_acl.client import AclClientError
-from paperless_ocr_acl.client import OcrAclClient
-from paperless_ocr_acl.config import AclConfigurationError
-from paperless_ocr_acl.config import AclSettings
-from paperless_ocr_acl.config import read_fallback_flag
-from paperless_ocr_acl.contracts import OcrOptions
-from paperless_ocr_acl.contracts import OcrResult
+from paperless_ocr_acl import tracing
+from paperless_ocr_acl.client import AclClientError, OcrAclClient
+from paperless_ocr_acl.config import (
+    AclConfigurationError,
+    AclSettings,
+    read_fallback_flag,
+)
+from paperless_ocr_acl.contracts import OcrOptions, OcrResult
 from paperless_ocr_acl.observability import log_event
 
 logger = logging.getLogger("paperless.parsing.ocr_acl")
@@ -196,6 +196,21 @@ class AclDocumentParser:
         produce_archive: bool = True,
     ) -> None:
         """Processa via serviço remoto; em falha, usa o Tesseract legado."""
+        try:
+            self._parse(document_path, mime_type, produce_archive=produce_archive)
+        finally:
+            # O worker Celery do Paperless roda 1 tarefa por processo-filho e o
+            # filho sai sem executar `atexit`: sem este flush, os spans que o
+            # exportador em lote ainda guarda seriam perdidos. No-op sem tracing.
+            tracing.flush(timeout_millis=2000)
+
+    def _parse(
+        self,
+        document_path: Path,
+        mime_type: str,
+        *,
+        produce_archive: bool = True,
+    ) -> None:
         path = Path(document_path)
         if mime_type not in SUPPORTED_MIME_TYPES:
             raise _parse_error(f"MIME type não suportado pela ACL: {mime_type}")
@@ -205,40 +220,49 @@ class AclDocumentParser:
         started = time.perf_counter()
         input_sha256 = _sha256(path)
 
-        try:
-            settings = AclSettings.from_env()
-            if not settings.enabled:
-                raise AclConfigurationError("Parser ACL está desativado.")
-            result = self._call_remote(path, mime_type, produce_archive, settings)
-            self._materialize(result, produce_archive, settings)
-        except (AclClientError, AclConfigurationError, ValueError) as exc:
-            self._handle_remote_failure(
-                exc,
-                path=path,
-                mime_type=mime_type,
-                produce_archive=produce_archive,
-                started=started,
-                input_sha256=input_sha256,
-            )
-            return
-
-        self._ocr_source = OCR_SOURCE_REMOTE
-        metadata = result.metadata
-        log_event(
-            logging.INFO,
-            "acl.ocr.succeeded",
+        with tracing.span(
+            "ocr.acl.process",
             trace_id=trace_id,
-            document_type=mime_type,
-            latency_ms=_elapsed_ms(started),
-            http_status=200,
-            error_code=None,
-            ocr_source=OCR_SOURCE_REMOTE,
-            input_sha256=input_sha256,
-            page_count=result.page_count,
-            mean_confidence=metadata.mean_confidence if metadata else None,
-            engine=metadata.engine if metadata else None,
-            warnings=result.warnings,
-        )
+            attributes={"ocr.document_type": mime_type},
+        ) as process_span:
+            try:
+                settings = AclSettings.from_env()
+                if not settings.enabled:
+                    raise AclConfigurationError("Parser ACL está desativado.")
+                result = self._call_remote(path, mime_type, produce_archive, settings)
+                self._materialize(result, produce_archive, settings)
+            except (AclClientError, AclConfigurationError, ValueError) as exc:
+                process_span.set_attribute("ocr.fallback", True)
+                process_span.set_error(_error_code(exc))
+                self._handle_remote_failure(
+                    exc,
+                    path=path,
+                    mime_type=mime_type,
+                    produce_archive=produce_archive,
+                    started=started,
+                    input_sha256=input_sha256,
+                )
+                process_span.set_attribute("ocr.source", self._ocr_source or "none")
+                return
+
+            self._ocr_source = OCR_SOURCE_REMOTE
+            process_span.set_attribute("ocr.source", OCR_SOURCE_REMOTE)
+            metadata = result.metadata
+            log_event(
+                logging.INFO,
+                "acl.ocr.succeeded",
+                trace_id=trace_id,
+                document_type=mime_type,
+                latency_ms=_elapsed_ms(started),
+                http_status=200,
+                error_code=None,
+                ocr_source=OCR_SOURCE_REMOTE,
+                input_sha256=input_sha256,
+                page_count=result.page_count,
+                mean_confidence=metadata.mean_confidence if metadata else None,
+                engine=metadata.engine if metadata else None,
+                warnings=result.warnings,
+            )
 
     def _call_remote(
         self,

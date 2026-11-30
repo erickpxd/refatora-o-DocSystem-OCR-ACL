@@ -1,0 +1,119 @@
+# =============================================================================
+# CI do repositório monólito (Issue 12)
+# =============================================================================
+# Valida o que ESTE repo possui:
+#   1. lint + formatação do Python (poc/acl, poc/search_acl, poc/ocr-mock,
+#      poc/tests e scripts/) — ferramenta e regras fixadas em ruff.toml;
+#   2. a suíte de testes da PoC (poc/tests), com mock: não depende do
+#      serviço OCR irmão vivo;
+#   3. `docker compose config` da base, da modernizada (com e sem a camada de
+#      observabilidade) e da PoC, com
+#      .env.example copiado para .env como env dummy (pega regressões das
+#      Issues 1 e 2).
+#
+# Reproduzir localmente (mesmos comandos da CI):
+#   pip install -r requirements-ci.txt && ruff check . && ruff format --check .
+#   PAPERLESS_SOURCE_DIR=<clone v3.2.1> ./poc/scripts/test-poc.sh
+#   cp .env.example .env
+#   docker compose --env-file .env -f docker/docker-compose.yml config --quiet
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f docker/docker-compose.modernized.yml config --quiet
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f docker/docker-compose.modernized.yml \
+#     -f docker/docker-compose.observability.yml config --quiet
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f poc/docker-compose.poc.yml config --quiet
+# =============================================================================
+
+# Um pipeline por commit: MR quando existe, senão a branch (evita duplicar).
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+# lint primeiro (segundos) para falhar rápido; test e compose em paralelo.
+stages:
+  - lint
+  - test
+
+default:
+  # Push novo cancela a pipeline anterior da mesma branch.
+  interruptible: true
+
+variables:
+  # Clone raso do Paperless-ngx oficial que a suíte importa (registry de
+  # parsers + backend de busca com Tantivy real).
+  PAPERLESS_VERSION: "v3.2.1"
+  # pip cacheia downloads entre runs; aponta para fora do venv, que é
+  # recriado a cada execução por test-poc.sh.
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+lint:
+  stage: lint
+  image: python:3.13
+  cache:
+    # Sem `key:files`: o GitLab aceita no máximo 2 arquivos por chave, e para
+    # cache de download do pip essa invalidação não traz nada — o pip guarda
+    # wheel por hash de conteúdo, então uma entrada velha nunca é instalada,
+    # no máximo é baixada de novo. Sem `key`, a chave padrão é a ref
+    # (branch/MR), que já isola o cache entre branches.
+    paths:
+      - .cache/pip
+  script:
+    - pip install --quiet --requirement requirements-ci.txt
+    - ruff check .
+    - ruff format --check .
+
+test:
+  stage: test
+  image: python:3.13
+  variables:
+    # Fora do alcance do lint: o clone traz o pyproject.toml [tool.ruff] do
+    # próprio Paperless, e o Ruff passaria a aplicar as regras dele.
+    PAPERLESS_SOURCE_DIR: "$CI_PROJECT_DIR/.ci/paperless-ngx"
+  cache:
+    paths:
+      - .cache/pip
+  before_script:
+    - git clone --quiet --depth 1 --branch "$PAPERLESS_VERSION"
+      https://github.com/paperless-ngx/paperless-ngx.git "$PAPERLESS_SOURCE_DIR"
+  script:
+    - ./poc/scripts/test-poc.sh
+
+test-bff:
+  stage: test
+  image: python:3.12
+  cache:
+    paths:
+      - .cache/pip
+  script:
+    - pip install --quiet --requirement bff/requirements-test.txt
+    - python -m pytest -q bff/tests
+
+compose:
+  stage: test
+  image: docker:cli
+  script:
+    # A CI nasce sem .env (é gitignorado) e o compose base referencia
+    # `env_file: ../.env` no webserver — sem o arquivo, `config` nem sai do
+    # chão (exit 1). Copiar o exemplo resolve a interpolação E as env_file,
+    # e de quebra prova que .env.example cobre tudo que o compose exige.
+    - cp .env.example .env
+    - docker compose --env-file .env
+      -f docker/docker-compose.yml config --quiet
+    - docker compose --env-file .env
+      -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      config --quiet
+    - docker compose --env-file .env
+      -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      -f docker/docker-compose.observability.yml
+      config --quiet
+    - docker compose --env-file .env
+      -f docker/docker-compose.yml -f poc/docker-compose.poc.yml
+      config --quiet
+    - SEARCH_SERVICE_READ_TOKEN=example-only docker compose --env-file .env
+      -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
+      -f docker/docker-compose.bff.yml -f docker/docker-compose.observability.yml
+      config --quiet

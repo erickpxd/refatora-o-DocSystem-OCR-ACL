@@ -1,0 +1,158 @@
+# =============================================================================
+# Paperless Migration Capstone — Orquestração Integrada (Atividade #2)
+# Feature Toggles (FlagSmith + Env Fallback), Microsserviços FastAPI e Observabilidade
+# =============================================================================
+
+name: ${COMPOSE_PROJECT_NAME:-paperless_capstone_hybrid}
+
+services:
+  broker:
+    image: ${BROKER_IMAGE:-valkey/valkey:9-alpine}
+    restart: unless-stopped
+    volumes:
+      - brokerdata:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:18}
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: ${PAPERLESS_DBNAME:-paperless}
+      POSTGRES_USER: ${PAPERLESS_DBUSER:-paperless}
+      POSTGRES_PASSWORD: ${PAPERLESS_DBPASS:-paperless}
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  flagsmith:
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
+    profiles: ["flagsmith"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${PAPERLESS_DBUSER:-paperless}:${PAPERLESS_DBPASS:-paperless}@db:5432/${PAPERLESS_DBNAME:-paperless}
+      DJANGO_ALLOWED_HOSTS: "*"
+    ports:
+      - "${FLAGSMITH_PORT:-8005}:8000"
+    networks:
+      - backend
+
+  ocr-service:
+    image: paperless-ocr-service:1.0.0
+    build:
+      context: ../paperless-ocr-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:-capstone-ocr-token-2026}
+      OCR_SERVICE_TIMEOUT_SECONDS: ${OCR_ACL_TIMEOUT_SECONDS:-30}
+      OCR_SERVICE_DEFAULT_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE:-por}
+      OCR_SERVICE_LOG_LEVEL: ${OCR_SERVICE_LOG_LEVEL:-INFO}
+    networks:
+      - backend
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/v1/ocr/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  search-service:
+    image: paperless-search-service:1.0.0
+    build:
+      context: ../paperless-search-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:-capstone-search-token-2026}
+      SEARCH_SERVICE_DB_PATH: /data/search.db
+    volumes:
+      - searchdata:/data
+    networks:
+      - backend
+    expose:
+      - "8002"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  webserver:
+    image: paperless-ocr-acl-modernized:3.2.1
+    build:
+      context: .
+      dockerfile: poc/acl/Dockerfile.paperless
+      args:
+        PAPERLESS_BASE_IMAGE: ghcr.io/paperless-ngx/paperless-ngx:3.2.1
+    restart: unless-stopped
+    depends_on:
+      broker:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ocr-service:
+        condition: service_healthy
+    ports:
+      - "${PAPERLESS_PORT:-8000}:8000"
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBPORT: 5432
+      PAPERLESS_DBNAME: ${PAPERLESS_DBNAME:-paperless}
+      PAPERLESS_DBUSER: ${PAPERLESS_DBUSER:-paperless}
+      PAPERLESS_DBPASS: ${PAPERLESS_DBPASS:-paperless}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?PAPERLESS_SECRET_KEY is required in .env}
+      PAPERLESS_PORT: 8000
+      # --- Feature Toggles (FlagSmith + Variáveis de Ambiente 12-Factor) ---
+      FLAGSMITH_API_URL: ${FLAGSMITH_API_URL:-http://flagsmith:8000/api/v1}
+      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-}
+      OCR_ACL_ENABLED: ${OCR_ACL_ENABLED:-true}
+      OCR_ACL_FALLBACK_ENABLED: ${OCR_ACL_FALLBACK_ENABLED:-true}
+      FF_SEARCH_MICROSERVICE_ENABLED: ${FF_SEARCH_MICROSERVICE_ENABLED:-true}
+      FF_VIEW_MICROSERVICE_ENABLED: ${FF_VIEW_MICROSERVICE_ENABLED:-true}
+      FF_SEARCH_DUAL_WRITE_ENABLED: ${FF_SEARCH_DUAL_WRITE_ENABLED:-true}
+      # --- Configuração da ACL e Microsserviços ---
+      OCR_ACL_ENDPOINT: ${OCR_ACL_ENDPOINT:-http://ocr-service:8001/api/v1/ocr/process}
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:-capstone-ocr-token-2026}
+      SEARCH_SERVICE_ENDPOINT: ${SEARCH_SERVICE_ENDPOINT:-http://search-service:8002/api/v1/search}
+      SEARCH_SERVICE_TOKEN: ${SEARCH_SERVICE_TOKEN:-capstone-search-token-2026}
+      OCR_ACL_TIMEOUT_SECONDS: ${OCR_ACL_TIMEOUT_SECONDS:-30}
+      OCR_ACL_CONNECT_TIMEOUT_SECONDS: ${OCR_ACL_CONNECT_TIMEOUT_SECONDS:-3}
+      OCR_ACL_MAX_ATTEMPTS: ${OCR_ACL_MAX_ATTEMPTS:-3}
+      PAPERLESS_REMOTE_OCR_MODE: always
+      PAPERLESS_ARCHIVE_FILE_GENERATION: always
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  data:
+  media:
+  pgdata:
+  brokerdata:
+  searchdata:

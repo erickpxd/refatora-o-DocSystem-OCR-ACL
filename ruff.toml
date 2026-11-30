@@ -1,0 +1,64 @@
+# =============================================================================
+# Lint + formatação do Python deste repositório (Issue 12)
+# =============================================================================
+# Ruff substitui flake8/isort/pyupgrade nesta CI. A configuração fica explícita
+# aqui para que o resultado não mude quando o Ruff mudar as regras padrão dele.
+# Execução local:  ruff check . && ruff format --check .
+# =============================================================================
+
+target-version = "py311"
+
+# Todo o Python do monólito-repo: ACL, Search ACL, OCR mock, scripts e testes.
+include = [
+  "bff/**/*.py",
+  "poc/acl/**/*.py",
+  "poc/search_acl/**/*.py",
+  "poc/ocr-mock/**/*.py",
+  "poc/tests/**/*.py",
+  "prototype/tests/e2e/browser/**/*.py",
+  "scripts/**/*.py",
+]
+
+# migration/ e export/ são dados gerados (gitignorados) e não contêm Python.
+exclude = [
+  ".ci",
+  ".venv-poc",
+  "__pycache__",
+  "migration",
+  "export",
+]
+
+[lint]
+# E,W: erros e avisos do pycodestyle
+# F:   pyflakes (imports não usados, nomes indefinidos)
+# I:   ordenação de import (isort)
+# B:   flake8-bugbear (armadilhas comuns)
+# UP:  pyupgrade (sintaxe moderna de Python 3.11)
+# ISC: concatenação implícita de strings (pega `add_argument("a" "b")`)
+# EXE: permissão de executável coerente com shebang
+# C4:  comprehensions
+# PIE: anti-patterns misc
+# RUF: regras próprias do Ruff (ex.: noqa sem uso)
+select = [
+  "E", "W",
+  "F",
+  "I",
+  "B",
+  "UP",
+  "ISC",
+  "EXE",
+  "C4",
+  "PIE",
+  "RUF",
+]
+
+ignore = [
+  # Prosa PT-BR nos docstrings/comentários (acentos, travessões, "×"):
+  # essas regras brigam com o texto do repositório sem ganho real.
+  "RUF002",
+  "RUF003",
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
