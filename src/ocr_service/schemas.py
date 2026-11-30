@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION: Literal["1.0"] = "1.0"
 
 
 class OcrOptions(BaseModel):
@@ -53,7 +53,13 @@ class OcrResult(BaseModel):
     request_id: str = Field(min_length=1, max_length=128)
     status: Literal["succeeded"]
     text: str
-    page_count: int | None = Field(default=None, ge=1)
+    page_count: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Pages read: PDF pages, or the frames of a multi-frame TIFF (1 for any other image)."
+        ),
+    )
     input_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     archive: BinaryArtifact | None = None
     warnings: list[str] = Field(default_factory=list, max_length=50)
@@ -74,3 +80,27 @@ class ErrorEnvelope(BaseModel):
     schema_version: Literal["1.0"] = CONTRACT_VERSION
     request_id: str
     error: ProblemDetail
+
+
+class EngineHealth(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    version: str | None = None
+    languages: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class HealthResponse(BaseModel):
+    """Body of both health endpoints.
+
+    ``service`` and ``engine`` only exist on the real service; the OCR Mock
+    answers just ``status`` and ``contract_version``, so both are optional.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ok", "degraded"]
+    contract_version: Literal["1.0"] = CONTRACT_VERSION
+    service: str | None = None
+    engine: EngineHealth | None = None

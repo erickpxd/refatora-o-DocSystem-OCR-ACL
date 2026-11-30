@@ -1,0 +1,57 @@
+# Standalone OCR service: runs without the monolith stack, for demos and local use.
+#
+#   cp .env.example .env     # then set OCR_SERVICE_TOKEN
+#   docker compose up --build -d
+#
+# Nothing is published to the host: the service is reachable on the `ocr` network only
+# (as http://ocr-service:8001). To reach it from the host for debugging, add the override:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+#
+# Sizing, the read-only filesystem and the tmpfs: docs/standalone.md.
+name: paperless-ocr-service
+
+services:
+  ocr-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: paperless-ocr-service:local
+    container_name: ocr-service
+    # Defaults come from .env.example; a .env next to this file (optional) overrides them.
+    env_file:
+      - .env.example
+      - path: .env
+        required: false
+    networks:
+      - ocr
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/v1/ocr/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+    # Hardening
+    read_only: true
+    tmpfs:
+      # pdf2image/Poppler temp files, Tesseract scratch files and the Prometheus
+      # multiprocess files (PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus) live here.
+      - /tmp:size=768m,mode=1777,uid=10001,gid=10001
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+
+    # OCR is CPU-bound: one document per worker, 2 workers by default (OCR_SERVICE_WORKERS).
+    # Keep OCR_SERVICE_WORKERS x OCR_PAGE_PARALLELISM within `cpus`.
+    cpus: 2.0
+    mem_limit: 3g
+    memswap_limit: 3g  # no swap: the container is killed instead of thrashing
+
+networks:
+  ocr:
+    # No route out of the network; the debug override turns this off to publish a port.
+    internal: true

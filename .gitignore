@@ -4,3 +4,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
+benchmark-out/
+.e2e/
+loadtest-results/

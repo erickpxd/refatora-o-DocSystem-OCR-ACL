@@ -1,0 +1,27 @@
+# Standalone run of the OCR service with a Jaeger to look at its traces.
+#
+#   docker compose -f docs/tracing/compose.yaml up --build
+#   UI: http://localhost:16686  (service "ocr-service")
+#
+# Jaeger takes OTLP over HTTP on 4318 (always on in 1.35+); nothing is published
+# for it except the UI. For Grafana Tempo, point OTEL_EXPORTER_OTLP_ENDPOINT at
+# its OTLP/HTTP receiver instead (see docs/tracing.md).
+name: ocr-tracing
+
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports:
+      - "16686:16686"
+
+  ocr-service:
+    build:
+      context: ../..
+    environment:
+      OCR_SERVICE_TOKEN: change-me
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      # OTEL_SERVICE_NAME defaults to ocr-service.
+    ports:
+      - "8001:8001"
+    depends_on:
+      - jaeger

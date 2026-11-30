@@ -1,0 +1,6 @@
+# hadolint configuration for Dockerfile and Dockerfile.test (used by CI).
+ignored:
+  # Pin versions in apt-get install. The base image is pinned to a Debian
+  # release; pinning every package to an exact version would break the build
+  # whenever the mirror drops it, and would stop Debian security updates.
+  - DL3008

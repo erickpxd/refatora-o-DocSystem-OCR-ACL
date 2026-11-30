@@ -1,0 +1,345 @@
+{
+ "label": "e1-service-a4",
+ "target": "service",
+ "config": {
+  "language": "por+eng",
+  "archive": true,
+  "repeat": 3,
+  "clients": 1
+ },
+ "environment": {
+  "python": "3.14.7",
+  "cpu_count": 16,
+  "affinity": 16
+ },
+ "docs": {
+  "a4-eng.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": 1,
+    "mean_confidence": 94.45,
+    "archive_bytes": 255253,
+    "latency_s": 5.604159849999633,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 2942
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.45,
+     "archive_bytes": 255253,
+     "latency_s": 5.627148343999579,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.45,
+     "archive_bytes": 255253,
+     "latency_s": 5.487102434999542,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.45,
+     "archive_bytes": 255253,
+     "latency_s": 5.566679893999208,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    }
+   ]
+  },
+  "a4-por.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": 1,
+    "mean_confidence": 95.71,
+    "archive_bytes": 251514,
+    "latency_s": 5.858026195000093,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 3176
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 95.71,
+     "archive_bytes": 251514,
+     "latency_s": 5.906977683999685,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 3176
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 95.71,
+     "archive_bytes": 251514,
+     "latency_s": 5.887664103999668,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 3176
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 95.71,
+     "archive_bytes": 251514,
+     "latency_s": 5.98112956299974,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 3176
+    }
+   ]
+  },
+  "a4-eng-scan-1p.pdf": {
+   "pages": 1,
+   "kind": "scan",
+   "cold": {
+    "ok": true,
+    "pages": 1,
+    "mean_confidence": 94.64,
+    "archive_bytes": 548116,
+    "latency_s": 5.319101373000194,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 2942
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.64,
+     "archive_bytes": 548116,
+     "latency_s": 5.230850973000088,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.64,
+     "archive_bytes": 548116,
+     "latency_s": 5.323471873000017,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 94.64,
+     "archive_bytes": 548116,
+     "latency_s": 5.261888397999428,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    }
+   ]
+  },
+  "a4-por-scan-5p.pdf": {
+   "pages": 5,
+   "kind": "scan",
+   "cold": {
+    "ok": true,
+    "pages": 5,
+    "mean_confidence": 95.8,
+    "archive_bytes": 2961333,
+    "latency_s": 27.712844702999973,
+    "words_f1": 100.0,
+    "order_sim": null,
+    "text_chars": 15888
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 5,
+     "mean_confidence": 95.8,
+     "archive_bytes": 2961333,
+     "latency_s": 27.83716609199928,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 15888
+    },
+    {
+     "ok": true,
+     "pages": 5,
+     "mean_confidence": 95.8,
+     "archive_bytes": 2961333,
+     "latency_s": 27.865373804999763,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 15888
+    },
+    {
+     "ok": true,
+     "pages": 5,
+     "mean_confidence": 95.8,
+     "archive_bytes": 2961333,
+     "latency_s": 27.532732724999732,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 15888
+    }
+   ]
+  },
+  "a4-eng-scan-8p.pdf": {
+   "pages": 8,
+   "kind": "scan",
+   "cold": {
+    "ok": true,
+    "pages": 8,
+    "mean_confidence": 94.64,
+    "archive_bytes": 4377857,
+    "latency_s": 41.89917908700045,
+    "words_f1": 100.0,
+    "order_sim": null,
+    "text_chars": 23550
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 8,
+     "mean_confidence": 94.64,
+     "archive_bytes": 4377857,
+     "latency_s": 42.014253766000365,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 23550
+    },
+    {
+     "ok": true,
+     "pages": 8,
+     "mean_confidence": 94.64,
+     "archive_bytes": 4377857,
+     "latency_s": 41.140530550999756,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 23550
+    },
+    {
+     "ok": true,
+     "pages": 8,
+     "mean_confidence": 94.64,
+     "archive_bytes": 4377857,
+     "latency_s": 41.24299693099965,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 23550
+    }
+   ]
+  },
+  "a4-eng-native-1p.pdf": {
+   "pages": 1,
+   "kind": "native",
+   "cold": {
+    "ok": true,
+    "pages": 1,
+    "mean_confidence": 100.0,
+    "archive_bytes": 3991,
+    "latency_s": 0.021584083000561805,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 2942
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 100.0,
+     "archive_bytes": 3991,
+     "latency_s": 0.021069913000246743,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 100.0,
+     "archive_bytes": 3991,
+     "latency_s": 0.022660104000351566,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": 100.0,
+     "archive_bytes": 3991,
+     "latency_s": 0.024933937000241713,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 2942
+    }
+   ]
+  },
+  "a4-por-native-10p.pdf": {
+   "pages": 10,
+   "kind": "native",
+   "cold": {
+    "ok": true,
+    "pages": 10,
+    "mean_confidence": 100.0,
+    "archive_bytes": 39494,
+    "latency_s": 0.051716044999920996,
+    "words_f1": 100.0,
+    "order_sim": null,
+    "text_chars": 31778
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 10,
+     "mean_confidence": 100.0,
+     "archive_bytes": 39494,
+     "latency_s": 0.053722578999440884,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 31778
+    },
+    {
+     "ok": true,
+     "pages": 10,
+     "mean_confidence": 100.0,
+     "archive_bytes": 39494,
+     "latency_s": 0.0528579420006281,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 31778
+    },
+    {
+     "ok": true,
+     "pages": 10,
+     "mean_confidence": 100.0,
+     "archive_bytes": 39494,
+     "latency_s": 0.054783561000476766,
+     "words_f1": 100.0,
+     "order_sim": null,
+     "text_chars": 31778
+    }
+   ]
+  }
+ },
+ "started_epoch": 1795531766.9533,
+ "ended_epoch": 1795532111.6306813,
+ "resources": {
+  "cpu_seconds": 0.8702570000000001,
+  "memory_peak_mib": 106.890625
+ }
+}

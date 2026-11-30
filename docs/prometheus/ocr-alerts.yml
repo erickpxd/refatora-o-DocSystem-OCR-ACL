@@ -1,0 +1,61 @@
+# Example alert rules for the OCR service. Thresholds are starting points: set
+# the p95 target to your own SLO. Check with: promtool check rules ocr-alerts.yml
+groups:
+  - name: ocr-service
+    rules:
+      - alert: OcrServiceDown
+        expr: up{job="ocr-service"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "OCR service is not answering scrapes"
+
+      - alert: OcrHighErrorRate
+        # Server errors (engine failures, 503 misconfiguration) over 5 % of the
+        # requests to the process endpoints. 4xx are the caller's, not counted.
+        expr: |
+          sum(rate(ocr_http_requests_total{route=~"/v1/ocr|/api/v1/ocr/process",status=~"5.."}[5m]))
+            /
+          sum(rate(ocr_http_requests_total{route=~"/v1/ocr|/api/v1/ocr/process"}[5m]))
+            > 0.05
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: "More than 5 % of OCR requests fail with a 5xx"
+
+      - alert: OcrP95LatencyAboveSlo
+        # p95 engine time of successful documents above 20 s (SLO). The engine
+        # timeout is OCR_SERVICE_TIMEOUT_SECONDS (30 s by default).
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(ocr_processing_duration_seconds_bucket{outcome="succeeded"}[10m]))
+          ) > 20
+        for: 15m
+        labels: {severity: warn}
+        annotations:
+          summary: "p95 OCR time is {{ $value | humanizeDuration }} (SLO 20s)"
+
+      - alert: OcrEngineUnavailable
+        # Refreshed on every scrape, so the 2 m wait is a few failed health checks.
+        expr: ocr_engine_available == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "Tesseract does not answer its health check"
+
+      - alert: OcrEngineErrorsByCode
+        expr: sum by (error_code) (increase(ocr_engine_errors_total{error_code="engine_error"}[15m])) > 5
+        labels: {severity: warn}
+        annotations:
+          summary: "{{ $value }} unexpected engine failures in 15 minutes"
+
+      - alert: OcrLowConfidence
+        # Mean of the documents' mean confidence over an hour; a drop usually
+        # means a bad scan source or a missing language pack, not a service fault.
+        expr: |
+          sum(rate(ocr_mean_confidence_sum[1h])) / sum(rate(ocr_mean_confidence_count[1h])) < 60
+        for: 30m
+        labels: {severity: info}
+        annotations:
+          summary: "Average OCR confidence fell below 60"
