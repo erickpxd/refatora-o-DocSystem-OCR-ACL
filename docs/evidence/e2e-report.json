@@ -1,0 +1,128 @@
+{
+  "started_at": "2026-11-25T02:36:57+00:00",
+  "duration_seconds": 0.32,
+  "service": {
+    "status": "ok",
+    "service": "search-service",
+    "storage": "sqlite"
+  },
+  "requests": 72,
+  "passed": 19,
+  "failed": 0,
+  "checks": [
+    {
+      "group": "contract",
+      "name": "health is public and reports storage",
+      "passed": true,
+      "ms": 1
+    },
+    {
+      "group": "contract",
+      "name": "401 without a token",
+      "passed": true,
+      "ms": 15
+    },
+    {
+      "group": "contract",
+      "name": "401 with a wrong token",
+      "passed": true,
+      "ms": 1
+    },
+    {
+      "group": "contract",
+      "name": "403 when the token lacks the scope",
+      "passed": true,
+      "ms": 2
+    },
+    {
+      "group": "backfill",
+      "name": "bulk seed with one invalid item",
+      "passed": true,
+      "ms": 115
+    },
+    {
+      "group": "backfill",
+      "name": "re-seeding is idempotent",
+      "passed": true,
+      "ms": 9
+    },
+    {
+      "group": "query",
+      "name": "text match, result shape and ranking",
+      "passed": true,
+      "ms": 4
+    },
+    {
+      "group": "query",
+      "name": "accent-insensitive prefix match",
+      "passed": true,
+      "ms": 2
+    },
+    {
+      "group": "query",
+      "name": "tag filters (all / any, by name and id)",
+      "passed": true,
+      "ms": 7
+    },
+    {
+      "group": "query",
+      "name": "correspondent and document type filters",
+      "passed": true,
+      "ms": 4
+    },
+    {
+      "group": "query",
+      "name": "created date range, undated excluded",
+      "passed": true,
+      "ms": 5
+    },
+    {
+      "group": "query",
+      "name": "title_only",
+      "passed": true,
+      "ms": 3
+    },
+    {
+      "group": "query",
+      "name": "pagination keeps total and order",
+      "passed": true,
+      "ms": 28
+    },
+    {
+      "group": "query",
+      "name": "filters narrow, never widen",
+      "passed": true,
+      "ms": 7
+    },
+    {
+      "group": "live sync",
+      "name": "create -> update -> delete, redelivery, reordering, reconcile",
+      "passed": true,
+      "ms": 72
+    },
+    {
+      "group": "rollback",
+      "name": "DELETE removes the projection (204)",
+      "passed": true,
+      "ms": 9
+    },
+    {
+      "group": "rollback",
+      "name": "a repeated DELETE is 404 and harmless",
+      "passed": true,
+      "ms": 3
+    },
+    {
+      "group": "rollback",
+      "name": "re-indexing restores the document",
+      "passed": true,
+      "ms": 11
+    },
+    {
+      "group": "cleanup",
+      "name": "everything the run created is removed",
+      "passed": true,
+      "ms": 21
+    }
+  ]
+}

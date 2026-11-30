@@ -1,0 +1,53 @@
+# Example alert rules for the Search Service (see docs in the README).
+groups:
+  - name: search-service
+    rules:
+      - alert: SearchHighErrorRate
+        # More than 5 % of API requests answered with a 5xx for 5 minutes.
+        expr: |
+          sum(rate(search_http_requests_total{route=~"/api/.*", status=~"5.."}[5m]))
+            /
+          sum(rate(search_http_requests_total{route=~"/api/.*"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Search Service 5xx rate above 5 %"
+
+      - alert: SearchQueryLatencyP95High
+        # p95 of GET /api/v1/search/query above 500 ms for 10 minutes.
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(search_http_request_duration_seconds_bucket{route="/api/v1/search/query"}[5m])
+            )
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Search query p95 latency above 500 ms"
+
+      - alert: SearchStorageDown
+        expr: search_storage_up == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Search Service storage ping is failing"
+
+      - alert: SearchIndexWritesFailing
+        expr: increase(search_index_operations_total{outcome="failure"}[10m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Index writes are failing"
+
+      - alert: SearchServiceDown
+        expr: up{job="search-service"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus cannot scrape the Search Service"

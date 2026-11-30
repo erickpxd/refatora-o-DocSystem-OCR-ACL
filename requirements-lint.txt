@@ -1,0 +1,5 @@
+# Static analysis tools used by `make lint`, `make typecheck` and the CI pipeline.
+# Runtime and test dependencies stay in requirements.txt / requirements-test.txt
+# (the type check needs them installed to resolve imports).
+ruff==0.17.3
+mypy==2.4.1

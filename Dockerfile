@@ -20,4 +20,4 @@ EXPOSE 8002
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 --start-period=5s \
     CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=2)" || exit 1
 
-CMD ["uvicorn", "search_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["uvicorn", "search_service.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
