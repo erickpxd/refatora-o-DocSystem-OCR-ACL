@@ -90,10 +90,16 @@ No nosso projeto capstone estamos utilizando uma abordagem híbrida, onde aplica
 
 ## Diagrama de interação – Atualização de Legacy
 
-![service_interaction_diagram](uploads/de462e00dfdec7f25dbd771c6b786393/service_interaction_diagram.png){width="900" height="288"}
+Os diagramas a seguir representam os cenários propostos na atividade. Para o roteamento e a indexação disponíveis na stack consultada, veja a [arquitetura atual](/03-architecture/Architecture-Overview).
+
+![Laboratório 5 · Atualização iniciada no legado](/assets/diagrams/rendered/lab05-legacy-interaction.png)
+
+[Fonte PlantUML](/assets/diagrams/plantuml/lab05-legacy-interaction.puml) · [Imagem original](/uploads/de462e00dfdec7f25dbd771c6b786393/service_interaction_diagram.png)
 
 ---
 
 ## Diagrama de interação – Atualização de Modern
 
-![service_interaction_diagram_modern.png](uploads/99c70c487969ea0c11d9dc020dfb0c53/service_interaction_diagram_modern.png){width=900 height=229}
+![Laboratório 5 · Atualização no cenário moderno](/assets/diagrams/rendered/lab05-modern-interaction.png)
+
+[Fonte PlantUML](/assets/diagrams/plantuml/lab05-modern-interaction.puml) · [Imagem original](/uploads/99c70c487969ea0c11d9dc020dfb0c53/service_interaction_diagram_modern.png)

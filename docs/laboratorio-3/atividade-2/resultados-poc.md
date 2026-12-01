@@ -60,7 +60,7 @@ confirmou:
 - retorno da ACL com request id e warning do Mock;
 - conclusão da tarefa Celery com `document_id=4`.
 
-![Conteúdo retornado pelo OCR Mock](../screenshots/03-document-ocr-mock.png)
+![Conteúdo retornado pelo OCR Mock](/assets/screenshots/laboratorio-3/03-document-ocr-mock.png)
 
 *Figura — Documento `4` na aba Content, contendo o texto determinístico,
 MIME type, idioma e checksum retornados pela PoC. Não representa OCR real.*

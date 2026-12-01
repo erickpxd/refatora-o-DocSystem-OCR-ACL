@@ -1,4 +1,4 @@
-# AI-Guidelines.md — Diretrizes de Uso de Inteligência Artificial
+# Diretrizes de uso responsável de IA
 **Projeto:** Paperless Migration Capstone (SD6)  
 **Equipe:** Erick Monteiro, Eugenio Santana, Sunamita Santana  
 **Escopo:** Modernização dos módulos de OCR e Busca do Paperless-ngx via Strangler Fig Pattern  

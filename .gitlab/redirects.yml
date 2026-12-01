@@ -3,3 +3,10 @@ docs/README: docs
 docs/laboratorio-3/README: docs/laboratorio-3
 docs/laboratorio-3/atividade-3/README: docs/laboratorio-3/atividade-3
 docs/{new_page_title}: docs/laboratorio-5
+Home: home
+_Sidebar: _sidebar
+IA-Guidelines: 14-artificial-intelligence/Responsible-AI-Guidelines
+docs/architecture/README: 03-architecture/Architecture-Overview
+docs/architecture/c4-context: 03-architecture/C4-Context
+docs/architecture/c4-container: 03-architecture/C4-Container
+docs/architecture/sequence-frontend-ocr: 03-architecture/Sequence-Diagrams

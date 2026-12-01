@@ -1,30 +1,16 @@
-# Índice de laboratórios
+# Catálogo de laboratórios
 
-Esta página organiza a documentação acadêmica por laboratório. Cada
-laboratório mantém seus textos, atividades, diagramas, ADRs, evidências e
-capturas em uma hierarquia própria da Wiki.
+Os relatórios preservam o contexto e os resultados da data de execução. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão da stack no código consultado.
 
-[[_TOC_]]
+| Laboratório | Referência |
+| --- | --- |
+| [01](/15-laboratories/Laboratory-01) | Relatório específico a identificar |
+| [02](/15-laboratories/Laboratory-02) | Relatório específico a identificar |
+| [03](/15-laboratories/Laboratory-03) | Diagnóstico, PoC de OCR, contratos e planejamento |
+| [04](/15-laboratories/Laboratory-04) | Análise e plano de adoção dos 12 fatores |
+| [05](/15-laboratories/Laboratory-05) | Padrões de integração entre legado e moderno |
+| [06](/15-laboratories/Laboratory-06) | Relatório específico a identificar |
+| [07](/docs/laboratorio-7) | Integração e migração de dados. [Catálogo de evidências](/docs/laboratorio-7-evidencias). |
+| [08](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/COMO_RODAR_LAB8.md) | Guia de execução do protótipo de toggles, contratos e E2E no repositório do capstone |
 
-## Laboratórios disponíveis
-
-- [Laboratório 3 — Modernização incremental do OCR](/docs/laboratorio-3)
-
-## Padrão para próximos laboratórios
-
-Cada novo laboratório deve possuir uma página-sumário `docs/laboratorio-N.md`
-e seus artefatos em `docs/laboratorio-N/`. Essa organização faz o nome do
-laboratório funcionar como página navegável e como pai das páginas internas na
-Wiki do GitLab.
-
-```text
-docs.md
-docs/
-├── laboratorio-3.md
-├── laboratorio-3/
-└── laboratorio-N.md
-    └── laboratorio-N/
-```
-
-Um laboratório novo não deve alterar evidências ou resultados observados em um
-laboratório anterior.
+Para uma nova atividade, crie uma página em `15-laboratories/` e vincule o relatório e as evidências datadas. Use o [catálogo de evidências](/08-quality-assurance/Test-Evidence) para resultados transversais.

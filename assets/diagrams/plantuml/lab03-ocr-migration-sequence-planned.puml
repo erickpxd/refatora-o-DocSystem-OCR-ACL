@@ -1,0 +1,71 @@
+@startuml
+!include style.iuml
+skinparam ParticipantBackgroundColor #8BBCE6
+skinparam ParticipantBorderColor #32699B
+skinparam ParticipantFontColor #152C42
+skinparam ActorBackgroundColor #17466F
+skinparam ActorBorderColor #17466F
+skinparam LifeLineBorderColor #88A2BA
+skinparam SequenceGroupBorderColor #88A2BA
+skinparam SequenceGroupBackgroundColor #F5F9FC
+
+title Sequência planejada da migração de OCR
+autonumber
+    actor "Usuário/canal de entrada" as U
+    participant "Paperless Web/API" as API
+    participant "Valkey/Celery" as Q
+    participant "ConsumerPlugin" as C
+    participant "ParserRegistry" as R
+    participant "OCR legado" as L
+    participant "Parser ACL" as A
+    participant "Serviço OCR externo" as O
+    participant "PostgreSQL/Mídia" as P
+    participant "Tantivy" as I
+    participant "Operação" as Op
+
+    U -> API : Envia documento
+    API -> Q : Publica consume_file
+    Q -> C : Entrega tarefa
+    C -> R : Seleciona parser por MIME, workflow e flag
+
+    alt ACL desabilitada ou remoto não permitido
+        R --> C : RasterisedDocumentParser
+        C -> L : parse(documento)
+        L --> C : texto, páginas e archive
+    else ACL habilitada para a coorte
+        R --> C : AclDocumentParser
+        C -> A : parse(documento)
+        A -> O : POST /v1/ocr + token + request/idempotency key
+        alt resposta válida
+            O --> A : texto, páginas, archive e checksums
+            A --> C : resultado traduzido para ParserProtocol
+            opt Shadow Mode futuro
+                C -> L : executa legado como fonte autoritativa
+                L --> C : resultado legado
+                C -> C : compara e descarta resultado externo
+            end
+        else timeout ou resultado ambíguo
+            O --x A : resposta ausente/incompleta
+            A --x C : ParseError; sem fallback automático
+            C --> Q : tarefa em falha visível
+            Op -> Op : reconciliar pela chave antes de repetir
+        else autenticação, contrato ou checksum inválido
+            O --> A : erro ou resposta rejeitada
+            A --x C : ParseError categorizado
+            Op -> Op : conter rota e corrigir causa
+        end
+    end
+
+    opt resultado autoritativo válido
+        C -> P : persiste conteúdo e arquivos
+        C -> I : sinaliza indexação
+        I --> C : documento pesquisável
+    end
+
+    opt Rollback operacional
+        Op -> R : desabilita ACL para novos consumos
+        R --> C : seleciona OCR legado
+        Op -> P : identifica/reprocessa coorte afetada
+        Op -> I : confirma reindexação e busca
+    end
+@enduml

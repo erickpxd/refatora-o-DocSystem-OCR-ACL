@@ -4,6 +4,8 @@ title: laboratorio-7
 
 # Laboratório 7 — testes de integração e migração de dados
 
+> Este relatório registra o estado durante a atividade. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão consolidada.
+
 Diagnóstico e execução realizados em 15/11/2026 sobre os cinco repositórios do
 workspace. Nenhuma migração destrutiva foi executada. A stack usada nos ensaios
 possui volumes Docker próprios e dados sintéticos.
@@ -51,7 +53,7 @@ remota histórica `origin/Lab6-atividade-1` (nome anterior incorreto) contém um
 Elasticsearch/PostgreSQL e um PDF. Ela não foi integrada porque duplicaria o
 Search Service SQLite independente e misturaria arquiteturas incompatíveis.
 
-![Branches e estados dos repositórios](assets/laboratorio-7/11-git-repositorios.png)
+![Branches e estados dos repositórios](/assets/evidence/laboratorio-7/11-git-repositorios.png)
 
 O detalhamento por repositório está em [EV-11](laboratorio-7-evidencias#ev-11--git-e-organização).
 
@@ -71,7 +73,7 @@ Autenticação da UI/API permanece no Django (sessão, Basic ou Token no ambient
 testado). OCR e Search usam Bearer token entre serviços. Search não pode ser
 exposto à SPA enquanto não aplicar permissões por objeto do Paperless.
 
-![Stack modernizada saudável](assets/laboratorio-7/01-ambiente-docker.png)
+![Stack modernizada saudável](/assets/evidence/laboratorio-7/01-ambiente-docker.png)
 
 *EV-01 — Paperless, PostgreSQL, Valkey, OCR e Search saudáveis; UI, API e Celery verificados.*
 
@@ -88,7 +90,7 @@ No OCR, `200`, `400`, `401`, `404` e `500` têm validação Pydantic de
 `404` e `422` são cobertos. `201` não foi forçado porque indexação é upsert e
 pode criar ou substituir uma projeção.
 
-![Respostas HTTP reais](assets/laboratorio-7/05-respostas-http-reais.png)
+![Respostas HTTP reais](/assets/evidence/laboratorio-7/05-respostas-http-reais.png)
 
 *EV-05 — códigos 200, 201, 204 sem corpo, 400, 401 e 404 observados no Paperless real.*
 
@@ -112,7 +114,7 @@ cada sucesso. Reexecuções são seguras: `document_id` é chave primária e usa
 `ON CONFLICT ... DO UPDATE`. O rollback lê IDs únicos do manifesto e chama
 `DELETE /api/v1/search/index/{document_id}`; nunca apaga o Paperless.
 
-![Backfill em dry-run](assets/laboratorio-7/07-backfill-dry-run.png)
+![Backfill em dry-run](/assets/evidence/laboratorio-7/07-backfill-dry-run.png)
 
 *EV-07 — execução segura com `read=0`, `indexed=0`, `failed=0`; não comprova migração de registros.*
 
@@ -171,7 +173,7 @@ cada sucesso. Reexecuções são seguras: `document_id` é chave primária e usa
 `OCR_ACL_ENABLED=false` e fallback contêm falhas de requisição, mas não revertem
 OCR já persistido. Excluir Search reverte backfill, mas não corrige dual-write.
 
-![Rollback controlado](assets/laboratorio-7/09-rollback.png)
+![Rollback controlado](/assets/evidence/laboratorio-7/09-rollback.png)
 
 *EV-09 — projeção sintética removida com 204/corpo vazio; repetição retornou 404.*
 
@@ -192,7 +194,7 @@ OCR já persistido. Excluir Search reverte backfill, mas não corrige dual-write
 | MIG-01 | Paperless → backfill | dry-run | zero escrita/falha | read=0, indexed=0, failed=0 | Passou | rede interna |
 | STACK-01 | Compose | UI, API, DB, broker, Celery e serviços | saudável | saudável após init | Passou | `make healthcheck` |
 
-![Suíte de integração da ACL](assets/laboratorio-7/02-testes-acl.png)
+![Suíte de integração da ACL](/assets/evidence/laboratorio-7/02-testes-acl.png)
 
 *EV-02 — vinte testes aprovados. Todas as onze evidências estão no [catálogo](laboratorio-7-evidencias).*
 

@@ -79,14 +79,14 @@ Use uma senha exclusiva para o laboratório. Como superusuários têm acesso tot
 
 Abra <http://localhost:8000>. Se `PAPERLESS_PORT` tiver sido alterada, use a porta correspondente. Entre com o superusuário criado na etapa anterior.
 
-![Tela de login do Paperless-ngx](screenshots/01-login.png)
+![Tela de login do Paperless-ngx](/assets/screenshots/laboratorio-3/01-login.png)
 
 *Figura 1 — Tela de autenticação observada no ambiente local.*
 
 Após a autenticação, o dashboard confirma que a aplicação está disponível e
 apresenta os documentos que o usuário tem permissão para visualizar.
 
-![Dashboard autenticado do Paperless-ngx](screenshots/02-dashboard.png)
+![Dashboard autenticado do Paperless-ngx](/assets/screenshots/laboratorio-3/02-dashboard.png)
 
 *Figura 2 — Dashboard da PoC com quatro documentos sintéticos.*
 

@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Container>
+!include style.iuml
+UpdateElementStyle("person", $bgColor="#17466F", $fontColor="#FFFFFF", $borderColor="#17466F")
+UpdateElementStyle("system", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container_db", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateElementStyle("boundary", $bgColor="#F5F9FC", $fontColor="#152C42", $borderColor="#88A2BA")
+AddElementTag("storage", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateRelStyle($textColor="#344E65", $lineColor="#546D86")
+title
+Paperless-ngx legado
+C4 · Nível 2 · Contêineres antes da extração
+end title
+Person(user, "Pessoa usuária", "Envia e pesquisa documentos")
+System_Boundary(legacy, "Paperless-ngx v3.2.1") {
+    Container(web, "Aplicação Web", "Angular / TypeScript", "Envio, busca e visualização")
+    Container(api, "API Paperless", "Django REST Framework", "Aplica IAM e aceita uploads")
+    ContainerQueue(broker, "Broker de tarefas", "Valkey", "Entrega tarefas de ingestão")
+    Container(worker, "Worker de documentos", "Celery / OCRmyPDF / Tesseract", "Extrai texto com o parser OCR local")
+    ContainerDb(index, "Índice de busca", "Tantivy · volume data", "Índice textual do legado", $tags="storage")
+    ContainerDb(db, "Banco do Paperless", "PostgreSQL", "Metadados, usuários e permissões", $tags="storage")
+    ContainerDb(media, "Arquivos do acervo", "Volume media", "Originais e PDFs processados", $tags="storage")
+}
+
+Rel_D(user, web, "Acessa a aplicação")
+Rel_R(web, api, "Chama a API", "REST")
+Rel_D(api, broker, "Enfileira ingestão", "Celery / Redis")
+Rel_R(broker, worker, "Entrega tarefas", "Celery / Redis")
+Rel_D(api, index, "Consulta")
+Rel_D(worker, index, "Atualiza o índice")
+Rel_D(worker, db, "Grava metadados")
+Rel_D(worker, media, "Grava arquivos")
+Lay_R(db, media)
+@enduml

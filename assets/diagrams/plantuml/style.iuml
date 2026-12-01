@@ -1,0 +1,9 @@
+' Paleta e tipografia da referência C4 do projeto.
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #152C42
+skinparam shadowing false
+skinparam roundcorner 20
+skinparam ArrowColor #546D86
+skinparam TitleFontColor #152C42
+skinparam TitleFontSize 23

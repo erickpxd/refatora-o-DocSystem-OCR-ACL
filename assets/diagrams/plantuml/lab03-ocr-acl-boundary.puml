@@ -1,0 +1,20 @@
+@startuml
+!include style.iuml
+skinparam ActivityBackgroundColor #8BBCE6
+skinparam ActivityBorderColor #32699B
+skinparam ActivityDiamondBackgroundColor #E2E9F0
+skinparam ActivityDiamondBorderColor #88A2BA
+skinparam ActivityStartColor #17466F
+skinparam ActivityEndColor #17466F
+
+title Laboratório 3 · Proposta de fronteira da ACL
+start
+:ConsumerPlugin aciona ParserRegistry;
+if (Flag ativa e OCR remoto permitido?) then (sim)
+    :Selecionar parser ACL externo;
+    :Chamar OCR por HTTP com contrato versionado;
+else (não)
+    :Selecionar RasterisedDocumentParser;
+endif
+stop
+@enduml

@@ -1,5 +1,7 @@
 # Laboratório 3 — Modernização incremental do OCR
 
+> Este relatório registra o estado durante a atividade. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão consolidada.
+
 Esta é a página principal do Laboratório 3. Ela reúne a análise do
 Paperless-ngx v3.2.1, a PoC da Anti-Corruption Layer e o planejamento da
 migração incremental do OCR.

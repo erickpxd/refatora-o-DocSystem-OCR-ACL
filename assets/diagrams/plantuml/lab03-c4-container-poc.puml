@@ -1,0 +1,29 @@
+@startuml
+!include style.iuml
+
+title Laboratório 3 · C4 · Contêineres da PoC de OCR
+!pragma layout smetana
+!include <C4/C4_Container>
+UpdateElementStyle("person", $bgColor="#17466F", $fontColor="#FFFFFF", $borderColor="#17466F")
+UpdateElementStyle("container", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+AddElementTag("storage", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateRelStyle($textColor="#344E65", $lineColor="#546D86")
+Person(user, "Pessoa usuária")
+System_Boundary(stack, "Paperless-ngx v3.2.1 · PoC") {
+    Container(web, "Web/API", "Django", "Upload, status e consulta")
+    ContainerQueue(broker, "Broker", "Valkey", "Fila Celery")
+    Container(worker, "Worker", "Celery", "ConsumerPlugin e ParserRegistry selecionam ACL ou OCR local")
+    Container(mock, "OCR Mock", "FastAPI", "Simula texto, páginas e PDF")
+    ContainerDb(db, "Banco", "PostgreSQL", "Metadados", $tags="storage")
+    ContainerDb(media, "Arquivos", "Volume media", "Originais e PDF processado", $tags="storage")
+    ContainerDb(index, "Índice local", "Tantivy", "Consulta de texto", $tags="storage")
+}
+Rel_D(user, web, "Envia e consulta", "HTTP + sessão")
+Rel_D(web, broker, "Publica consume_file")
+Rel_D(broker, worker, "Entrega tarefa")
+Rel_R(worker, mock, "ACL quando remota habilitada", "POST /v1/ocr · Bearer")
+Rel_D(worker, db, "Grava metadados")
+Rel_D(worker, media, "Persiste arquivos")
+Rel_D(worker, index, "Atualiza índice")
+Rel_D(web, index, "Consulta índice")
+@enduml

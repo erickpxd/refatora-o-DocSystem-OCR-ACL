@@ -1,16 +1,8 @@
 # Fluxo de autenticação
 
-```mermaid
-flowchart TD
-    A[Usuário] --> B[Login]
-    B --> C{Validação}
-    C -->|Válida| D[Autenticação]
-    C -->|Inválida| E[Acesso negado]
-    D --> F[Grupos e permissões]
-    F --> G{Recurso autorizado?}
-    G -->|Sim| H[Acesso ao recurso]
-    G -->|Não| E
-```
+![Fluxo de autenticação](/assets/diagrams/rendered/lab03-authentication-flow.png)
+
+[Fonte PlantUML](/assets/diagrams/plantuml/lab03-authentication-flow.puml) · [Mermaid original](/assets/diagrams/mermaid/lab03-authentication-flow.mmd)
 
 O fluxo separa autenticação de autorização e explicita os dois possíveis pontos de negação.
 

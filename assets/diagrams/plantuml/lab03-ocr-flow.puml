@@ -1,0 +1,20 @@
+@startuml
+!include style.iuml
+skinparam ActivityBackgroundColor #8BBCE6
+skinparam ActivityBorderColor #32699B
+skinparam ActivityDiamondBackgroundColor #E2E9F0
+skinparam ActivityDiamondBorderColor #88A2BA
+skinparam ActivityStartColor #17466F
+skinparam ActivityEndColor #17466F
+
+title Fluxo de OCR
+start
+:Receber documento;
+:Enfileirar e processar;
+:Executar OCR;
+:Extrair texto;
+:Persistir metadados;
+:Indexar;
+:Disponibilizar documento pesquisável;
+stop
+@enduml

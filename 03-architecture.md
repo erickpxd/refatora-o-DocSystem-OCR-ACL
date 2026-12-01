@@ -1,0 +1,17 @@
+# Arquitetura
+
+Compare a arquitetura original com a arquitetura alvo e explore os diagramas C4 e as sequências de integração.
+
+## Páginas da seção
+
+- [Arquitetura da modernização](/03-architecture/Architecture-Overview)
+- [Arquitetura AS-IS](/03-architecture/AS-IS-Architecture)
+- [Arquitetura TO-BE](/03-architecture/TO-BE-Architecture)
+- [C4 · Nível 1 · Contexto](/03-architecture/C4-Context)
+- [C4 · Nível 2 · Contêineres](/03-architecture/C4-Container)
+- [C4 · Nível 3 · Componentes](/03-architecture/C4-Component)
+- [Sequências de integração](/03-architecture/Sequence-Diagrams)
+- [Arquitetura de dados](/03-architecture/Data-Architecture)
+- [Tecnologias](/03-architecture/Technology-Stack)
+
+[Índice da wiki](/home)

@@ -49,7 +49,7 @@ Critérios de observação: idioma, legibilidade, rotação, páginas, acurácia
 
 Critérios de observação: busca por texto de OCR, título, tag, tipo e correspondente; acentos; combinações; ordenação; ausência de resultado; e isolamento entre perfis. Consulte o [diagrama de busca](diagrams/search-flow).
 
-![Busca pelo conteúdo produzido pelo OCR Mock](screenshots/04-search-result.png)
+![Busca pelo conteúdo produzido pelo OCR Mock](/assets/screenshots/laboratorio-3/04-search-result.png)
 
 *Figura — Busca real pelo marcador `OCR Mock deterministic result`. Os quatro
 resultados são documentos sintéticos da PoC.*

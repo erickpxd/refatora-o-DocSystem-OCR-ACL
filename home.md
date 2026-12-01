@@ -1,33 +1,28 @@
-# Paperless Migration Capstone — Wiki
+# Winx · Paperless Migration Capstone
 
-Documentação acadêmica do projeto de modernização incremental do OCR do
-Paperless-ngx v3.2.1. O código e os artefatos executáveis permanecem no
-[repositório principal](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx).
+O Capstone SD6 moderniza OCR e busca no Paperless-ngx. A wiki reúne arquitetura, migração, operação e resultados dos laboratórios.
 
-[[_TOC_]]
+[Executar localmente](/06-development/Getting-Started) · [Ver a arquitetura](/03-architecture/Architecture-Overview) · [Consultar evidências](/08-quality-assurance/Test-Evidence)
 
-## Laboratórios
+## Seções
 
-- [Índice de laboratórios](/docs)
-- [Laboratório 3 — Modernização do OCR](/docs/laboratorio-3)
+- [Visão geral](/01-overview)
+- [Sistema legado](/02-legacy-system)
+- [Arquitetura](/03-architecture)
+- [Microsserviços](/04-microservices)
+- [Migração](/05-migration)
+- [Desenvolvimento](/06-development)
+- [Infraestrutura](/07-infrastructure)
+- [Qualidade](/08-quality-assurance)
+- [Segurança](/09-security)
+- [Observabilidade](/10-observability)
+- [Operação](/11-operations)
+- [Decisões](/12-decisions)
+- [Gestão do projeto](/13-project-management)
+- [Inteligência artificial](/14-artificial-intelligence)
+- [Laboratórios](/15-laboratories)
+- [Resultados](/16-results)
 
-## Atividades do Laboratório 3
+---
 
-1. [Atividade 1 — Mapeamento de integrações e fronteiras](/docs/laboratorio-3/atividade-1)
-2. [Atividade 2 — PoC da Anti-Corruption Layer](/docs/laboratorio-3/atividade-2)
-3. [Atividade 3 — Migração segura e incremental](/docs/laboratorio-3/atividade-3)
-
-Os links prontos para entrega estão na página [Entregas do Laboratório
-3](/docs/laboratorio-3/entregas).
-
-Todo artefato específico de um laboratório deve ficar dentro de sua própria
-pasta. Novos trabalhos devem seguir o padrão `docs/laboratorio-N/` para não
-misturar atividades, evidências, diagramas ou screenshots.
-
-## Documentação global
-
-- [Diretrizes de uso de IA](/IA-Guidelines)
-- [Repositório de código](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx)
-
-As fases de OCR real, shadow mode e canário continuam planejadas e não devem ser
-interpretadas como implementadas.
+[Repositórios e referências](/_Footer)

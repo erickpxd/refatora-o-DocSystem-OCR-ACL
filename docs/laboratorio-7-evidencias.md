@@ -4,24 +4,24 @@ title: laboratorio-7-evidencias
 
 # Laboratório 7 — catálogo de evidências das atividades em grupo
 
-Evidências coletadas em 15/11/2026 após `git fetch --all --prune`. Cada PNG é
-uma captura feita pelo Chrome headless de um log real preservado nos
-[logs brutos](assets/laboratorio-7/logs/). A renderização
-remove somente códigos ANSI e metadados do gravador; não altera resultados.
+Evidências coletadas em 15/11/2026 após `git fetch --all --prune`. Cada PNG foi
+capturado pelo Chrome headless a partir do log bruto vinculado na respectiva
+evidência. A renderização remove códigos ANSI e metadados do gravador,
+preservando os resultados.
 
 | ID | Arquivo da captura | O que mostra | Requisito comprovado | Resultado |
 |---|---|---|---|---|
-| EV-01 | [01-ambiente-docker.png](assets/laboratorio-7/01-ambiente-docker.png) | Healthcheck e cinco contêineres saudáveis | Infraestrutura e serviços em execução | Passou |
-| EV-02 | [02-testes-acl.png](assets/laboratorio-7/02-testes-acl.png) | Suíte ACL/contratos/backfill | Backend moderno ↔ ACL | 20 passaram |
-| EV-03 | [03-testes-ocr.png](assets/laboratorio-7/03-testes-ocr.png) | Suíte Docker do OCR | Contratos HTTP e erros do OCR | 7 passaram |
-| EV-04 | [04-testes-search.png](assets/laboratorio-7/04-testes-search.png) | Suíte Docker do Search | Endpoints, persistência, 204/404 | 5 passaram |
-| EV-05 | [05-respostas-http-reais.png](assets/laboratorio-7/05-respostas-http-reais.png) | Requisições ao Paperless real | HTTP 200/201/204/400/401/404 | Passou |
-| EV-06 | [06-validacao-pydantic.png](assets/laboratorio-7/06-validacao-pydantic.png) | `model_validate` e nomes dos sete testes | Schema, tipos e envelopes de erro | Passou |
-| EV-07 | [07-backfill-dry-run.png](assets/laboratorio-7/07-backfill-dry-run.png) | Execução segura do backfill | Procedimento sem escrita autoritativa | 0/0/0 |
-| EV-08 | [08-idempotencia-manifesto.png](assets/laboratorio-7/08-idempotencia-manifesto.png) | Upsert, manifesto e três testes focados | Idempotência e rastreabilidade | 3 passaram |
-| EV-09 | [09-rollback.png](assets/laboratorio-7/09-rollback.png) | Criação e remoção de projeção sintética | Rollback 204 vazio e repetição 404 | Passou |
-| EV-10 | [10-validacao-compose.png](assets/laboratorio-7/10-validacao-compose.png) | `compose config --quiet` | Consistência da infraestrutura declarada | Passou |
-| EV-11 | [11-git-repositorios.png](assets/laboratorio-7/11-git-repositorios.png) | Fetch, branches, commits e estado local | Rastreabilidade da versão testada | Passou |
+| EV-01 | [01-ambiente-docker.png](/assets/evidence/laboratorio-7/01-ambiente-docker.png) | Healthcheck e cinco contêineres saudáveis | Infraestrutura e serviços em execução | Passou |
+| EV-02 | [02-testes-acl.png](/assets/evidence/laboratorio-7/02-testes-acl.png) | Suíte ACL/contratos/backfill | Backend moderno ↔ ACL | 20 passaram |
+| EV-03 | [03-testes-ocr.png](/assets/evidence/laboratorio-7/03-testes-ocr.png) | Suíte Docker do OCR | Contratos HTTP e erros do OCR | 7 passaram |
+| EV-04 | [04-testes-search.png](/assets/evidence/laboratorio-7/04-testes-search.png) | Suíte Docker do Search | Endpoints, persistência, 204/404 | 5 passaram |
+| EV-05 | [05-respostas-http-reais.png](/assets/evidence/laboratorio-7/05-respostas-http-reais.png) | Requisições ao Paperless real | HTTP 200/201/204/400/401/404 | Passou |
+| EV-06 | [06-validacao-pydantic.png](/assets/evidence/laboratorio-7/06-validacao-pydantic.png) | `model_validate` e nomes dos sete testes | Schema, tipos e envelopes de erro | Passou |
+| EV-07 | [07-backfill-dry-run.png](/assets/evidence/laboratorio-7/07-backfill-dry-run.png) | Execução segura do backfill | Procedimento sem escrita autoritativa | 0/0/0 |
+| EV-08 | [08-idempotencia-manifesto.png](/assets/evidence/laboratorio-7/08-idempotencia-manifesto.png) | Upsert, manifesto e três testes focados | Idempotência e rastreabilidade | 3 passaram |
+| EV-09 | [09-rollback.png](/assets/evidence/laboratorio-7/09-rollback.png) | Criação e remoção de projeção sintética | Rollback 204 vazio e repetição 404 | Passou |
+| EV-10 | [10-validacao-compose.png](/assets/evidence/laboratorio-7/10-validacao-compose.png) | `compose config --quiet` | Consistência da infraestrutura declarada | Passou |
+| EV-11 | [11-git-repositorios.png](/assets/evidence/laboratorio-7/11-git-repositorios.png) | Fetch, branches, commits e estado local | Rastreabilidade da versão testada | Passou |
 
 ## Detalhes por evidência
 
@@ -32,7 +32,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Obtido: cinco contêineres `healthy`, UI HTTP 200 e API não autenticada 401.
 - Rubrica: integração da infraestrutura e disponibilidade.
 - Limitação: demonstra saúde no instante da captura, não disponibilidade contínua.
-- Log: [01-ambiente-docker.log](assets/laboratorio-7/logs/01-ambiente-docker.log).
+- Log: [01-ambiente-docker.log](/assets/evidence/laboratorio-7/logs/01-ambiente-docker.log).
 
 ### EV-02 — Integração Backend ↔ ACL
 
@@ -43,7 +43,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Rubrica: comunicação Backend/ACL e tratamento de falhas.
 - Limitação: parte dos cenários usa transporte HTTP controlado; a saúde da stack
   real está separadamente em EV-01.
-- Log: [02-testes-acl.log](assets/laboratorio-7/logs/02-testes-acl.log).
+- Log: [02-testes-acl.log](/assets/evidence/laboratorio-7/logs/02-testes-acl.log).
 
 ### EV-03 — OCR Service
 
@@ -53,7 +53,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Rubrica: contrato HTTP do OCR e respostas negativas.
 - Limitação: o erro 500 é induzido no motor em ambiente de teste, não na stack
   persistente.
-- Log: [03-testes-ocr.log](assets/laboratorio-7/logs/03-testes-ocr.log).
+- Log: [03-testes-ocr.log](/assets/evidence/laboratorio-7/logs/03-testes-ocr.log).
 
 ### EV-04 — Search Service
 
@@ -62,7 +62,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Obtido: `5 passed`.
 - Rubrica: respostas HTTP do backend moderno e rollback de projeção.
 - Limitação: Search ainda não recebe tráfego da SPA nem aplica IAM por objeto.
-- Log: [04-testes-search.log](assets/laboratorio-7/logs/04-testes-search.log).
+- Log: [04-testes-search.log](/assets/evidence/laboratorio-7/logs/04-testes-search.log).
 
 ### EV-05 — HTTP real
 
@@ -72,7 +72,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Rubrica: Frontend ↔ Backend e contratos positivos/negativos.
 - Limitação: usa superusuário técnico efêmero e recurso tag; ambos são apagados
   pelo `trap` ao terminar.
-- Log: [05-respostas-http-reais.log](assets/laboratorio-7/logs/05-respostas-http-reais.log).
+- Log: [05-respostas-http-reais.log](/assets/evidence/laboratorio-7/logs/05-respostas-http-reais.log).
 
 ### EV-06 — Schemas Pydantic
 
@@ -83,7 +83,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
   incluindo `typed_400` e `typed_500`.
 - Rubrica: validação automática de payload, campos e tipos.
 - Limitação: a resposta 404 é o envelope padrão do FastAPI, não `ErrorEnvelope`.
-- Log: [06-validacao-pydantic.log](assets/laboratorio-7/logs/06-validacao-pydantic.log).
+- Log: [06-validacao-pydantic.log](/assets/evidence/laboratorio-7/logs/06-validacao-pydantic.log).
 
 ### EV-07 — Backfill dry-run
 
@@ -93,7 +93,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Rubrica: mecanismo seguro de backfill.
 - Limitação: comprova a execução do procedimento, mas **não comprova migração
   efetiva**, pois o acervo isolado estava vazio.
-- Log: [07-backfill-dry-run.log](assets/laboratorio-7/logs/07-backfill-dry-run.log).
+- Log: [07-backfill-dry-run.log](/assets/evidence/laboratorio-7/logs/07-backfill-dry-run.log).
 
 ### EV-08 — Idempotência e manifesto
 
@@ -105,7 +105,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
   aparecem na evidência.
 - Rubrica: idempotência, prevenção de duplicidade e rastreabilidade.
 - Limitação: teste usa cliente controlado; o DELETE real é comprovado em EV-09.
-- Log: [08-idempotencia-manifesto.log](assets/laboratorio-7/logs/08-idempotencia-manifesto.log).
+- Log: [08-idempotencia-manifesto.log](/assets/evidence/laboratorio-7/logs/08-idempotencia-manifesto.log).
 
 ### EV-09 — Rollback controlado
 
@@ -115,7 +115,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Obtido: `200`, `204 body_bytes=0` e `404 document_not_found`.
 - Rubrica: reversão, repetição e controle do escopo.
 - Limitação: reverte projeção SQLite; não é restauração de PostgreSQL/mídia.
-- Log: [09-rollback.log](assets/laboratorio-7/logs/09-rollback.log).
+- Log: [09-rollback.log](/assets/evidence/laboratorio-7/logs/09-rollback.log).
 
 ### EV-10 — Docker Compose
 
@@ -125,7 +125,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Obtido: `OK: configuração Compose válida, sem erros`.
 - Rubrica: reprodutibilidade da infraestrutura.
 - Limitação: valida sintaxe/interpolação; EV-01 comprova execução.
-- Log: [10-validacao-compose.log](assets/laboratorio-7/logs/10-validacao-compose.log).
+- Log: [10-validacao-compose.log](/assets/evidence/laboratorio-7/logs/10-validacao-compose.log).
 
 ### EV-11 — Git e organização
 
@@ -136,7 +136,7 @@ remove somente códigos ANSI e metadados do gravador; não altera resultados.
 - Rubrica: rastreabilidade e organização da entrega.
 - Limitação: não houve commit nem push; a imagem registra corretamente arquivos
   modificados e não rastreados.
-- Log: [11-git-repositorios.log](assets/laboratorio-7/logs/11-git-repositorios.log).
+- Log: [11-git-repositorios.log](/assets/evidence/laboratorio-7/logs/11-git-repositorios.log).
 
 ## Referências Git selecionadas
 

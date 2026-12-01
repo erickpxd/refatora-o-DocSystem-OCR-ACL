@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Container>
+!include style.iuml
+UpdateElementStyle("person", $bgColor="#17466F", $fontColor="#FFFFFF", $borderColor="#17466F")
+UpdateElementStyle("system", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container_db", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateElementStyle("boundary", $bgColor="#F5F9FC", $fontColor="#152C42", $borderColor="#88A2BA")
+AddElementTag("storage", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateRelStyle($textColor="#344E65", $lineColor="#546D86")
+title
+Paperless-ngx modernizado
+C4 · Nível 2 · Contêineres e relações
+end title
+Person(user, "Pessoa usuária")
+System_Boundary(stack, "Paperless-ngx modernizado · Docker Compose") {
+    Boundary(legacy, "Paperless-ngx 3.2.1", "SPA no navegador · API e worker no webserver") {
+        Container(web, "Aplicação Web", "SPA · Angular / TypeScript", "Envia, pesquisa e visualiza documentos")
+        Container(api, "API Paperless", "Django REST Framework", "Autentica, aplica permissões e consulta a ACL de busca")
+        Container(worker, "Worker de documentos", "Celery · ACL de OCR", "Processa ingestão e pode recorrer ao OCR local")
+    }
+    ContainerQueue(broker, "Broker de tarefas", "Valkey · broker:6379", "Mantém a fila de ingestão")
+    ContainerDb(media, "Arquivos do acervo", "Volume Docker · media", "Originais e PDFs arquivados", $tags="storage")
+    ContainerDb(db, "Banco do Paperless", "PostgreSQL · db:5432", "Metadados, usuários e permissões", $tags="storage")
+    Container(backfill, "Backfill do índice", "Python · perfil tools", "Copia projeções do acervo sob demanda")
+    Container(search, "Search Service", "FastAPI · search-service:8002", "Indexa e pesquisa com SQLite FTS5 no volume searchdata")
+    Container(ocr, "OCR Service", "FastAPI / Tesseract · ocr-service:8001", "Extrai texto e gera PDF pesquisável")
+}
+
+Rel_D(user, web, "Acessa o Paperless", "HTTP · porta 8000")
+Rel_R(web, api, "Chama a API", "REST / HTTP")
+Rel_D(api, broker, "Enfileira ingestão", "Celery / Redis")
+Rel_R(broker, worker, "Entrega tarefas", "Celery / Redis")
+Rel_R(worker, ocr, "Solicita OCR remoto", "POST /api/v1/ocr/process · Bearer")
+Rel_R(api, search, "Consulta simples com a flag ativa", "GET /api/v1/search/query · Bearer")
+Rel_L(backfill, api, "Lê o acervo", "GET /api/documents/")
+Rel_D(backfill, search, "Envia projeções", "POST /api/v1/search/index · Bearer")
+Rel_D(worker, media, "Grava arquivos")
+Rel_D(worker, db, "Grava metadados")
+Lay_R(media, db)
+@enduml

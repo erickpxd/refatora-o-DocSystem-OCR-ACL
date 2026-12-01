@@ -1,0 +1,42 @@
+@startuml
+!include style.iuml
+skinparam ParticipantBackgroundColor #8BBCE6
+skinparam ParticipantBorderColor #32699B
+skinparam ParticipantFontColor #152C42
+skinparam ActorBackgroundColor #17466F
+skinparam ActorBorderColor #17466F
+skinparam LifeLineBorderColor #88A2BA
+skinparam SequenceGroupBorderColor #88A2BA
+skinparam SequenceGroupBackgroundColor #F5F9FC
+
+title Laboratório 5 · Atualização no cenário moderno
+actor "Pessoa usuária" as user
+participant "API Paperless" as api
+queue "Broker Valkey" as broker
+participant "Worker Celery" as worker
+participant "ACL de OCR" as acl
+participant "OCR Service" as ocr
+participant "Parser OCR local" as legacy
+database "PostgreSQL e mídia" as store
+participant "Search Service" as search
+
+user -> api : Envia arquivo por upload ou consumo monitorado
+api -> broker : Publica tarefa de ingestão
+api --> user : Retorna identificador da tarefa
+broker -> worker : Entrega a tarefa
+worker -> acl : Delega processamento pelo registry
+acl -> ocr : POST /api/v1/ocr/process · contrato 1.0
+alt processamento remoto bem-sucedido
+    ocr --> acl : Texto e PDF processado
+else falha elegível
+    acl -> legacy : Aciona fallback local
+    legacy --> acl : Texto e arquivo
+end
+acl --> worker : Resultado traduzido
+worker -> store : Persiste metadados e mídia
+acl -> search : Solicita indexação no cenário proposto
+search --> acl : Confirma indexação
+worker -> broker : Atualiza estado da tarefa
+user -> api : Consulta status
+api --> user : Documento pronto para consulta
+@enduml
