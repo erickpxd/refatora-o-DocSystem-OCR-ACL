@@ -1,8 +1,8 @@
 ---
-title: "02 · Arquitetura"
+title: "02 - Arquitetura"
 ---
 
-# 02 · Arquitetura
+# 02 - Arquitetura
 
 Compare a arquitetura original com a arquitetura alvo e explore os diagramas C4 e as sequências de integração.
 

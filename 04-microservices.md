@@ -1,8 +1,8 @@
 ---
-title: "03 · Microsserviços"
+title: "03 - Microsserviços"
 ---
 
-# 03 · Microsserviços
+# 03 - Microsserviços
 
 Consulte a documentação do OCR e do Search e veja como os dois serviços se integram ao Paperless.
 

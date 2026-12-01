@@ -1,8 +1,8 @@
 ---
-title: "05 · Desenvolvimento"
+title: "05 - Desenvolvimento"
 ---
 
-# 05 · Desenvolvimento
+# 05 - Desenvolvimento
 
 Prepare o ambiente local e consulte a estrutura dos repositórios, o fluxo Git e as práticas de contribuição.
 

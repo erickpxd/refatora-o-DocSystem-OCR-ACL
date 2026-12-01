@@ -1,8 +1,8 @@
 ---
-title: "04 · Migração"
+title: "04 - Migração"
 ---
 
-# 04 · Migração
+# 04 - Migração
 
 Acompanhe as etapas de extração, o preenchimento do índice de busca e os critérios para validação e rollback.
 
