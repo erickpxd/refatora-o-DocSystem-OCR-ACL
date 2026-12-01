@@ -8,4 +8,4 @@
 | Consulta | View de documentos, motor Tantivy, ORM e permissões | ACL de busca decide quais consultas enviar ao serviço |
 | Persistência | PostgreSQL e volume `media` | Paperless mantém autoridade sobre o acervo |
 
-[Inventário de integrações](/docs/laboratorio-3/atividade-1/inventario-integracoes)
+[Inventário de integrações](/15-laboratories/Laboratory-03/atividade-1/inventario-integracoes)

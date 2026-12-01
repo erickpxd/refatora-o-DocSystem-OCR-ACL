@@ -11,5 +11,6 @@ Encontre as suítes de testes por nível, os benchmarks e as evidências de exec
 - [Testes ponta a ponta](/08-quality-assurance/End-to-End-Tests)
 - [Testes de performance](/08-quality-assurance/Performance-Tests)
 - [Evidências de teste](/08-quality-assurance/Test-Evidence)
+- [Índice de benchmarks](/08-quality-assurance/Benchmark-Index)
 
 [Índice da wiki](/home)

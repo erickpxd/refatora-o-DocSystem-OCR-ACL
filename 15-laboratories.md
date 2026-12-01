@@ -10,6 +10,7 @@ Encontre as páginas das atividades e o catálogo que reúne os relatórios hist
 - [Laboratório 4 · Aplicação dos 12 fatores](/15-laboratories/Laboratory-04)
 - [Laboratório 5 · Integração entre legado e moderno](/15-laboratories/Laboratory-05)
 - [Laboratório 6](/15-laboratories/Laboratory-06)
-- [Catálogo completo de laboratórios](/docs)
+- [Laboratório 7 · Integração e migração de dados](/15-laboratories/Laboratory-07)
+- [Catálogo completo de laboratórios](/15-laboratories/Catalogo)
 
 [Índice da wiki](/home)

@@ -25,4 +25,4 @@ O Capstone SD6 moderniza OCR e busca no Paperless-ngx. A wiki reúne arquitetura
 
 ---
 
-[Repositórios e referências](/_Footer)
+[Repositórios e referências](/06-development/Repository-Structure)

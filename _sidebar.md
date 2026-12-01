@@ -17,7 +17,3 @@
 - [Inteligência artificial](/14-artificial-intelligence)
 - [Laboratórios](/15-laboratories)
 - [Resultados](/16-results)
-
----
-
-- [Repositórios e referências](/_Footer)

@@ -19,10 +19,10 @@ Fig.
 
 | Entrega | Documento |
 |---|---|
-| Diagnóstico e inventário de integrações | [Inventário técnico](/docs/laboratorio-3/atividade-1/inventario-integracoes) |
-| Plano inicial Strangler Fig | [Seção 13 do inventário](/docs/laboratorio-3/atividade-1/inventario-integracoes#13-plano-inicial-strangler-fig) |
-| Diagrama de sequência do OCR | [Sequência atual](/docs/laboratorio-3/diagrams/ocr-sequence-current) |
-| Tabela de limites e dependências | [Seção 9 do inventário](/docs/laboratorio-3/atividade-1/inventario-integracoes#9-fronteiras-e-dependencias) |
+| Diagnóstico e inventário de integrações | [Inventário técnico](/15-laboratories/Laboratory-03/atividade-1/inventario-integracoes) |
+| Plano inicial Strangler Fig | [Seção 13 do inventário](/15-laboratories/Laboratory-03/atividade-1/inventario-integracoes#13-plano-inicial-strangler-fig) |
+| Diagrama de sequência do OCR | [Sequência atual](/15-laboratories/Laboratory-03/diagrams/ocr-sequence-current) |
+| Tabela de limites e dependências | [Seção 9 do inventário](/15-laboratories/Laboratory-03/atividade-1/inventario-integracoes#9-fronteiras-e-dependencias) |
 
 ## Resultado
 

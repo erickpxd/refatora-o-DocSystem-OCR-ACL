@@ -10,4 +10,4 @@ A extração ocorre atrás das entradas existentes. O primeiro corte substitui o
 
 As duas chaves das ACLs são globais. O runbook define sombra como comparação com flag desligada e canário como janela curta de roteamento, limitada pela política de consultas elegíveis.
 
-[Roadmap histórico do OCR](/docs/laboratorio-3/atividade-3/roadmap-migracao) · [Runbook atual](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/docs/migration-runbook.md)
+[Roadmap histórico do OCR](/15-laboratories/Laboratory-03/atividade-3/roadmap-migracao) · [Runbook atual](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/docs/migration-runbook.md)

@@ -10,5 +10,6 @@ Prepare o ambiente local e consulte a estrutura dos repositórios, o fluxo Git e
 - [Fluxo Git](/06-development/Git-Workflow)
 - [Padrões de código](/06-development/Coding-Standards)
 - [Guia de contribuição](/06-development/Contribution-Guide)
+- [Limites entre repositórios](/06-development/Repository-Boundaries)
 
 [Índice da wiki](/home)

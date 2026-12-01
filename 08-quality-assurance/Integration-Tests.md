@@ -4,4 +4,4 @@ Execute `make poc-test` para validar o parser e o Mock pelo fluxo da PoC. Na sta
 
 Preserve como evidência o cenário, configuração de flags, versão, código de saída e log sanitizado.
 
-[Laboratório 7](/docs/laboratorio-7) · [Matriz de busca](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/poc/tests/test_search_acl_matrix.py)
+[Laboratório 7](/15-laboratories/Laboratory-07) · [Matriz de busca](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/poc/tests/test_search_acl_matrix.py)

@@ -7,7 +7,7 @@ Auditoria feita sobre `develop` após sincronização com `origin/develop`.
 | Análise do legado | Concluído | Wiki `legacy-analysis`, fluxos e stack Compose |
 | Execução em Docker Compose | Concluído | `docker/docker-compose.yml` e scripts operacionais |
 | Monólito vs. microsserviços | Concluído | Documentação do laboratório 4 e C4 deste diretório |
-| 12 Factor App | Concluído | `winx.wiki/docs/laboratorio-4.md` |
+| 12 Factor App | Concluído | [Relatório do Laboratório 4](/15-laboratories/Laboratory-04/Relatorio) |
 | PoC do ACL organizada | Concluído | Pacote isolado em `poc/acl`, contrato e testes em `poc/tests` |
 | REST vs. mensageria | Concluído | Decisão em `README.md` neste diretório |
 | Orquestração vs. coreografia | Concluído | Decisão em `README.md` neste diretório |

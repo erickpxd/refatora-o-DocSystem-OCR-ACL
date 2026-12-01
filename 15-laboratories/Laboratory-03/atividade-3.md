@@ -9,12 +9,12 @@ real nem migração de produção.
 
 | Entrega | Documento |
 |---|---|
-| Interfaces e contratos | [Contratos de integração](/docs/laboratorio-3/atividade-3/interfaces-contratos) |
-| Roadmap geral | [Roadmap de migração](/docs/laboratorio-3/atividade-3/roadmap-migracao) |
-| Validação e reversão | [Plano de validação e rollback](/docs/laboratorio-3/atividade-3/plano-validacao-rollback) |
-| Sequência planejada | [Diagrama de migração](/docs/laboratorio-3/diagrams/ocr-migration-sequence-planned) |
+| Interfaces e contratos | [Contratos de integração](/15-laboratories/Laboratory-03/atividade-3/interfaces-contratos) |
+| Roadmap geral | [Roadmap de migração](/15-laboratories/Laboratory-03/atividade-3/roadmap-migracao) |
+| Validação e reversão | [Plano de validação e rollback](/15-laboratories/Laboratory-03/atividade-3/plano-validacao-rollback) |
+| Sequência planejada | [Diagrama de migração](/15-laboratories/Laboratory-03/diagrams/ocr-migration-sequence-planned) |
 | OpenAPI implementada | [Especificação no repositório](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/main/poc/contract/openapi.yaml) |
-| Auditoria do contrato | [Evidência da auditoria](/docs/laboratorio-3/evidence/contract-audit-2026-10-18) |
+| Auditoria do contrato | [Evidência da auditoria](/15-laboratories/Laboratory-03/evidence/contract-audit-2026-10-18) |
 
 ## Estado
 

@@ -16,14 +16,14 @@ controlada por feature flag e pelas regras reais do registry.
 
 | Entrega | Documento ou código |
 |---|---|
-| Arquitetura da ACL | [Descrição da arquitetura](/docs/laboratorio-3/atividade-2/arquitetura-acl) |
-| Diagrama C4 Nível 2 | [C4 da PoC](/docs/laboratorio-3/diagrams/c4-container-poc) |
-| Contrato HTTP versionado | [Contrato ACL ↔ OCR Mock](/docs/laboratorio-3/atividade-2/contrato-http) |
+| Arquitetura da ACL | [Descrição da arquitetura](/15-laboratories/Laboratory-03/atividade-2/arquitetura-acl) |
+| Diagrama C4 Nível 2 | [C4 da PoC](/15-laboratories/Laboratory-03/diagrams/c4-container-poc) |
+| Contrato HTTP versionado | [Contrato ACL ↔ OCR Mock](/15-laboratories/Laboratory-03/atividade-2/contrato-http) |
 | Código-fonte da PoC | [Diretório `poc/`](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/tree/main/poc) |
-| Decisões, limitações e riscos | [Decisões técnicas](/docs/laboratorio-3/atividade-2/decisoes-tecnicas) |
-| Testes e integração | [Resultados da PoC](/docs/laboratorio-3/atividade-2/resultados-poc) |
-| Evidência reproduzível | [Execução integrada](/docs/laboratorio-3/evidence/integration-run-2026-10-18) |
-| Capturas de tela | [Catálogo de capturas](/docs/laboratorio-3/screenshots/README) |
+| Decisões, limitações e riscos | [Decisões técnicas](/15-laboratories/Laboratory-03/atividade-2/decisoes-tecnicas) |
+| Testes e integração | [Resultados da PoC](/15-laboratories/Laboratory-03/atividade-2/resultados-poc) |
+| Evidência reproduzível | [Execução integrada](/15-laboratories/Laboratory-03/evidence/integration-run-2026-10-18) |
+| Capturas de tela | [Catálogo de capturas](/15-laboratories/Laboratory-03/screenshots/README) |
 
 ## Resultado
 

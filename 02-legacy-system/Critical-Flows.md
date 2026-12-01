@@ -5,4 +5,4 @@
 3. **OCR e persistência:** o worker seleciona um parser, extrai texto e persiste o registro e os arquivos.
 4. **Indexação e consulta:** o legado atualiza o Tantivy e entrega resultados conforme permissões e paginação.
 
-[Fluxos do Laboratório 3](/docs/laboratorio-3/flows) · [Sequências da integração atual](/03-architecture/Sequence-Diagrams)
+[Fluxos do Laboratório 3](/15-laboratories/Laboratory-03/flows) · [Sequências da integração atual](/03-architecture/Sequence-Diagrams)

@@ -11,5 +11,5 @@ A ACL roda dentro do Paperless. O OCR e o Search não dependem do código intern
 
 - [Situação inicial](/03-architecture/AS-IS-Architecture) e [arquitetura alvo](/03-architecture/TO-BE-Architecture).
 - [C4 Contexto](/03-architecture/C4-Context), [Contêineres](/03-architecture/C4-Container), [Componentes](/03-architecture/C4-Component) e [Sequências](/03-architecture/Sequence-Diagrams).
-- [Checklist histórico de sprint](/docs/architecture/sprint-checklist) · [Limites dos repositórios](/docs/architecture/repositories)
-- [Fontes e instruções de renderização](/assets/diagrams/README)
+- [Checklist histórico de sprint](/03-architecture/Sprint-Checklist) · [Limites dos repositórios](/06-development/Repository-Boundaries)
+- [Fontes e instruções de renderização](/03-architecture/Diagram-Sources)

@@ -13,5 +13,7 @@ Compare a arquitetura original com a arquitetura alvo e explore os diagramas C4 
 - [Sequências de integração](/03-architecture/Sequence-Diagrams)
 - [Arquitetura de dados](/03-architecture/Data-Architecture)
 - [Tecnologias](/03-architecture/Technology-Stack)
+- [Checklist histórico da sprint](/03-architecture/Sprint-Checklist)
+- [Fontes e renderização de diagramas](/03-architecture/Diagram-Sources)
 
 [Índice da wiki](/home)

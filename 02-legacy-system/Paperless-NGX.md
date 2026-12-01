@@ -4,4 +4,4 @@ O Paperless-ngx é um gerenciador de documentos digitais. Aceita uploads e consu
 
 A SPA Angular chama a API Django REST Framework. A API entrega ingestão ao Celery via Valkey. O pipeline grava metadados e texto no PostgreSQL, arquivos no volume de mídia e atualiza o índice Tantivy.
 
-[Diagnóstico funcional do Laboratório 3](/docs/laboratorio-3/legacy-analysis)
+[Diagnóstico funcional do Laboratório 3](/15-laboratories/Laboratory-03/legacy-analysis)

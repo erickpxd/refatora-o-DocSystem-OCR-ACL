@@ -9,4 +9,4 @@
 
 O overlay modernizado usa os clones irmãos como contextos de build. Os links de arquivos nesta wiki usam as revisões consultadas dos respectivos repositórios.
 
-[Limites entre repositórios](/docs/architecture/repositories)
+[Limites entre repositórios](/06-development/Repository-Boundaries) · [Diretrizes de IA](/14-artificial-intelligence/Responsible-AI-Guidelines)

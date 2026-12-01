@@ -4,4 +4,4 @@ O Capstone SD6 da equipe Winx moderniza incrementalmente OCR e busca no Paperles
 
 O OCR remoto está integrado por uma ACL. A ACL de busca encaminha consultas simples quando habilitada, e o índice moderno pode ser populado com backfill. O legado continua sendo a referência operacional durante a transição.
 
-[Arquitetura](/03-architecture/Architecture-Overview) · [Resultados](/16-results/Project-Results) · [Catálogo de laboratórios](/docs)
+[Arquitetura](/03-architecture/Architecture-Overview) · [Resultados](/16-results/Project-Results) · [Catálogo de laboratórios](/15-laboratories/Catalogo)

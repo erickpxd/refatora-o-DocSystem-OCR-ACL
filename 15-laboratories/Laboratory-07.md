@@ -26,7 +26,7 @@ possui volumes Docker próprios e dados sintéticos.
 - definir riscos, janela, runbook, critérios de interrupção e reversão segura;
 - registrar resultados reproduzíveis sem executar migração autoritativa.
 
-O [catálogo de evidências](laboratorio-7-evidencias) liga cada requisito ao PNG,
+O [catálogo de evidências](Laboratory-07/Evidencias) liga cada requisito ao PNG,
 comando, log bruto, resultado e limitação correspondentes.
 
 ## Diagnóstico do estado atual
@@ -55,7 +55,7 @@ Search Service SQLite independente e misturaria arquiteturas incompatíveis.
 
 ![Branches e estados dos repositórios](/assets/evidence/laboratorio-7/11-git-repositorios.png)
 
-O detalhamento por repositório está em [EV-11](laboratorio-7-evidencias#ev-11--git-e-organização).
+O detalhamento por repositório está em [EV-11](Laboratory-07/Evidencias#ev-11--git-e-organização).
 
 ## Arquitetura e fontes de verdade
 
@@ -196,7 +196,7 @@ OCR já persistido. Excluir Search reverte backfill, mas não corrige dual-write
 
 ![Suíte de integração da ACL](/assets/evidence/laboratorio-7/02-testes-acl.png)
 
-*EV-02 — vinte testes aprovados. Todas as onze evidências estão no [catálogo](laboratorio-7-evidencias).*
+*EV-02 — vinte testes aprovados. Todas as onze evidências estão no [catálogo](Laboratory-07/Evidencias).*
 
 O primeiro healthcheck foi disparado durante migrations e falhou nas quatro
 verificações dependentes do webserver. Após `init-complete` em 24 s, passou por

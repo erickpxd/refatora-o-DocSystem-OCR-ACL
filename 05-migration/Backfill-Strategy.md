@@ -8,4 +8,4 @@ Na raiz do capstone, configure `PAPERLESS_API_TOKEN` de leitura e as credenciais
 
 A chave `document_id` evita duplicação. Uma repetição atualiza a projeção. Para remover projeções do lote, use o manifesto da execução correspondente.
 
-[Script do backfill](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/scripts/search_backfill.py) · [Evidências do Laboratório 7](/docs/laboratorio-7-evidencias)
+[Script do backfill](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/f250e083092bacbf150166f971945f25bcc2b339/scripts/search_backfill.py) · [Evidências do Laboratório 7](/15-laboratories/Laboratory-07/Evidencias)
