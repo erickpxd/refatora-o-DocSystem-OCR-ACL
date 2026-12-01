@@ -1,5 +1,5 @@
 ---
-title: "01 - Sistema legado"
+title: Sistema legado
 ---
 
 # 01 - Sistema legado
