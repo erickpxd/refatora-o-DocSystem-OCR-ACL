@@ -52,3 +52,9 @@ docs/laboratorio-3/legacy-analysis: 15-laboratories/Laboratory-03/legacy-analysi
 docs/laboratorio-3/poc/README: 15-laboratories/Laboratory-03/poc/README
 docs/laboratorio-3/screenshots/README: 15-laboratories/Laboratory-03/screenshots/README
 docs/laboratorio-3/setup: 15-laboratories/Laboratory-03/setup
+01-overview: home
+01-overview/Project-Overview: home
+01-overview/Glossary: home/Glossary
+01-overview/Objectives: home/Objectives
+01-overview/Scope: home/Scope
+01-overview/Stakeholders: home/Stakeholders

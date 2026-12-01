@@ -1,8 +1,12 @@
-# Laboratórios
+---
+title: "14 · Laboratórios"
+---
+
+# 14 · Laboratórios
 
 Encontre as páginas das atividades e o catálogo que reúne os relatórios históricos e suas evidências.
 
-## Páginas da seção
+## Atividades
 
 - [Laboratório 1](/15-laboratories/Laboratory-01)
 - [Laboratório 2](/15-laboratories/Laboratory-02)
@@ -11,6 +15,11 @@ Encontre as páginas das atividades e o catálogo que reúne os relatórios hist
 - [Laboratório 5 · Integração entre legado e moderno](/15-laboratories/Laboratory-05)
 - [Laboratório 6](/15-laboratories/Laboratory-06)
 - [Laboratório 7 · Integração e migração de dados](/15-laboratories/Laboratory-07)
+
+## Relatórios e evidências
+
 - [Catálogo completo de laboratórios](/15-laboratories/Catalogo)
+
+---
 
 [Índice da wiki](/home)

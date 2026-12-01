@@ -6,4 +6,4 @@
 - Demonstrar integração, observabilidade e reversão com testes, contratos e evidências rastreáveis.
 - Registrar o uso de IA e revisar as contribuições geradas segundo as diretrizes da equipe.
 
-[Escopo](/01-overview/Scope) · [Critérios de conclusão](/13-project-management/Definition-of-Done)
+[Escopo](/home/Scope) · [Critérios de conclusão](/13-project-management/Definition-of-Done)
