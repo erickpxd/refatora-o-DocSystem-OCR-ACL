@@ -29,7 +29,26 @@ workflow:
 default:
   image: python:3.12-slim-bookworm
   interruptible: true
+  retry:
+    max: 1
+    when: runner_system_failure
+
+.job-timeout:
   timeout: 15 minutes
+
+.docker-build:
+  extends: .job-timeout
+  image: docker:27.5.1-cli
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
@@ -39,6 +58,7 @@ variables:
 # pip's download cache is content-addressed, so one static key shared by every
 # job is safe.
 .pip-cache:
+  extends: .job-timeout
   cache:
     key: pip-python-3.12
     paths:
@@ -63,6 +83,7 @@ mypy:
     - mypy
 
 hadolint:
+  extends: .job-timeout
   stage: build
   image:
     name: hadolint/hadolint:v2.12.0-debian
@@ -72,24 +93,22 @@ hadolint:
 
 # The standalone Compose file and its debug override must stay valid (docs/standalone.md).
 compose-config:
+  extends: .job-timeout
   stage: build
-  image: docker:27.5.1
+  image: docker:27.5.1-cli
   before_script:
     - apk add --no-cache make
   script:
     - make compose-check
 
 build-image:
+  extends: .docker-build
   stage: build
   # `make test` prints "Total coverage: NN.NN%" (pytest-cov); GitLab shows it on the job and
   # the merge request. The gate itself is `fail_under` in pyproject.toml.
   coverage: '/Total coverage: \d+\.\d+%/'
-  image: docker:27.5.1
-  services:
-    - docker:27.5.1-dind
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
   before_script:
+    - docker info --format '{{.ServerVersion}}'
     - apk add --no-cache make bash python3
   script:
     # Production image, built exactly like `make build`.
@@ -110,6 +129,7 @@ build-image:
 # client is the snapshot in e2e/vendor (refresh: scripts/e2e-sync.sh). It runs as a plain
 # process, so it needs Tesseract and Poppler but no Docker daemon and no other repository.
 e2e:
+  extends: .job-timeout
   stage: e2e
   before_script:
     - apt-get update -qq
@@ -126,14 +146,12 @@ e2e:
 # LOAD_PROFILE to `full` for the long profile) and can be started by hand on any pipeline.
 # The report (p50/p95, error rate, CPU, memory) is the job artifact.
 load:
+  extends: .docker-build
   stage: e2e
-  image: docker:27.5.1
-  services:
-    - docker:27.5.1-dind
   variables:
-    DOCKER_TLS_CERTDIR: "/certs"
     LOAD_PROFILE: "all"
   before_script:
+    - docker info --format '{{.ServerVersion}}'
     - apk add --no-cache make bash python3 coreutils
   script:
     - make load PROFILE="$LOAD_PROFILE"
