@@ -1,8 +1,7 @@
 ---
-title: "00 - Home e visão geral"
+title: 00 - Home e visão geral
 ---
-
-# 00 - Home e visão geral
+# Home e visão geral
 
 **Winx · Paperless Migration Capstone · SD6**
 
@@ -15,7 +14,7 @@ O worker aciona o OCR remoto por uma ACL. Na busca, outra ACL encaminha consulta
 ## Acesso rápido
 
 | Executar o projeto | Entender a arquitetura | Consultar evidências |
-| --- | --- | --- |
+|--------------------|------------------------|----------------------|
 | [Primeiros passos](/06-development/Getting-Started) | [C4 de contêineres](/03-architecture/C4-Container) | [Catálogo dos laboratórios](/15-laboratories/Catalogo) |
 
 ## Sumário da wiki
