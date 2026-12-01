@@ -1,4 +1,6 @@
-# OCR Service
+---
+title: "OCR Service"
+---
 
 Extração de texto e geração de PDF pesquisável no serviço de OCR.
 

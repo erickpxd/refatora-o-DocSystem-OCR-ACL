@@ -1,4 +1,6 @@
-# Strangler Fig
+---
+title: "Strangler Fig"
+---
 
 A extração ocorre atrás das entradas existentes. O primeiro corte substitui o parser de OCR via entry point. O segundo corte encaminha as consultas elegíveis via ACL de busca. A API pública e os caminhos legados suportam transição e fallback.
 

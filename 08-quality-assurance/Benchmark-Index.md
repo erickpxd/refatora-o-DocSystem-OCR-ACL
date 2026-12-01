@@ -1,4 +1,6 @@
-# Índice de benchmarks
+---
+title: "Índice de benchmarks"
+---
 
 As medições versionadas incluem corpus, condições da execução e metodologia. Consulte os relatórios de origem para comparar resultados.
 

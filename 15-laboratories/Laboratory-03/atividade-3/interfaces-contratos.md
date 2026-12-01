@@ -1,4 +1,6 @@
-# Interfaces e contratos da migração de OCR
+---
+title: "Interfaces e contratos da migração de OCR"
+---
 
 **Versão-alvo:** Paperless-ngx v3.2.1, commit
 `7575d6078227ebdb4cf443f263d53ebc7575aa37`  

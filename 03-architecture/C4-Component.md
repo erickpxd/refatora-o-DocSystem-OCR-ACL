@@ -1,4 +1,6 @@
-# C4 · Nível 3 · Componentes
+---
+title: "C4 · Nível 3 · Componentes"
+---
 
 A visão abre o `webserver` para mostrar os pontos de extensão da integração. A ACL de OCR traduz a chamada do parser e valida o retorno. Na busca, a ACL seleciona o motor e a view intersecta os IDs com os documentos visíveis no ORM.
 

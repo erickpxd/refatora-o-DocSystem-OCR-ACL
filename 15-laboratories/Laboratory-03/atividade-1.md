@@ -1,4 +1,6 @@
-# Atividade 1 — Mapeamento de integrações e fronteiras
+---
+title: "Atividade 1 — Mapeamento de integrações e fronteiras"
+---
 
 Esta atividade identifica como o OCR se integra ao Paperless-ngx v3.2.1 e
 propõe o primeiro corte arquitetural para a migração incremental com Strangler

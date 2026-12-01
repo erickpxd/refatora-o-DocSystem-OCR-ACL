@@ -1,4 +1,6 @@
-# Arquitetura da modernização
+---
+title: "Arquitetura da modernização"
+---
 
 | Componente | Responsabilidade | Estado no código consultado |
 | --- | --- | --- |

@@ -1,4 +1,6 @@
-# Guia de contribuição
+---
+title: "Guia de contribuição"
+---
 
 Descreva na issue o fluxo, o resultado esperado e as restrições de compatibilidade. No merge request, registre como reproduzir a validação, o que muda nos contratos e flags e como reverter caso a alteração afete o roteamento.
 

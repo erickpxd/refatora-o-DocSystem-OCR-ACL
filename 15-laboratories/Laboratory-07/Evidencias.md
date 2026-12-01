@@ -1,8 +1,6 @@
 ---
-title: laboratorio-7-evidencias
+title: "Laboratório 7 — catálogo de evidências das atividades em grupo"
 ---
-
-# Laboratório 7 — catálogo de evidências das atividades em grupo
 
 Evidências coletadas em 15/11/2026 após `git fetch --all --prune`. Cada PNG foi
 capturado pelo Chrome headless a partir do log bruto vinculado na respectiva

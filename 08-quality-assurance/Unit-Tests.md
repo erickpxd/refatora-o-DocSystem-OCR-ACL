@@ -1,4 +1,6 @@
-# Testes unitários
+---
+title: "Testes unitários"
+---
 
 No capstone, `./poc/scripts/test-poc.sh` cobre as ACLs, a política de busca e o backfill. Nos serviços, `make test` inclui testes de unidade e cenários adicionais do serviço. Use o repositório e as dependências correspondentes ao testar.
 

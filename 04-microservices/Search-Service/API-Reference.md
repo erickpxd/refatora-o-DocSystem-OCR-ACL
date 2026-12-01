@@ -1,4 +1,6 @@
-# API do Search Service
+---
+title: "API do Search Service"
+---
 
 Todos os caminhos de negócio têm prefixo `/api/v1/search`.
 

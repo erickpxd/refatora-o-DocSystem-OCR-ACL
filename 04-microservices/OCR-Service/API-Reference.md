@@ -1,4 +1,6 @@
-# API do OCR Service
+---
+title: "API do OCR Service"
+---
 
 | Método e rota | Finalidade |
 | --- | --- |

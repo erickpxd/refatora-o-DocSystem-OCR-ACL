@@ -1,4 +1,6 @@
-# Arquitetura do Search Service
+---
+title: "Arquitetura do Search Service"
+---
 
 | Camada | Código | Responsabilidade |
 | --- | --- | --- |

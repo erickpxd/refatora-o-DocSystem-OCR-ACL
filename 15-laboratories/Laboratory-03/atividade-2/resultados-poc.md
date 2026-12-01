@@ -1,4 +1,6 @@
-# Resultados da PoC
+---
+title: "Resultados da PoC"
+---
 
 **Execução:** 18 de outubro de 2026  
 **Paperless-ngx:** v3.2.1, commit `7575d6078227ebdb4cf443f263d53ebc7575aa37`  

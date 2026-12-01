@@ -1,4 +1,6 @@
-# Arquitetura TO-BE
+---
+title: "Arquitetura TO-BE"
+---
 
 O alvo é extrair OCR e busca progressivamente e manter a orquestração do acervo e as permissões sob controle do Paperless.
 

@@ -1,4 +1,6 @@
-# Configuração do ambiente
+---
+title: "Configuração do ambiente"
+---
 
 Este guia prepara uma instância local do Paperless-ngx com PostgreSQL e um broker compatível com Redis. Os comandos devem ser executados na raiz do repositório.
 

@@ -1,4 +1,6 @@
-# Search Service
+---
+title: "Search Service"
+---
 
 Serviço FastAPI que mantém um índice SQLite FTS5 próprio. Recebe projeções identificadas por `document_id` e retorna IDs em ordem de relevância, com campos correspondentes e realces conforme a consulta. O Paperless controla quem pode ver cada documento.
 

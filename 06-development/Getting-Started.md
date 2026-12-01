@@ -1,4 +1,6 @@
-# Primeiros passos
+---
+title: "Primeiros passos"
+---
 
 Tenha Git, Docker Engine em execução, Docker Compose v2 e Make. Clone os três [repositórios de código](/06-development/Repository-Structure) lado a lado. Na raiz do capstone:
 

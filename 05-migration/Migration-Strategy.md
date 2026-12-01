@@ -1,4 +1,6 @@
-# Estratégia de migração
+---
+title: "Estratégia de migração"
+---
 
 1. Capture uma linha de base com contagens, consultas conhecidas e verificações de acesso. Valide saúde e backup.
 2. Habilite OCR remoto para um lote sintético. Compare texto, arquivos e fallback.

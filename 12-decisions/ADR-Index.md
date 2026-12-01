@@ -1,4 +1,6 @@
-# Índice de decisões arquiteturais
+---
+title: "Índice de decisões arquiteturais"
+---
 
 | ADR | Decisão | Origem |
 | --- | --- | --- |

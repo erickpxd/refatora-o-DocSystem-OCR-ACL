@@ -1,4 +1,6 @@
-# Fluxos críticos
+---
+title: "Fluxos críticos"
+---
 
 1. **Autenticação:** o Paperless valida a identidade e determina a visibilidade do acervo.
 2. **Upload:** a API aceita o arquivo, entrega a tarefa ao Celery e retorna um identificador de processamento.

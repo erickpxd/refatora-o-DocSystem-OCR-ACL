@@ -1,4 +1,6 @@
-# Erros do Search Service
+---
+title: "Erros do Search Service"
+---
 
 | HTTP | Interpretação |
 | --- | --- |

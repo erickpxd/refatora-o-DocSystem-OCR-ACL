@@ -1,4 +1,6 @@
-# Fluxo de busca
+---
+title: "Fluxo de busca"
+---
 
 ![Fluxo de busca](/assets/diagrams/rendered/lab03-search-flow.png)
 

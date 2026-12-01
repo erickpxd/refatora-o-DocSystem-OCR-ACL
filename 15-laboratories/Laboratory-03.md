@@ -1,4 +1,6 @@
-# Laboratório 3 · Modernização incremental do OCR
+---
+title: "Laboratório 3 · Modernização incremental do OCR"
+---
 
 O laboratório mapeou as integrações do legado, construiu a PoC com parser externo, ACL e Mock e descreveu as fases de migração. As evidências registram upload, encaminhamento do worker, persistência e busca com a saída do Mock.
 

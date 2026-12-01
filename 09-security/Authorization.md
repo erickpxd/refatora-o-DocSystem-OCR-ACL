@@ -1,4 +1,6 @@
-# Autorização
+---
+title: "Autorização"
+---
 
 A API do Paperless limita o queryset aos documentos acessíveis à identidade atual. A ACL de busca retorna candidatos e realces para que a view aplique a visibilidade e a paginação. No BFF, a hidratação em lote pelo Paperless usa o token individual e preserva a ordem dos resultados permitidos.
 

@@ -1,4 +1,6 @@
-# Links para entrega — Laboratório 3
+---
+title: "Links para entrega — Laboratório 3"
+---
 
 Esta página concentra os links exigidos nas Atividades 1, 2 e 3. Os links
 apontam para páginas da Wiki ou para o código-fonte da PoC no repositório.

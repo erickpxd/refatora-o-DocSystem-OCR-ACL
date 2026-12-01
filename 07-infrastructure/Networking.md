@@ -1,4 +1,6 @@
-# Rede
+---
+title: "Rede"
+---
 
 A API do Paperless é o ponto de entrada da UI na porta configurada por `PAPERLESS_PORT` (8000 por padrão). OCR e Search usam DNS do Compose e portas internas 8001 e 8002. O backfill alcança Paperless e Search no contexto de rede da stack.
 

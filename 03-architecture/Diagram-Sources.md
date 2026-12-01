@@ -1,4 +1,6 @@
-# Diagramas da wiki
+---
+title: "Diagramas da wiki"
+---
 
 As visões de contexto, contêineres e componentes usam C4-PlantUML. As sequências e atividades usam PlantUML com a mesma paleta. Os fontes ficam em `assets/diagrams/plantuml/` e os PNGs em `assets/diagrams/rendered/`. Em `assets/diagrams/mermaid/` ficam os fontes históricos do Laboratório 3.
 

@@ -1,4 +1,6 @@
-# Mapeamento inicial dos fluxos
+---
+title: "Mapeamento inicial dos fluxos"
+---
 
 Os fluxos abaixo são modelos funcionais resumidos para orientar observação e
 testes. Eles não afirmam uma sequência interna de funções ou tabelas; cada etapa

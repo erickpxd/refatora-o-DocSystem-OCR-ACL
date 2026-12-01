@@ -1,4 +1,6 @@
-# Fluxo Git
+---
+title: "Fluxo Git"
+---
 
 1. Crie uma branch curta a partir da base da tarefa e associe-a à issue.
 2. Agrupe alterações coerentes, teste localmente e abra um merge request com resumo, evidência e impactos.

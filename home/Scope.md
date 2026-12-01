@@ -1,4 +1,6 @@
-# Escopo
+---
+title: "Escopo"
+---
 
 | Dentro do escopo | Fora do recorte atual |
 | --- | --- |

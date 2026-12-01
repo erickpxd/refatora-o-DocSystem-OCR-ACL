@@ -1,4 +1,6 @@
-# Diagnóstico de problemas
+---
+title: "Diagnóstico de problemas"
+---
 
 | Sintoma | Primeira verificação |
 | --- | --- |

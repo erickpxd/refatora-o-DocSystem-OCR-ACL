@@ -1,4 +1,6 @@
-# Evidência da auditoria do contrato — 18/10/2026
+---
+title: "Evidência da auditoria do contrato — 18/10/2026"
+---
 
 ## Escopo
 

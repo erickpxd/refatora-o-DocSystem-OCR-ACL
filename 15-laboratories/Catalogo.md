@@ -1,4 +1,6 @@
-# Catálogo de laboratórios
+---
+title: "Catálogo de laboratórios"
+---
 
 Os relatórios preservam o contexto e os resultados da data de execução. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão da stack no código consultado.
 

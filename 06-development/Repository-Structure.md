@@ -1,4 +1,6 @@
-# Estrutura dos repositórios
+---
+title: "Estrutura dos repositórios"
+---
 
 | Repositório | Caminhos principais |
 | --- | --- |

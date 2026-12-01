@@ -1,4 +1,6 @@
-# Padrões de código
+---
+title: "Padrões de código"
+---
 
 - Preserve as fronteiras por contrato, com validação explícita nas entradas e respostas HTTP.
 - Mantenha a política de roteamento, a transformação de dados e o cliente HTTP nas suas responsabilidades existentes.

@@ -1,4 +1,6 @@
-# Imagens Docker
+---
+title: "Imagens Docker"
+---
 
 A stack legada usa a imagem Paperless. O overlay constrói uma imagem baseada em Paperless-ngx 3.2.1 com as ACLs e constrói os serviços em seus repositórios. As imagens independentes possibilitam testar e implantar OCR e Search separadamente.
 

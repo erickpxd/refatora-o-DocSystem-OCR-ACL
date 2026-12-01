@@ -1,4 +1,6 @@
-# Testes de contrato
+---
+title: "Testes de contrato"
+---
 
 Em OCR e Search, `make openapi-check` compara a especificação gerada com o arquivo versionado. As suítes verificam também respostas HTTP e validação do schema. O capstone mantém uma cópia do contrato de OCR em `poc/contract/openapi.yaml` para compatibilidade com a ACL e o Mock.
 

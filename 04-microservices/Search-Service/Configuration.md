@@ -1,4 +1,6 @@
-# Configuração do Search Service
+---
+title: "Configuração do Search Service"
+---
 
 | Variável | Uso |
 | --- | --- |

@@ -1,4 +1,6 @@
-# Antes e depois
+---
+title: "Antes e depois"
+---
 
 | Eixo | Antes | Depois |
 | --- | --- | --- |

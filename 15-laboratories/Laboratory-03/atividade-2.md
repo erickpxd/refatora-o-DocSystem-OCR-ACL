@@ -1,4 +1,6 @@
-# Atividade 2 — PoC da Anti-Corruption Layer
+---
+title: "Atividade 2 — PoC da Anti-Corruption Layer"
+---
 
 Esta atividade implementa e valida uma PoC que conecta o fluxo real do
 Paperless-ngx a um OCR Mock por meio de um parser externo e de uma ACL.

@@ -1,4 +1,6 @@
-# ADR 0004 — Autenticação entre serviços
+---
+title: "ADR 0004 — Autenticação entre serviços"
+---
 
 - **Estado:** proposto para ambientes além da PoC
 - **Data:** 18 de outubro de 2026

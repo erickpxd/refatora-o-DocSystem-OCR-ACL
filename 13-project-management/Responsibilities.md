@@ -1,4 +1,6 @@
-# Responsabilidades
+---
+title: "Responsabilidades"
+---
 
 | Frente | Referência inicial | Entrega ou revisão |
 | --- | --- | --- |

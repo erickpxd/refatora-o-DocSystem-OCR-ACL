@@ -1,4 +1,6 @@
-# Testes ponta a ponta
+---
+title: "Testes ponta a ponta"
+---
 
 | Cenário | Alvo no capstone |
 | --- | --- |

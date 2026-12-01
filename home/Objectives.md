@@ -1,4 +1,6 @@
-# Objetivos
+---
+title: "Objetivos"
+---
 
 - Mapear as dependências, entradas e saídas dos fluxos de ingestão, OCR, indexação e busca.
 - Extrair OCR e Search em serviços containerizados, testáveis de forma independente.

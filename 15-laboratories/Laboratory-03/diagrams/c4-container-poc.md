@@ -1,4 +1,6 @@
-# C4 Nível 2 — PoC da ACL de OCR
+---
+title: "C4 Nível 2 — PoC da ACL de OCR"
+---
 
 O diagrama mostra contêineres e módulos relevantes. Na imagem oficial, servidor
 web, worker Celery, scheduler e observador da pasta executam no mesmo contêiner

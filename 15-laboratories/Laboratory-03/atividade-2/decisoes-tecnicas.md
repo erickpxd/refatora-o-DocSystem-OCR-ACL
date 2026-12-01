@@ -1,4 +1,6 @@
-# Decisões técnicas da PoC
+---
+title: "Decisões técnicas da PoC"
+---
 
 ## Decisões adotadas
 

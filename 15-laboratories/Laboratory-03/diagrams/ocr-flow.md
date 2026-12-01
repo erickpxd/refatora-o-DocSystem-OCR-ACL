@@ -1,4 +1,6 @@
-# Fluxo de OCR
+---
+title: "Fluxo de OCR"
+---
 
 Visão funcional resumida para comunicação e testes. A sequência interna
 observada no código está documentada em

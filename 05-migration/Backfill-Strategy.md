@@ -1,4 +1,6 @@
-# Estratégia de backfill
+---
+title: "Estratégia de backfill"
+---
 
 Na raiz do capstone, configure `PAPERLESS_API_TOKEN` de leitura e as credenciais do Search. Com o ambiente saudável e a flag de busca desligada:
 

@@ -1,4 +1,6 @@
-# Laboratório 3 — Modernização incremental do OCR
+---
+title: "Laboratório 3 — Modernização incremental do OCR"
+---
 
 > Este relatório registra o estado durante a atividade. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão consolidada.
 

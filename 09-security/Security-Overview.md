@@ -1,4 +1,6 @@
-# Segurança
+---
+title: "Segurança"
+---
 
 O Paperless valida a identidade do usuário e aplica permissões. OCR e Search usam identidade técnica no tráfego interno. O BFF opcional valida access tokens e encaminha as operações Paperless com o token individual mapeado.
 

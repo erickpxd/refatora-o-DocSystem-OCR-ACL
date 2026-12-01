@@ -1,4 +1,6 @@
-# Laboratório 1
+---
+title: "Laboratório 1"
+---
 
 O relatório específico desta atividade ainda não está identificado nas fontes consultadas. Para consulta sobre a base técnica comum do Capstone, veja a visão geral do projeto e o guia de execução local.
 

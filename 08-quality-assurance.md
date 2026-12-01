@@ -2,8 +2,6 @@
 title: "07 - Qualidade"
 ---
 
-# 07 - Qualidade
-
 Encontre as suítes de testes por nível, os benchmarks e as evidências de execução.
 
 ## Estratégia e suítes

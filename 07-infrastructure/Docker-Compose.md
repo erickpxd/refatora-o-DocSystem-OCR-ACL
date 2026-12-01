@@ -1,4 +1,6 @@
-# Docker Compose
+---
+title: "Docker Compose"
+---
 
 | Modo | Arquivos ou alvo |
 | --- | --- |

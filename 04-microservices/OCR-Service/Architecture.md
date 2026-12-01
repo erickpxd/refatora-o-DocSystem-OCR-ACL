@@ -1,4 +1,6 @@
-# Arquitetura do OCR Service
+---
+title: "Arquitetura do OCR Service"
+---
 
 A camada HTTP valida autenticação, versão, multipart e limites. O motor prepara as páginas, extrai texto e monta o resultado de acordo com as opções. Módulos de Tesseract, pré-processamento e layout separam o processamento de imagem do contrato público.
 

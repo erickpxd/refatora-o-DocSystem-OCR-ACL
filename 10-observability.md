@@ -2,8 +2,6 @@
 title: "09 - Observabilidade"
 ---
 
-# 09 - Observabilidade
-
 Acompanhe logs, métricas, traces e sondas de saúde dos fluxos integrados.
 
 ## Telemetria

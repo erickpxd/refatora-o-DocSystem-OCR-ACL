@@ -1,4 +1,6 @@
-# Sequências de integração
+---
+title: "Sequências de integração"
+---
 
 ## Upload, OCR e persistência
 

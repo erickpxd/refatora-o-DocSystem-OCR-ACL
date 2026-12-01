@@ -1,4 +1,6 @@
-# Search Service
+---
+title: "Search Service"
+---
 
 Indexação e busca de projeções do acervo no serviço de busca.
 

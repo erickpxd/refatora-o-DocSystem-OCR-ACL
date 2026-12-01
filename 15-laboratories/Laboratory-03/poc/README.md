@@ -1,4 +1,6 @@
-# PoC da ACL de OCR
+---
+title: "PoC da ACL de OCR"
+---
 
 Esta prova de conceito instala um parser externo no Paperless-ngx v3.2.1 e o
 conecta a um OCR Mock FastAPI. O Mock produz texto e PDF determinísticos; não

@@ -1,4 +1,6 @@
-# Atividade 3 — Migração segura e incremental
+---
+title: "Atividade 3 — Migração segura e incremental"
+---
 
 Esta atividade formaliza o próximo passo do Strangler Fig sem implementar OCR
 real nem migração de produção.

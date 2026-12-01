@@ -2,8 +2,6 @@
 title: "11 - Decisões"
 ---
 
-# 11 - Decisões
-
 Consulte os ADRs do projeto e o modelo para registrar novas decisões de arquitetura.
 
 ## Consulta e registro

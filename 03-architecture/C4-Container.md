@@ -1,4 +1,6 @@
-# C4 · Nível 2 · Contêineres
+---
+title: "C4 · Nível 2 · Contêineres"
+---
 
 A visão representa a stack iniciada por `make modernized-up`, com o Compose base e o overlay modernizado. API e worker pertencem ao serviço Compose `webserver`; a SPA roda no navegador.
 

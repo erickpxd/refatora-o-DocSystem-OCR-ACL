@@ -1,4 +1,6 @@
-# Uso de inteligência artificial
+---
+title: "Uso de inteligência artificial"
+---
 
 O projeto admite assistência na pesquisa de alternativas, revisão de documentação, diagramas, testes e diagnóstico com dados sanitizados. Cada contribuição incorporada deve indicar finalidade, artefato afetado e validação adotada.
 

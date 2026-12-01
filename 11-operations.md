@@ -2,8 +2,6 @@
 title: "10 - Operação"
 ---
 
-# 10 - Operação
-
 Encontre procedimentos para diagnóstico, incidentes, backup, recuperação e manutenção.
 
 ## Rotina de operação

@@ -1,4 +1,6 @@
-# Melhorias futuras
+---
+title: "Melhorias futuras"
+---
 
 - Comprovar o produtor de alterações do Paperless e a reconciliação contínua, incluindo deleção, reordenação e perda de eventos.
 - Ampliar a matriz de paridade para filtros, mais de um termo, acentuação, ordenação e múltiplos perfis.

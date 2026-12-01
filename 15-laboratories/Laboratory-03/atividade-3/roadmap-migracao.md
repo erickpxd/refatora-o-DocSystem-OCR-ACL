@@ -1,4 +1,6 @@
-# Roadmap de migração incremental do OCR
+---
+title: "Roadmap de migração incremental do OCR"
+---
 
 O roadmap aplica Strangler Fig ao limite `ParserProtocol`/`ParserRegistry`.
 Somente as fases 0 e 1 possuem evidências atuais. As fases 2 a 5 são planos e

@@ -1,4 +1,6 @@
-# Gestão de incidentes
+---
+title: "Gestão de incidentes"
+---
 
 1. Registre horário, ambiente, fluxo afetado e alcance. Preserve a evidência sanitizada e identifique a pessoa responsável pela resposta.
 2. Recolha estado das flags, saúde dos componentes e IDs de correlação do fluxo.

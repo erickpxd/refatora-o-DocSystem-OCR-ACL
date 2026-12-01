@@ -1,4 +1,6 @@
-# Diagnóstico técnico do OCR no Paperless-ngx
+---
+title: "Diagnóstico técnico do OCR no Paperless-ngx"
+---
 
 **Atividade:** 1 — Mapeamento de integrações e fronteiras\
 **Data da análise:** 18 de outubro de 2026\

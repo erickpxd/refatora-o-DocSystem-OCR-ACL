@@ -1,4 +1,6 @@
-# ADR 0005 — Evolução do Mock para OCR real
+---
+title: "ADR 0005 — Evolução do Mock para OCR real"
+---
 
 - **Estado:** proposto
 - **Data:** 18 de outubro de 2026

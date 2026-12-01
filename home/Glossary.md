@@ -1,4 +1,6 @@
-# Glossário
+---
+title: "Glossário"
+---
 
 | Termo | Significado neste projeto |
 | --- | --- |

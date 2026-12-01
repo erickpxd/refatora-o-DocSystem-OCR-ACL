@@ -1,4 +1,6 @@
-# Lições aprendidas
+---
+title: "Lições aprendidas"
+---
 
 - A PoC com Mock verificou a fronteira da ACL antes da troca de motor.
 - O primeiro healthcheck do Laboratório 7 ocorreu durante migrações. Esperar readiness mudou o resultado.

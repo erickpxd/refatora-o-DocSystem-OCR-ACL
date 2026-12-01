@@ -2,8 +2,6 @@
 title: "14 - Laboratórios"
 ---
 
-# 14 - Laboratórios
-
 Encontre as páginas das atividades e o catálogo que reúne os relatórios históricos e suas evidências.
 
 ## Atividades

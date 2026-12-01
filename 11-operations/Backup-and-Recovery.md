@@ -1,4 +1,6 @@
-# Backup e recuperação
+---
+title: "Backup e recuperação"
+---
 
 `make backup` produz uma pasta `backups/<UTC>/` com dump PostgreSQL, tar de mídia e dados, cópia consistente do SQLite quando disponível e manifesto quando existente. Verifique `SHA256SUMS` e guarde uma cópia fora do host. `make export` gera o formato portátil do Paperless.
 

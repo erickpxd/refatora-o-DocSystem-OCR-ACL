@@ -1,4 +1,6 @@
-# Laboratório 2
+---
+title: "Laboratório 2"
+---
 
 O relatório específico desta atividade ainda não está identificado nas fontes consultadas. O inventário legado e os fluxos abaixo são referências temáticas. A análise publicada está identificada como Laboratório 3.
 

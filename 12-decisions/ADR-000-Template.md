@@ -1,4 +1,6 @@
-# Modelo de ADR
+---
+title: "Modelo de ADR"
+---
 
 Copie o modelo e atribua um identificador dentro da seção de decisões.
 

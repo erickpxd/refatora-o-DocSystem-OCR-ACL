@@ -1,4 +1,6 @@
-# Arquitetura de dados
+---
+title: "Arquitetura de dados"
+---
 
 | Estado | Dono | Local de persistência |
 | --- | --- | --- |

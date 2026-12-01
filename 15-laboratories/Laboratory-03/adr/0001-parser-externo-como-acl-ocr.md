@@ -1,4 +1,6 @@
-# ADR 0001 — Parser externo como ACL do OCR
+---
+title: "ADR 0001 — Parser externo como ACL do OCR"
+---
 
 - **Estado:** aceito para a PoC
 - **Data:** 18 de outubro de 2026

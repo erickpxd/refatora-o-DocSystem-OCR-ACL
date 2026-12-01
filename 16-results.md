@@ -2,8 +2,6 @@
 title: "15 - Resultados"
 ---
 
-# 15 - Resultados
-
 Consulte as entregas, a comparação entre legado e modernização, os aprendizados e as melhorias previstas.
 
 ## Entregas e comparação

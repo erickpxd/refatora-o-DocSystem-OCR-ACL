@@ -1,4 +1,6 @@
-# Capturas de tela do laboratório
+---
+title: "Capturas de tela do laboratório"
+---
 
 **Data:** 18 de outubro de 2026  
 **Ambiente:** PoC local do Paperless-ngx v3.2.1  

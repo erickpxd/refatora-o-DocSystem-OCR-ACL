@@ -1,4 +1,6 @@
-# Logs
+---
+title: "Logs"
+---
 
 As ACLs e os serviços emitem eventos estruturados. Use `trace_id` e o ID de requisição para relacionar tentativa, resposta e fallback. No upload via BFF, `task_id` liga a aceitação à ingestão assíncrona.
 

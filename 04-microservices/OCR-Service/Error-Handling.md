@@ -1,4 +1,6 @@
-# Erros do OCR Service
+---
+title: "Erros do OCR Service"
+---
 
 | Código HTTP | Classe de falha |
 | --- | --- |

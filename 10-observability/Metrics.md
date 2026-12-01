@@ -1,4 +1,6 @@
-# Métricas
+---
+title: "Métricas"
+---
 
 Acompanhe sucessos, falhas, fallback e latência por fluxo. `make acl-stats SINCE=15m` agrega eventos das ACLs a partir do log. `make acl-check SINCE=15m` aplica limites de alerta com volume suficiente de amostras.
 

@@ -1,4 +1,6 @@
-# Ambiente local
+---
+title: "Ambiente local"
+---
 
 Após `make setup`, use `.env.example` para conferir as variáveis. Defina segredos locais distintos para OCR e Search. Declare as flags explicitamente. Ative `OCR_ACL_ENABLED` para testar o serviço remoto. Ative `SEARCH_ACL_ENABLED` somente após popular o índice e preparar a comparação.
 

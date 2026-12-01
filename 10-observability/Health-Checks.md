@@ -1,4 +1,6 @@
-# Verificações de saúde
+---
+title: "Verificações de saúde"
+---
 
 | Componente | Sonda |
 | --- | --- |

@@ -1,4 +1,6 @@
-# Sequência planejada da migração de OCR
+---
+title: "Sequência planejada da migração de OCR"
+---
 
 **Estado:** proposta da Atividade 3; não implementada. O diagrama inclui
 shadow, canário, idempotência e rollback futuros. O fluxo realmente validado na

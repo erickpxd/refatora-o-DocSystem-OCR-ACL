@@ -1,4 +1,6 @@
-# Implantação
+---
+title: "Implantação"
+---
 
 A referência executável é o Docker Compose local. Registre as revisões de cada repositório, valide a combinação de arquivos e inicie com flags explícitas. Após a inicialização, confirme readiness, teste a UI e valide as chamadas internas pelo mesmo caminho que as ACLs usam.
 

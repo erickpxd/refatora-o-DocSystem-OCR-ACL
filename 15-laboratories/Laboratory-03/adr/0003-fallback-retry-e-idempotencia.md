@@ -1,4 +1,6 @@
-# ADR 0003 — Fallback, retry e idempotência
+---
+title: "ADR 0003 — Fallback, retry e idempotência"
+---
 
 - **Estado:** política aceita; idempotência persistida ainda planejada
 - **Data:** 18 de outubro de 2026

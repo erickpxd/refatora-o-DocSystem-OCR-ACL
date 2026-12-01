@@ -1,7 +1,6 @@
 ---
 title: 00 - Home e visão geral
 ---
-# Home e visão geral
 
 **Winx · Paperless Migration Capstone · SD6**
 

@@ -1,4 +1,6 @@
-# Rastreamento distribuído
+---
+title: "Rastreamento distribuído"
+---
 
 O overlay de observabilidade configura coleta OTLP para investigar spans no Jaeger. A ACL de busca pode criar o span raiz da chamada HTTP e propagar o contexto W3C ao Search. O ID de correlação permite acompanhar a integração também nos logs.
 

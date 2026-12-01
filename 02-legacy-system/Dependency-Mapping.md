@@ -1,4 +1,6 @@
-# Mapeamento de dependências
+---
+title: "Mapeamento de dependências"
+---
 
 | Caminho | Dependências | Fronteira para modernização |
 | --- | --- | --- |

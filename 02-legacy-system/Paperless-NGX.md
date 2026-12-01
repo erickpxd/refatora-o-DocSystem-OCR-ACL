@@ -1,4 +1,6 @@
-# Paperless-ngx
+---
+title: "Paperless-ngx"
+---
 
 O Paperless-ngx é um gerenciador de documentos digitais. Aceita uploads e consumo por diretório, extrai texto, organiza documentos por metadados e permite pesquisa com controle de acesso. A modernização usa a base v3.2.1.
 

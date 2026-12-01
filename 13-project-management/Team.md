@@ -1,4 +1,6 @@
-# Equipe Winx
+---
+title: "Equipe Winx"
+---
 
 | Integrante | Responsabilidade inicial registrada |
 | --- | --- |

@@ -1,4 +1,6 @@
-# ADR 0002 — Contrato HTTP e versionamento
+---
+title: "ADR 0002 — Contrato HTTP e versionamento"
+---
 
 - **Estado:** aceito para a fronteira atual; revisar antes do OCR real
 - **Data:** 18 de outubro de 2026

@@ -1,4 +1,6 @@
-# Sequência atual do processamento OCR
+---
+title: "Sequência atual do processamento OCR"
+---
 
 Visão técnica dos componentes e chamadas internas. Para o modelo funcional
 resumido usado nos testes, consulte [`ocr-flow.md`](ocr-flow).

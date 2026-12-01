@@ -1,7 +1,6 @@
 ---
-title: laboratorio-5
+title: "Atividade #1 - Integração Legacy - Padrões modernos e de comunicação"
 ---
-# Atividade #1 - Integração Legacy - Padrões modernos e de comunicação
 
 ## Objetivos
 

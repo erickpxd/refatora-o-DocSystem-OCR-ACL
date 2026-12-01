@@ -1,4 +1,6 @@
-# Migração de dados
+---
+title: "Migração de dados"
+---
 
 O Paperless continua como fonte de verdade para IDs, metadados, documentos e permissões. A migração alimenta o índice moderno com uma projeção derivada. O backfill lê documentos e resolve tags pela API, mantendo o ID original para upsert e reconciliação.
 

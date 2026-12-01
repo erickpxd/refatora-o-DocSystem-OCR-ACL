@@ -2,8 +2,6 @@
 title: "13 - Inteligência artificial"
 ---
 
-# 13 - Inteligência artificial
-
 Consulte as ferramentas, os usos previstos e as práticas de revisão e uso responsável de IA.
 
 ## Usos e ferramentas

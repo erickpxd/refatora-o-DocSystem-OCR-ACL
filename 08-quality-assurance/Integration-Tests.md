@@ -1,4 +1,6 @@
-# Testes de integração
+---
+title: "Testes de integração"
+---
 
 Execute `make poc-test` para validar o parser e o Mock pelo fluxo da PoC. Na stack modernizada, use `make services-test` e `HEALTHCHECK_REQUIRE_MODERNIZED=1 make healthcheck`. A matriz da ACL de busca compara o caminho roteado e Tantivy, incluindo visibilidade e fallback.
 

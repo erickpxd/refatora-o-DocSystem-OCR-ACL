@@ -2,8 +2,6 @@
 title: "12 - Gestão do projeto"
 ---
 
-# 12 - Gestão do projeto
-
 Acompanhe o roadmap, as responsabilidades, os riscos e os critérios de conclusão.
 
 ## Planejamento e entrega

@@ -1,4 +1,6 @@
-# Repositórios independentes
+---
+title: "Repositórios independentes"
+---
 
 ## Repositórios
 

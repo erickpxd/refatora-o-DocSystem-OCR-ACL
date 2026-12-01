@@ -1,4 +1,6 @@
-# Dívida técnica
+---
+title: "Dívida técnica"
+---
 
 | Ponto | Impacto | Próxima verificação |
 | --- | --- | --- |

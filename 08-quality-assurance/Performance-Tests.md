@@ -1,4 +1,6 @@
-# Testes de performance
+---
+title: "Testes de performance"
+---
 
 Use `make benchmark` no capstone para a amostra do pipeline local. Nos serviços, o OCR tem benchmark A/B com corpus e parâmetros descritos. O Search tem benchmark de consultas e `make load-smoke` para carga reduzida.
 

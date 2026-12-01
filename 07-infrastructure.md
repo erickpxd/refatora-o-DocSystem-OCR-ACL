@@ -2,8 +2,6 @@
 title: "06 - Infraestrutura"
 ---
 
-# 06 - Infraestrutura
-
 Consulte a composição da stack, suas imagens, rede, variáveis e procedimentos de implantação.
 
 ## Stack e configuração

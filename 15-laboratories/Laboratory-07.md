@@ -1,8 +1,6 @@
 ---
-title: laboratorio-7
+title: "Laboratório 7 — testes de integração e migração de dados"
 ---
-
-# Laboratório 7 — testes de integração e migração de dados
 
 > Este relatório registra o estado durante a atividade. Consulte a [arquitetura atual](/03-architecture/Architecture-Overview) para a visão consolidada.
 

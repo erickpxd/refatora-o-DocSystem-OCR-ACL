@@ -1,4 +1,6 @@
-# Evidência reproduzível — integração ACL/OCR Mock
+---
+title: "Evidência reproduzível — integração ACL/OCR Mock"
+---
 
 Esta evidência não contém token, senha, documento real nem texto sensível.
 

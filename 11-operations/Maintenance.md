@@ -1,4 +1,6 @@
-# Manutenção
+---
+title: "Manutenção"
+---
 
 - Verifique periodicamente espaço em disco, crescimento de volumes, integridade dos backups e status dos contêineres.
 - Compare o índice de busca com o acervo e programe atualização da projeção após ingestão relevante enquanto o caminho usar backfill.

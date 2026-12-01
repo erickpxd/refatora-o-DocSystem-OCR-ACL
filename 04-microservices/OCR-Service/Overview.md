@@ -1,4 +1,6 @@
-# OCR Service
+---
+title: "OCR Service"
+---
 
 Serviço FastAPI/Tesseract para PDF, PNG, JPEG e TIFF. Recebe o documento por HTTP, extrai texto e pode devolver um PDF pesquisável. O worker do Paperless continua responsável por persistir o resultado no acervo.
 

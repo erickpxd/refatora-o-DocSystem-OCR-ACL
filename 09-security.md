@@ -2,8 +2,6 @@
 title: "08 - Segurança"
 ---
 
-# 08 - Segurança
-
 Consulte os controles de autenticação e acesso, as ameaças mapeadas e o tratamento de vulnerabilidades.
 
 ## Identidade e permissões

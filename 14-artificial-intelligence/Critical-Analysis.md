@@ -1,4 +1,6 @@
-# Análise crítica do uso de IA
+---
+title: "Análise crítica do uso de IA"
+---
 
 | Hipótese sugerida | Verificação necessária |
 | --- | --- |

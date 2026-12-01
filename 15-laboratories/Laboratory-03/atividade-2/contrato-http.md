@@ -1,4 +1,6 @@
-# Contrato HTTP ACL ↔ OCR Mock
+---
+title: "Contrato HTTP ACL ↔ OCR Mock"
+---
 
 A especificação normativa está em
 [`poc/contract/openapi.yaml`](https://gitlab.com/jala-university1/cohort-3/PT.CSSD-365.GA.T2.26.M2/SC/winx/capstone-paperless-ngx/-/blob/main/poc/contract/openapi.yaml). Este documento

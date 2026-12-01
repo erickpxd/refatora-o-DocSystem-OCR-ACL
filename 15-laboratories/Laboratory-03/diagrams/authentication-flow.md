@@ -1,4 +1,6 @@
-# Fluxo de autenticação
+---
+title: "Fluxo de autenticação"
+---
 
 ![Fluxo de autenticação](/assets/diagrams/rendered/lab03-authentication-flow.png)
 

@@ -1,4 +1,6 @@
-# Configuração do OCR Service
+---
+title: "Configuração do OCR Service"
+---
 
 A execução isolada usa `.env.example` e `docker compose up --build -d`. Configure `OCR_SERVICE_TOKEN`, idiomas em `OCR_SERVICE_DEFAULT_LANGUAGE` e `OCR_SERVICE_AVAILABLE_LANGUAGES` e limites em `OCR_SERVICE_MAX_UPLOAD_BYTES`, `OCR_SERVICE_MAX_PAGES` e `OCR_SERVICE_TIMEOUT_SECONDS`.
 

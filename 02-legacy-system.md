@@ -2,8 +2,6 @@
 title: Sistema legado
 ---
 
-# 01 - Sistema legado
-
 Conheça o Paperless-ngx antes da extração, seus fluxos críticos e os pontos de acoplamento.
 
 ## Sistema e fluxos
