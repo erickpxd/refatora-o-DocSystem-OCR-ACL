@@ -9,7 +9,8 @@
 #   3. `docker compose config` da base, da modernizada (com e sem a camada de
 #      observabilidade) e da PoC, com
 #      .env.example copiado para .env como env dummy (pega regressões das
-#      Issues 1 e 2).
+#      Issues 1 e 2);
+#   4. build das imagens do webserver com ACLs e do BFF.
 #
 # Reproduzir localmente (mesmos comandos da CI):
 #   pip install -r requirements-ci.txt && ruff check . && ruff format --check .
@@ -37,10 +38,14 @@ workflow:
 stages:
   - lint
   - test
+  - build
 
 default:
   # Push novo cancela a pipeline anterior da mesma branch.
   interruptible: true
+  retry:
+    max: 1
+    when: runner_system_failure
 
 variables:
   # Clone raso do Paperless-ngx oficial que a suíte importa (registry de
@@ -94,7 +99,7 @@ test-bff:
 
 compose:
   stage: test
-  image: docker:cli
+  image: docker:27.5.1-cli
   script:
     # A CI nasce sem .env (é gitignorado) e o compose base referencia
     # `env_file: ../.env` no webserver — sem o arquivo, `config` nem sai do
@@ -117,3 +122,21 @@ compose:
       -f docker/docker-compose.yml -f docker/docker-compose.modernized.yml
       -f docker/docker-compose.bff.yml -f docker/docker-compose.observability.yml
       config --quiet
+
+build-image:
+  stage: build
+  image: docker:27.5.1-cli
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+  script:
+    - docker info --format '{{.ServerVersion}}'
+    - docker build --file poc/acl/Dockerfile.paperless --tag "paperless-capstone-web:$CI_COMMIT_SHA" .
+    - docker build --tag "paperless-capstone-bff:$CI_COMMIT_SHA" bff
