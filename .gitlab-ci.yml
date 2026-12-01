@@ -30,7 +30,26 @@ workflow:
 default:
   image: python:3.12-slim-bookworm
   interruptible: true
+  retry:
+    max: 1
+    when: runner_system_failure
+
+.job-timeout:
   timeout: 10 minutes
+
+.docker-build:
+  extends: .job-timeout
+  image: docker:27.5.1-cli
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
@@ -40,6 +59,7 @@ variables:
 # pip's download cache is content-addressed, so one static key shared by every
 # job is safe (cache:key:files accepts at most two files, fewer than we have).
 .pip-cache:
+  extends: .job-timeout
   cache:
     key: pip-python-3.12
     paths:
@@ -100,6 +120,7 @@ load-smoke:
       --max-error-rate 0.01 --max-p95-ms 2000
 
 hadolint:
+  extends: .job-timeout
   stage: build
   image:
     name: hadolint/hadolint:v2.12.0-debian
@@ -110,9 +131,10 @@ hadolint:
 # The Compose files must resolve with the documented defaults: the required
 # secrets come from .env.example, and each override is layered on top.
 compose-config:
+  extends: .job-timeout
   stage: build
   image:
-    name: docker:27.5.1
+    name: docker:27.5.1-cli
     entrypoint: [""]
   script:
     - docker compose --env-file .env.example config --quiet
@@ -124,14 +146,12 @@ compose-config:
 # the job fails on any broken check. The report is kept as an artifact for the
 # final report (it is also committed under docs/evidence/ by `make e2e`).
 e2e:
+  extends: .docker-build
   stage: build
-  image: docker:27.5.1
-  services:
-    - docker:27.5.1-dind
   variables:
-    DOCKER_TLS_CERTDIR: "/certs"
     E2E_EVIDENCE_DIR: evidence
   before_script:
+    - docker info --format '{{.ServerVersion}}'
     - apk add --no-cache bash make
   script:
     - make e2e
@@ -142,13 +162,10 @@ e2e:
       - evidence/
 
 build-image:
+  extends: .docker-build
   stage: build
-  image: docker:27.5.1
-  services:
-    - docker:27.5.1-dind
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
   before_script:
+    - docker info --format '{{.ServerVersion}}'
     - apk add --no-cache make
   script:
     # Production image, built exactly like `make build`.
