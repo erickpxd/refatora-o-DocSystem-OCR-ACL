@@ -2,6 +2,16 @@
 set -Eeuo pipefail
 
 WORKSPACE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ "$(git -C "$WORKSPACE" rev-parse --show-toplevel 2>/dev/null)" == "$WORKSPACE" && -d "$WORKSPACE/wiki" ]]; then
+  echo '=== histórico do repositório integrado ==='
+  git -C "$WORKSPACE" status --short --branch
+  for name in capstone-paperless-ngx paperless-ocr-service paperless-search-service wiki; do
+    printf '\n=== %s ===\n' "$name"
+    git -C "$WORKSPACE" log -1 --format='%h %s' -- "$name/"
+  done
+  exit 0
+fi
+
 repositories=(
   capstone-paperless-ngx
   paperless-ocr-service
