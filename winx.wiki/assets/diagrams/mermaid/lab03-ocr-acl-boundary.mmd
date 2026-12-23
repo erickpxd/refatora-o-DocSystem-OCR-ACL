@@ -1,0 +1,5 @@
+flowchart LR
+    C[ConsumerPlugin] --> R[ParserRegistry]
+    R -->|legado / fallback| L[RasterisedDocumentParser]
+    R -->|feature flag / workflow| A[Parser ACL externo]
+    A -->|HTTP + contrato versionado| M[Microsserviço OCR]

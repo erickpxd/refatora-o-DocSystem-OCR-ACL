@@ -1,0 +1,23 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Context>
+!include style.iuml
+UpdateElementStyle("person", $bgColor="#17466F", $fontColor="#FFFFFF", $borderColor="#17466F")
+UpdateElementStyle("system", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("external_system", $bgColor="#E2E9F0", $fontColor="#163249", $borderColor="#D1DCE5")
+UpdateElementStyle("boundary", $bgColor="#F5F9FC", $fontColor="#152C42", $borderColor="#88A2BA")
+AddElementTag("storage", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateRelStyle($textColor="#344E65", $lineColor="#546D86")
+title
+Paperless-ngx modernizado
+C4 · Nível 1 · Contexto
+end title
+Person(user, "Pessoa usuária", "Envia e pesquisa documentos")
+System(paperless, "Paperless-ngx", "Interface, API, ingestão, acervo e controle de acesso")
+System_Ext(ocr, "OCR Service", "Reconhece texto e gera PDF pesquisável")
+System_Ext(search, "Search Service", "Indexa projeções e responde consultas")
+Rel_D(user, paperless, "Envia, pesquisa e lê documentos", "HTTPS ou HTTP local")
+Rel_D(paperless, ocr, "Processa arquivos pela ACL", "HTTP interno · Bearer")
+Rel_D(paperless, search, "Consulta elegível e backfill por APIs", "HTTP interno · Bearer")
+Lay_R(ocr, search)
+@enduml

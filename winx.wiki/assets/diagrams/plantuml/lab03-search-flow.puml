@@ -1,0 +1,18 @@
+@startuml
+!include style.iuml
+skinparam ActivityBackgroundColor #8BBCE6
+skinparam ActivityBorderColor #32699B
+skinparam ActivityDiamondBackgroundColor #E2E9F0
+skinparam ActivityDiamondBorderColor #88A2BA
+skinparam ActivityStartColor #17466F
+skinparam ActivityEndColor #17466F
+
+title Fluxo de busca
+start
+:Informar termo no campo de busca;
+:Enviar consulta;
+:Consultar índice;
+:Exibir resultados permitidos;
+:Abrir documento;
+stop
+@enduml

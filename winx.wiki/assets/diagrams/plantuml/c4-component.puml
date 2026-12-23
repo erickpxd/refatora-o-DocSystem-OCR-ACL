@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Component>
+!include style.iuml
+UpdateElementStyle("person", $bgColor="#17466F", $fontColor="#FFFFFF", $borderColor="#17466F")
+UpdateElementStyle("system", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("container_db", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateElementStyle("component", $bgColor="#8BBCE6", $fontColor="#163249", $borderColor="#8BBCE6")
+UpdateElementStyle("boundary", $bgColor="#F5F9FC", $fontColor="#152C42", $borderColor="#88A2BA")
+AddElementTag("storage", $bgColor="#32699B", $fontColor="#FFFFFF", $borderColor="#32699B")
+UpdateRelStyle($textColor="#344E65", $lineColor="#546D86")
+title
+Paperless-ngx modernizado
+C4 · Nível 3 · Componentes de integração
+end title
+Container(web, "Aplicação Web", "Angular", "Interage com a API Paperless")
+ContainerQueue(broker, "Valkey", "Broker de tarefas")
+Container_Boundary(paperless, "webserver · Paperless-ngx 3.2.1") {
+    Component(view, "API de documentos", "Django REST Framework", "Recebe uploads e consultas")
+    Component(aclSearch, "ACL de busca", "Política · roteador · cliente", "Avalia flag, consulta elegível e fallback")
+    Component(permissions, "ORM e permissões", "Django", "Filtra os IDs retornados para o usuário")
+    Component(consumer, "Consumer e ParserRegistry", "Celery · ParserProtocol", "Selecionam o parser da ingestão")
+    Component(aclOcr, "ACL de OCR", "Parser externo · cliente HTTP", "Traduz contrato e valida retorno")
+    Component(local, "Parser OCR local", "OCRmyPDF / Tesseract", "Atende o caminho legado e fallback")
+}
+ContainerDb(index, "Tantivy", "Índice legado", $tags="storage")
+Container(ocr, "OCR Service", "FastAPI / Tesseract", "Extrai texto e gera PDF pesquisável")
+Container(search, "Search Service", "FastAPI / SQLite FTS5", "Retorna IDs e relevância")
+
+Rel_D(web, view, "Upload ou pesquisa", "REST")
+Rel_R(view, aclSearch, "Solicita IDs e realces")
+Rel_D(view, permissions, "Filtra resultados")
+Rel_R(aclSearch, search, "Consulta elegível", "HTTP")
+Rel_D(aclSearch, index, "Usa busca local ou fallback")
+Rel_D(view, broker, "Enfileira ingestão")
+Rel_D(broker, consumer, "Entrega tarefa")
+Rel_R(consumer, aclOcr, "Processa com a ACL ativa")
+Rel_D(consumer, local, "Seleciona OCR legado")
+Rel_R(aclOcr, ocr, "Solicita OCR", "HTTP")
+Rel_D(aclOcr, local, "Aciona fallback elegível")
+@enduml

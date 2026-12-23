@@ -1,0 +1,30 @@
+flowchart LR
+    U[Pessoa usuária]
+
+    subgraph PNGX["Sistema Paperless-ngx v3.2.1"]
+        WEB["Web/API Django\nUpload e consulta"]
+        WORKER["Worker Celery\nConsumerPlugin"]
+        REGISTRY["ParserRegistry\nseleção por MIME e score"]
+        ACL["AclDocumentParser\npacote externo/ACL"]
+        LEGACY["RasterisedDocumentParser\nOCRmyPDF + Tesseract"]
+        INDEX["Tantivy\níndice em volume"]
+    end
+
+    BROKER["Valkey\nbroker Celery"]
+    DB[("PostgreSQL\nmetadados e relações")]
+    MEDIA[("Volumes de mídia\noriginal, archive e thumbnail")]
+    MOCK["OCR Mock\nFastAPI /v1/ocr"]
+
+    U -->|"HTTPS/HTTP + sessão ou credencial"| WEB
+    WEB -->|"publica consume_file"| BROKER
+    BROKER -->|"entrega tarefa"| WORKER
+    WORKER --> REGISTRY
+    REGISTRY -->|"ACL habilitada + remoto permitido\nscore 30"| ACL
+    REGISTRY -->|"flag desligada/remoto negado\nscore 10"| LEGACY
+    ACL -->|"multipart HTTP v1\nBearer service token"| MOCK
+    MOCK -->|"JSON validado\ntexto, páginas e PDF simulado"| ACL
+    WORKER --> DB
+    WORKER --> MEDIA
+    WORKER --> INDEX
+    WEB --> DB
+    WEB --> INDEX

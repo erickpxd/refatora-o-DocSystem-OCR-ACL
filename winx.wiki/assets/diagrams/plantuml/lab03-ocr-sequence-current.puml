@@ -1,0 +1,50 @@
+@startuml
+!include style.iuml
+skinparam ParticipantBackgroundColor #8BBCE6
+skinparam ParticipantBorderColor #32699B
+skinparam ParticipantFontColor #152C42
+skinparam ActorBackgroundColor #17466F
+skinparam ActorBorderColor #17466F
+skinparam LifeLineBorderColor #88A2BA
+skinparam SequenceGroupBorderColor #88A2BA
+skinparam SequenceGroupBackgroundColor #F5F9FC
+
+title Sequência atual do processamento OCR
+autonumber
+    actor "Usuário" as U
+    participant "Django API / PostDocumentView" as API
+    participant "Scratch / Media filesystem" as FS
+    participant "Broker Redis-compatible" as B
+    participant "Celery worker / consume_file" as W
+    participant "ConsumerPlugin" as C
+    participant "ParserRegistry" as R
+    participant "Parser escolhido" as O
+    participant "PostgreSQL" as DB
+    participant "Django signals" as S
+    participant "Índice Tantivy" as I
+
+    U -> API : POST /api/documents/post_document/ (multipart)
+    API -> FS : grava arquivo temporário
+    API -> B : consume_file.apply_async(input_doc, overrides)
+    API --> U : task_id
+    B -> W : entrega tarefa
+    W -> C : executa cadeia de plugins
+    C -> FS : cria working copy e detecta MIME
+    C -> R : get_parser_for_file(..., allow_remote)
+    R --> C : classe do parser com maior score
+    C -> O : configure(ParserContext)
+    C -> O : parse(path, mime_type, produce_archive)
+    alt OCR local
+        O -> O : OCRmyPDF / Tesseract
+    else OCR remoto configurado
+        O -> O : chamada HTTPS e polling do engine
+    end
+    O --> C : texto, data, archive_path e page_count
+    C -> O : get_thumbnail(...)
+    C -> DB : cria Document e relacionamentos
+    C -> S : document_consumption_finished
+    S -> I : add_or_update(document)
+    C -> FS : grava original, thumbnail e archive
+    C -> DB : salva nomes e checksums finais
+    C --> W : document_id
+@enduml

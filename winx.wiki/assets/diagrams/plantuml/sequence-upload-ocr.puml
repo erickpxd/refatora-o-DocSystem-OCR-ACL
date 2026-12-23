@@ -1,0 +1,47 @@
+@startuml
+!include style.iuml
+skinparam ParticipantBackgroundColor #8BBCE6
+skinparam ParticipantBorderColor #32699B
+skinparam ParticipantFontColor #152C42
+skinparam ActorBackgroundColor #17466F
+skinparam ActorBorderColor #17466F
+skinparam LifeLineBorderColor #88A2BA
+skinparam SequenceGroupBorderColor #88A2BA
+skinparam SequenceGroupBackgroundColor #F5F9FC
+
+title
+Paperless-ngx modernizado
+Sequência · Upload e OCR
+end title
+actor "Pessoa usuária" as user
+participant "API Paperless" as api
+queue "Valkey" as queue
+participant "Worker Celery" as worker
+participant "ACL de OCR" as acl
+participant "OCR Service" as ocr
+participant "Parser local" as local
+database "Acervo e Tantivy" as store
+
+user -> api : Envia arquivo pela SPA
+api -> api : Autentica e aplica permissões
+api -> queue : Publica consume_file
+api --> user : Identificador da tarefa
+queue -> worker : Entrega ingestão
+alt ACL de OCR habilitada
+    worker -> acl : Entrega documento
+    acl -> ocr : POST /api/v1/ocr/process
+    alt OCR concluído
+        ocr --> acl : Texto, checksums e archive solicitado
+        acl --> worker : Resultado validado para ParserProtocol
+    else falha elegível e fallback habilitado
+        acl -> local : Processa com OCR legado
+        local --> worker : Resultado
+    end
+else ACL desligada
+    worker -> local : Processa com OCR legado
+    local --> worker : Resultado
+end
+worker -> store : Persiste texto, metadados e mídia; atualiza índice
+user -> api : Consulta a tarefa e abre o documento
+api --> user : Mostra o conteúdo processado
+@enduml

@@ -1,0 +1,18 @@
+### Winx · Paperless Migration Capstone
+
+- [00 - Home e visão geral](/home)
+- [01 - Sistema legado](/02-legacy-system)
+- [02 - Arquitetura](/03-architecture)
+- [03 - Microsserviços](/04-microservices)
+- [04 - Migração](/05-migration)
+- [05 - Desenvolvimento](/06-development)
+- [06 - Infraestrutura](/07-infrastructure)
+- [07 - Qualidade](/08-quality-assurance)
+- [08 - Segurança](/09-security)
+- [09 - Observabilidade](/10-observability)
+- [10 - Operação](/11-operations)
+- [11 - Decisões](/12-decisions)
+- [12 - Gestão do projeto](/13-project-management)
+- [13 - Inteligência artificial](/14-artificial-intelligence)
+- [14 - Laboratórios](/15-laboratories)
+- [15 - Resultados](/16-results)

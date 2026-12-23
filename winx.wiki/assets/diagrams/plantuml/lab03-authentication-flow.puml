@@ -1,0 +1,24 @@
+@startuml
+!include style.iuml
+skinparam ActivityBackgroundColor #8BBCE6
+skinparam ActivityBorderColor #32699B
+skinparam ActivityDiamondBackgroundColor #E2E9F0
+skinparam ActivityDiamondBorderColor #88A2BA
+skinparam ActivityStartColor #17466F
+skinparam ActivityEndColor #17466F
+
+title Fluxo de autenticação
+start
+:Enviar credenciais;
+if (Credenciais válidas?) then (sim)
+    :Autenticar e aplicar grupos e permissões;
+    if (Recurso autorizado?) then (sim)
+        :Acessar recurso;
+    else (não)
+        :Negar acesso ao recurso;
+    endif
+else (não)
+    :Negar autenticação;
+endif
+stop
+@enduml

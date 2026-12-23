@@ -1,0 +1,101 @@
+Script started on 2026-11-15 16:19:12-03:00 [COMMAND="rtk ./scripts/evidence-git-context.sh" <not executed on terminal>]
+=== capstone-paperless-ngx ===
+
+ok fetched
+
+branch=develop commit=a962b0b
+
+* develop...origin/develop
+
+clean — nothing to commit
+
+develop a962b0b 2026-11-15
+
+origin/develop a962b0b 2026-11-15
+
+fix/lab7-evidence-detached f8b1bce 2026-11-15
+
+origin/fix/lab7-evidence-detached f8b1bce 2026-11-15
+
+fix/lab7-evidence-branches 7deddb4 2026-11-15
+
+origin/fix/lab7-evidence-branches 7deddb4 2026-11-15
+
+=== paperless-ocr-service ===
+
+ok fetched
+
+branch=develop commit=c3e217a
+
+* develop...origin/develop
+
+clean — nothing to commit
+
+develop c3e217a 2026-11-15
+
+origin/develop c3e217a 2026-11-15
+
+test/lab7-http-contracts 26875c5 2026-11-15
+
+origin/test/lab7-http-contracts 26875c5 2026-11-15
+
+=== paperless-search-service ===
+
+ok fetched
+
+branch=develop commit=684e788
+
+* develop...origin/develop
+
+clean — nothing to commit
+
+develop 684e788 2026-11-15
+
+origin/develop 684e788 2026-11-15
+
+feat/lab7-projection-rollback 9811a19 2026-11-15
+
+origin/feat/lab7-projection-rollback 9811a19 2026-11-15
+
+=== winx.wiki ===
+
+ok fetched
+
+branch=develop commit=57f3042
+
+* develop...origin/develop
+
+ M docs/assets/laboratorio-7/logs/11-git-repositorios.log
+
+develop 57f3042 2026-11-15
+
+origin/develop 57f3042 2026-11-15
+
+lab7-delivery-docs 93f7072 2026-11-15
+
+origin/lab7-delivery-docs 93f7072 2026-11-15
+
+=== paperless-ngx-source-v3.2.1 ===
+
+ok fetched
+
+branch=v3.2.1 commit=7575d60
+
+* HEAD (no branch)
+
+clean — nothing to commit
+
+=== arquivos de teste e migração verificados ===
+
+capstone-paperless-ngx/poc/tests/test_search_backfill.py
+
+capstone-paperless-ngx/scripts/search_backfill.py
+
+paperless-ocr-service/tests/test_ocr_api.py
+
+paperless-search-service/tests/test_search_service.py
+
+winx.wiki/docs/laboratorio-7.md
+
+
+Script done on 2026-11-15 16:19:23-03:00 [COMMAND_EXIT_CODE="0"]
