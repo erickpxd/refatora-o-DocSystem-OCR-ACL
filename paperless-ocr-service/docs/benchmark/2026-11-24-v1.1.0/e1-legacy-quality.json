@@ -1,0 +1,561 @@
+{
+ "label": "e1-legacy-quality",
+ "target": "legacy",
+ "config": {
+  "language": "por+eng",
+  "archive": true,
+  "repeat": 5,
+  "clients": 1
+ },
+ "environment": {
+  "python": "3.14.7",
+  "cpu_count": 16,
+  "affinity": 16,
+  "paperless": {
+   "OCR_LANGUAGE": "por+eng",
+   "OCR_MODE": "auto",
+   "OCR_OUTPUT_TYPE": "pdfa",
+   "OCR_CLEAN": "clean",
+   "OCR_DESKEW": "True",
+   "OCR_ROTATE_PAGES": "True",
+   "OCR_IMAGE_DPI": "None",
+   "THREADS_PER_WORKER": "2"
+  }
+ },
+ "docs": {
+  "clean-eng.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 56395,
+    "latency_s": 3.78076604799935,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 326
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 56395,
+     "latency_s": 2.1317890319996877,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 326
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 56394,
+     "latency_s": 2.1667951930003255,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 326
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 56394,
+     "latency_s": 2.112400392999916,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 326
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 56394,
+     "latency_s": 2.110664013999667,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 326
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 56395,
+     "latency_s": 2.1636257030004344,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 326
+    }
+   ]
+  },
+  "clean-por.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 60920,
+    "latency_s": 2.2063196639992384,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 353
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 60919,
+     "latency_s": 2.1863591049996103,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 353
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 60919,
+     "latency_s": 2.2073864470003173,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 353
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 60919,
+     "latency_s": 2.197182301999419,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 353
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 60920,
+     "latency_s": 2.15430812699924,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 353
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 60919,
+     "latency_s": 2.1824653559997387,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 353
+    }
+   ]
+  },
+  "skewed-eng.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 48086,
+    "latency_s": 3.8309552639993854,
+    "words_f1": 0.0,
+    "order_sim": 0.0,
+    "text_chars": 0
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 48086,
+     "latency_s": 3.7857179150005322,
+     "words_f1": 0.0,
+     "order_sim": 0.0,
+     "text_chars": 0
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 48086,
+     "latency_s": 3.836027178999757,
+     "words_f1": 0.0,
+     "order_sim": 0.0,
+     "text_chars": 0
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 48086,
+     "latency_s": 3.916109933000371,
+     "words_f1": 0.0,
+     "order_sim": 0.0,
+     "text_chars": 0
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 48085,
+     "latency_s": 3.7853850299998157,
+     "words_f1": 0.0,
+     "order_sim": 0.0,
+     "text_chars": 0
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 48086,
+     "latency_s": 3.792566215000079,
+     "words_f1": 0.0,
+     "order_sim": 0.0,
+     "text_chars": 0
+    }
+   ]
+  },
+  "lowres-por.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 17541,
+    "latency_s": 1.1561820070000977,
+    "words_f1": 91.7,
+    "order_sim": 91.7,
+    "text_chars": 348
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 17541,
+     "latency_s": 1.1684528910000154,
+     "words_f1": 91.7,
+     "order_sim": 91.7,
+     "text_chars": 348
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 17541,
+     "latency_s": 1.1587989239997114,
+     "words_f1": 91.7,
+     "order_sim": 91.7,
+     "text_chars": 348
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 17542,
+     "latency_s": 1.1757495069996367,
+     "words_f1": 91.7,
+     "order_sim": 91.7,
+     "text_chars": 348
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 17541,
+     "latency_s": 1.1964222530004918,
+     "words_f1": 91.7,
+     "order_sim": 91.7,
+     "text_chars": 348
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 17541,
+     "latency_s": 1.148016484999971,
+     "words_f1": 91.7,
+     "order_sim": 91.7,
+     "text_chars": 348
+    }
+   ]
+  },
+  "noisy-eng.jpg": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 261300,
+    "latency_s": 2.6930822080003054,
+    "words_f1": 68.2,
+    "order_sim": 54.5,
+    "text_chars": 222
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 261300,
+     "latency_s": 2.748615647999941,
+     "words_f1": 68.2,
+     "order_sim": 54.5,
+     "text_chars": 222
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 261301,
+     "latency_s": 2.737338226999782,
+     "words_f1": 68.2,
+     "order_sim": 54.5,
+     "text_chars": 222
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 261300,
+     "latency_s": 2.72775440300029,
+     "words_f1": 68.2,
+     "order_sim": 54.5,
+     "text_chars": 222
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 261300,
+     "latency_s": 2.6930173939999804,
+     "words_f1": 68.2,
+     "order_sim": 54.5,
+     "text_chars": 222
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 261301,
+     "latency_s": 2.726230499999474,
+     "words_f1": 68.2,
+     "order_sim": 54.5,
+     "text_chars": 222
+    }
+   ]
+  },
+  "multicolumn-eng.png": {
+   "pages": 1,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 54431,
+    "latency_s": 2.0888939770002253,
+    "words_f1": 100.0,
+    "order_sim": 63.6,
+    "text_chars": 291
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 54430,
+     "latency_s": 2.0829199919999155,
+     "words_f1": 100.0,
+     "order_sim": 63.6,
+     "text_chars": 291
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 54430,
+     "latency_s": 2.1027983140002107,
+     "words_f1": 100.0,
+     "order_sim": 63.6,
+     "text_chars": 291
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 54430,
+     "latency_s": 2.0672874910005703,
+     "words_f1": 100.0,
+     "order_sim": 63.6,
+     "text_chars": 291
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 54431,
+     "latency_s": 2.080152458000157,
+     "words_f1": 100.0,
+     "order_sim": 63.6,
+     "text_chars": 291
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 54432,
+     "latency_s": 2.075083808999807,
+     "words_f1": 100.0,
+     "order_sim": 63.6,
+     "text_chars": 291
+    }
+   ]
+  },
+  "native-text.pdf": {
+   "pages": 1,
+   "kind": "native",
+   "cold": {
+    "ok": true,
+    "pages": 1,
+    "mean_confidence": null,
+    "archive_bytes": 52929,
+    "latency_s": 0.618720747000225,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 221
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": null,
+     "archive_bytes": 52928,
+     "latency_s": 0.6040333060000194,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 221
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": null,
+     "archive_bytes": 52928,
+     "latency_s": 0.5807416699999521,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 221
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": null,
+     "archive_bytes": 52929,
+     "latency_s": 0.5747513240003173,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 221
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": null,
+     "archive_bytes": 52928,
+     "latency_s": 0.5760083999994094,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 221
+    },
+    {
+     "ok": true,
+     "pages": 1,
+     "mean_confidence": null,
+     "archive_bytes": 52930,
+     "latency_s": 0.5758180269995137,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 221
+    }
+   ]
+  },
+  "multiframe.tiff": {
+   "pages": 3,
+   "kind": "image",
+   "cold": {
+    "ok": true,
+    "pages": null,
+    "mean_confidence": null,
+    "archive_bytes": 154036,
+    "latency_s": 4.204775373000302,
+    "words_f1": 100.0,
+    "order_sim": 100.0,
+    "text_chars": 1007
+   },
+   "runs": [
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 154037,
+     "latency_s": 4.134657519000029,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 1007
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 154036,
+     "latency_s": 4.225415616000646,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 1007
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 154036,
+     "latency_s": 4.175340718999905,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 1007
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 154036,
+     "latency_s": 4.227433322000252,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 1007
+    },
+    {
+     "ok": true,
+     "pages": null,
+     "mean_confidence": null,
+     "archive_bytes": 154036,
+     "latency_s": 4.306053287000395,
+     "words_f1": 100.0,
+     "order_sim": 100.0,
+     "text_chars": 1007
+    }
+   ]
+  }
+ },
+ "started_epoch": 1795532495.393857,
+ "ended_epoch": 1795532610.582343,
+ "resources": {
+  "cpu_seconds": 125.78376200000001,
+  "memory_peak_mib": 328.51171875
+ }
+}

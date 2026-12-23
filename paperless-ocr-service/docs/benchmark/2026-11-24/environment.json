@@ -1,0 +1,45 @@
+{
+ "date_utc": "2026-11-24T16:02:35+00:00",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700G with Radeon Graphics",
+  "logical_cpus": 16,
+  "memory_gib": 19.4,
+  "kernel": "7.3.4-300.fc45.x86_64",
+  "os": "Linux-7.3.4-300.fc45.x86_64-x86_64-with-glibc2.44",
+  "docker": "29.10.0"
+ },
+ "git": {
+  "ocr_service": "c81cf52",
+  "ocr_service_dirty": false,
+  "capstone": "9b8a1cc"
+ },
+ "service_image": {
+  "image": "paperless-ocr-service:local",
+  "id": "1810cee99c72",
+  "created": "2026-11-24T11:46:33",
+  "tags": [
+   "paperless-ocr-service:local"
+  ],
+  "tesseract": "tesseract 5.3.0",
+  "python": "Python 3.12.16",
+  "languages": "eng osd por"
+ },
+ "paperless_image": {
+  "image": "paperless-ocr-acl-modernized:3.2.1",
+  "id": "eeb308b2f8a8",
+  "created": "2026-11-23T08:28:50",
+  "tags": [
+   "paperless-ocr-acl-modernized:3.2.1"
+  ],
+  "tesseract": "tesseract 5.5.0",
+  "ocrmypdf": "17.12.1",
+  "ghostscript": "10.05.1",
+  "unpaper": "7.0.0",
+  "python": "Python 3.14.7"
+ },
+ "settings": {
+  "cpus_per_container": "2",
+  "cpus_scale_phase": "4",
+  "language": "por+eng"
+ }
+}
