@@ -1,0 +1,51 @@
+# Tooling configuration only; the service is deployed from the Dockerfile and is
+# not published as a package.
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear.
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.ruff.lint.isort]
+# The codebase imports one name per line.
+force-single-line = true
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+packages = ["search_service"]
+
+[tool.pytest.ini_options]
+# Lets a bare `pytest` run from the repository root, like the CI job does.
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["search_service"]
+branch = true
+
+[tool.coverage.report]
+# The gate: `pytest --cov` (and so `make test`, `make coverage` and the CI pytest
+# job) fails when branch-aware coverage of src/ drops below this. The suite sits
+# near 99%; the margin keeps an honest refactor from tripping it while a module
+# shipped without tests still does. Raise it, never lower it to make a build pass.
+fail_under = 90
+show_missing = true
+skip_empty = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "@(abc\\.)?abstractmethod",
+    "raise NotImplementedError",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.coverage.xml]
+output = "coverage.xml"
